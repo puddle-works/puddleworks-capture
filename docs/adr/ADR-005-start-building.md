@@ -29,6 +29,11 @@ couldn't tell that anyone had started, and the builder had no way to say so.
 - **Only from Agreed.** A Building request has started already, and a Released
   one is taken back to Building by a newer build that isn't released, as before.
   Asking again is refused, not ignored, so the history shows who started.
+- **Only with a recipe.** Every request is answered by a recipe, and Capture
+  releases nothing without one. A spec agreed before recipes, or with no
+  examples, is refused with a message to revise it to add a recipe, and the page
+  doesn't offer starting it. (Added after an old request was picked up for
+  building with no recipe to release it on.)
 - **A result still decides Released.** Recording a result on a Building request
   keeps it Building, with no second transition, until the latest build is
   published and every recipe example passed. `record_build_result` still moves

@@ -64,6 +64,18 @@ function agreedWith(
   return agree(r, owner, { version: 1, specHash: "hash-v1" }, T2);
 }
 
+/** An agreed request saved before recipes; it can't be proposed so any more. */
+function agreedBeforeRecipes(): Request {
+  const agreed = agreedRequest();
+  return {
+    ...agreed,
+    specifications: agreed.specifications.map((s) => {
+      const { recipe: _, ...noRecipe } = s.content;
+      return { ...s, content: noRecipe };
+    }),
+  };
+}
+
 describe("reading a build result", () => {
   it("reads one as the Factory writes it, ignoring fields Capture doesn't know", () => {
     const parsed = parseBuildResult({ ...releasingResult(), extra: true });
@@ -347,6 +359,40 @@ describe("starting to build before any result", () => {
     );
   });
 
+  it("refuses a spec agreed before recipes, as nothing built from it could be released", () => {
+    expect(() => startBuilding(agreedBeforeRecipes(), builder, T3))
+      .toThrowError(expect.objectContaining({
+        code: "invalid_state",
+        message:
+          "The agreed spec has no recipe examples, so nothing built from it can be released. Revise it to add a recipe, then start building once that is agreed.",
+      }));
+  });
+
+  it("refuses an agreed recipe with no examples, as saved before examples were required", () => {
+    const agreed = agreedRequest();
+    const empty = {
+      ...agreed,
+      specifications: agreed.specifications.map((s) => ({
+        ...s,
+        content: {
+          ...s.content,
+          recipe: { ...s.content.recipe!, examples: [] },
+        },
+      })),
+    };
+    expect(() => startBuilding(empty, builder, T3)).toThrowError(
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+  });
+
+  it("starts once a revision with a recipe is agreed", () => {
+    let r = revise(agreedBeforeRecipes(), owner, T3);
+    r = editSpecification(r, builder, goodSpec, [], T3);
+    r = propose(r, builder, T3);
+    r = agree(r, owner, { version: 2, specHash: "hash-v2" }, T3);
+    expect(startBuilding(r, builder, T3).status).toBe("building");
+  });
+
   it("keeps building while an unreleased result comes in, with no second transition", () => {
     let r = startBuilding(agreedRequest(), builder, T3);
     r = recordBuildResult(r, builder, buildResult(), T3);
@@ -546,6 +592,9 @@ describe("after a build", () => {
     const building = startBuilding(agreed, builder, T3);
     expect(allowedActions(building, builder)).not.toContain("startBuilding");
     expect(allowedActions(discussingRequest(), builder)).not.toContain(
+      "startBuilding",
+    );
+    expect(allowedActions(agreedBeforeRecipes(), builder)).not.toContain(
       "startBuilding",
     );
   });
