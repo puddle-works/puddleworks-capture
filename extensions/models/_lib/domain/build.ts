@@ -193,10 +193,20 @@ function settle(before: Request, after: Request, actor: Person, at: string) {
 }
 
 /**
+ * Whether the agreed spec has recipe examples. Every request is answered by a
+ * recipe, so one agreed before recipes (or with none) can't be released and
+ * isn't built until a revision adds one.
+ */
+export function hasAgreedRecipe(request: Request): boolean {
+  return (latestAgreed(request)?.content.recipe?.examples.length ?? 0) > 0;
+}
+
+/**
  * Starts building an agreed request, before any build result: it moves to
  * building, so the person who asked can see work has begun. Results recorded
  * after that keep it there until one is released. A released request isn't
- * started again; a newer unreleased result takes it back to building.
+ * started again; a newer unreleased result takes it back to building. An
+ * agreed spec with no recipe examples is refused: revise it first.
  */
 export function startBuilding(
   request: Request,
@@ -216,6 +226,12 @@ export function startBuilding(
       `Can't start building a request that is ${
         statusWords(request.status)
       }; it must be agreed.`,
+    );
+  }
+  if (!hasAgreedRecipe(request)) {
+    throw new DomainError(
+      "invalid_state",
+      "The agreed spec has no recipe examples, so nothing built from it can be released. Revise it to add a recipe, then start building once that is agreed.",
     );
   }
   return applyTransition(request, actor, "build", at);

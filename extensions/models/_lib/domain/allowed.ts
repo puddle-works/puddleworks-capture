@@ -1,4 +1,4 @@
-import { currentBuild } from "./build.ts";
+import { currentBuild, hasAgreedRecipe } from "./build.ts";
 import { openQuestions } from "./discussion.ts";
 import { DomainError } from "./errors.ts";
 import {
@@ -87,7 +87,10 @@ export function allowedActions(
   ) {
     allowed.push("editSpecification");
   }
-  if (canStartBuilding(role, person) && request.status === "agreed") {
+  if (
+    canStartBuilding(role, person) && request.status === "agreed" &&
+    hasAgreedRecipe(request)
+  ) {
     allowed.push("startBuilding");
   }
   const built = BUILT_FROM_AGREED.includes(request.status);

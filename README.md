@@ -307,10 +307,12 @@ outcome owner when the people list marks them a builder, can mark it Building:
 swamp behavior run capture start_building --input as=bea@example.com --input id=1
 ```
 
-It works only while the request is Agreed. An outcome owner who isn't a builder
-can't do it. Results recorded after that keep it Building until one is released.
-A factory that never calls it is unaffected: its first result moves the request
-to Building.
+It works only while the request is Agreed, and only when the agreed spec has
+recipe examples: every request is answered by a recipe, so one agreed before
+recipes is refused until a revision adds one. An outcome owner who isn't a
+builder can't do it. Results recorded after that keep it Building until one is
+released. A factory that never calls it is unaffected: its first result moves
+the request to Building.
 
 The latest build is the one built last (`builtAt`), whatever order the results
 come in. It is released when:
