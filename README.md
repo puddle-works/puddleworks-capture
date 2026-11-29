@@ -68,12 +68,12 @@ request a person has a role:
   proposes the spec, declines, starts building and records what was built. The
   people list says who the builders are.
 - **Reviewer**: may comment and ask for changes, nothing else. An agent can be
-  one ([ADR-0010](docs/adr/0010-review-a-frozen-spec.md)).
+  one ([ADR-0007](docs/adr/0007-review-a-frozen-spec.md)).
 - **Observer**: reads.
 - **Stand-in agent**: when one person is both the asker and the builder, an AI
   agent plays the other side so the request is still argued from two sides. It
   can talk, draft and propose, but never decide
-  ([ADR-0016](docs/adr/0016-stand-in-agents-for-one-person-requests.md)).
+  ([ADR-0018](docs/adr/0018-stand-in-agents-for-one-person-requests.md)).
 
 ## Where you use it
 

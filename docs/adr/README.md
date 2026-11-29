@@ -1,0 +1,47 @@
+# Decision records
+
+Each record says what was decided about Capture, why, and what it costs. Each
+has a Status, Context, Decision and Consequences. Where the reason for a
+decision was never written down, its Context says "rationale not recorded" and
+it ends with a question for Mark.
+
+The first six use the older name form, `ADR-00N-title.md`. They are kept as they
+are, because the README and `tests/independence_test.ts` link to them. From 0007
+on, records are named `NNNN-title.md`.
+
+ADR-0007 to ADR-0020 were drafted on 2026-11-29 from decisions already recorded
+in this repository's issues, pull requests and commits, its Beads, and Mark's
+portfolio registry. Their dates are when each change was merged.
+
+| ADR                                                              | Decision                                                                    | Status                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------- |
+| [ADR-001](ADR-001-three-separate-apps.md)                        | Puddleworks is three separate swamp applications                            | Accepted              |
+| [ADR-002](ADR-002-capture-standalone.md)                         | Capture is a standalone product                                             | Superseded by ADR-003 |
+| [ADR-003](ADR-003-capture-swamp-extension.md)                    | Capture is a swamp extension with a read-only page                          | Accepted              |
+| [ADR-004](ADR-004-build-results.md)                              | Capture records build results: Building, then Released                      | Accepted, amended     |
+| [ADR-005](ADR-005-start-building.md)                             | A builder can start building before there is a build result                 | Proposed              |
+| [ADR-006](ADR-006-preact-on-the-server.md)                       | A web UI is Preact rendered on the server                                   | Proposed              |
+| [ADR-0007](0007-review-a-frozen-spec.md)                         | A frozen spec can be reviewed, by a person or an agent, before it is agreed | Accepted (2026-10-27) |
+| [ADR-0008](0008-move-capture-with-a-snapshot.md)                 | Capture's record moves between repositories as one snapshot file            | Accepted (2026-10-28) |
+| [ADR-0009](0009-every-spec-has-a-recipe.md)                      | Every spec has a recipe, and the requested phrase is the requirement        | Accepted (2026-10-28) |
+| [ADR-0010](0010-agreeing-is-the-hand-off.md)                     | Agreeing is the hand-off; there is no Exported status                       | Accepted (2026-10-29) |
+| [ADR-0011](0011-edit-details-while-discussing.md)                | A request's details can be edited while it is being discussed               | Accepted (2026-11-04) |
+| [ADR-0012](0012-group-by-next-step-and-close-duplicates.md)      | The list is grouped by your next step, and repeats close as duplicates      | Accepted (2026-11-09) |
+| [ADR-0013](0013-specs-say-whether-they-read-or-write.md)         | A spec says whether its outcome only reads or changes things                | Accepted (2026-11-09) |
+| [ADR-0014](0014-revise-an-agreed-spec-with-a-reason.md)          | An agreed spec is revised in one step, with a reason                        | Accepted (2026-11-09) |
+| [ADR-0015](0015-the-person-who-asked-owns-a-logged-request.md)   | A logged request is owned by the person who asked, not the logging bot      | Accepted (2026-11-09) |
+| [ADR-0016](0016-reads-go-through-the-methods.md)                 | Request data is read through Capture's methods, never a JSON API            | Accepted (2026-11-09) |
+| [ADR-0017](0017-discuss-requests-in-slack.md)                    | Requests can be discussed in Slack, one thread each, acting as the person   | Accepted (2026-11-24) |
+| [ADR-0018](0018-stand-in-agents-for-one-person-requests.md)      | When one person both asks and builds, a stand-in agent plays the other side | Accepted (2026-11-24) |
+| [ADR-0019](0019-the-capture-app-acts-as-the-signed-in-person.md) | The Capture app sends nothing out, and acts as whoever is signed in         | Accepted (2026-11-27) |
+| [ADR-0020](0020-capture-answers-its-own-puddlerouter-recipe.md)  | Capture ships its own puddlerouter recipe, "last 5 things in capture"       | Accepted (2026-11-27) |
+
+## Not recorded here, because Mark hasn't decided
+
+- How the Capture app's stand-in lock should lapse: the 30-minute claim, serve's
+  `--max-run-duration`, or reworking it.
+- Which Slack app behaviours the Capture app should match ("Slack parity").
+- Where `standInAgent` is enabled.
+- The "To decide" sections of issue #27 (what counts as router evidence, and a
+  way back to Building that doesn't change the spec) and issue #28 (bringing in
+  extensions built outside Capture).
