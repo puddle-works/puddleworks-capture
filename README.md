@@ -1,34 +1,138 @@
 # puddleworks-capture
 
-Captures requirements: takes a request, discusses it, agrees the outcome and
-exports a spec. It doesn't build anything, but it records what a factory built
-from the spec and when that was released.
+Capture is where a piece of work is asked for and agreed before anyone builds
+it. Someone says what they need. They and a builder talk it through and write
+down what "done" looks like. The person who asked agrees to it. After that,
+Capture keeps track of what was built and whether it really does the job.
 
-One of three separate Puddleworks applications: Capture, Factory and
-Distribution. Each runs alone and can be swapped out. They share no code, only
-versioned file contracts. See [ADR-001](docs/adr/ADR-001-three-separate-apps.md)
-and the epic puddle-works/puddleworks#207.
+> **Which version this describes.** This README describes branch `main` at
+> `2f6c298` (2026-11-28). The latest published release is `@puddleworks/capture`
+> 2026.11.27.4. One change on `main` is not published yet: `start_building` now
+> refuses an agreed spec with no recipe (PR #60).
 
-| Takes in                              | Puts out                  |
-| ------------------------------------- | ------------------------- |
-| a request                             | an `outcome-spec/v1` file |
-| a `build-result/v2` file from a build | Building                  |
-| the outcome owner's router test       | Released                  |
-| a builder starting work               | Building                  |
+## What it is for
 
-Capture is the swamp extension `@puddleworks/capture`
-([ADR-003](docs/adr/ADR-003-capture-swamp-extension.md)): requests and people
-live in swamp data, every change is a behavior method, and a small read-only
-page shows them. Its code is in `extensions/models/` and `web/`.
+Without Capture, a request is a message somewhere. It gets reworded, half
+remembered, built to a guess, and nobody can say afterwards whether it was done.
+Capture keeps one record per request, with a number (#1, #2, …):
 
-It replaced a Node app ([ADR-002](docs/adr/ADR-002-capture-standalone.md),
-[plan](docs/architecture/standalone.md)), now retired. Capture never imports
-Factory or Distribution; `tests/independence_test.ts` fails if it does.
+- **What was asked**, in the asker's words, and where it came from.
+- **The discussion**: comments, questions and decisions, with who said what.
+- **The specification**: the problem, the outcome wanted, what's in and out of
+  scope, and the checks that say it's done. It is written in versions, and
+  nothing is built until the person who asked agrees to one.
+- **The recipe**: the exact phrases someone will type to get the answer, and
+  what each answer should show. Every Puddleworks request ends in a recipe that
+  puddlerouter can answer without calling an AI model.
+- **What came back**: the build a factory made from the agreed spec, where it
+  was published, and the asker's own test that the phrases are answered.
 
-Building the app is a factory's job (such as
+Capture doesn't build anything. Building is a factory's job (such as
 [puddleworks-factory](https://github.com/puddle-works/puddleworks-factory)), and
-putting it in front of people is
+putting the result in front of people is
 [puddleworks-distribution](https://github.com/puddle-works/puddleworks-distribution)'s.
+The three apps share no code and meet only through files with a fixed format
+([ADR-001](docs/adr/ADR-001-three-separate-apps.md)): Capture hands out an
+`outcome-spec/v1` file and takes a `build-result/v2` (or v1) file back.
+
+Capture's live record is in the desk, the swamp repository that runs Puddleworks
+day to day (`puddleworks-desk`), not in this repository
+([ADR-003](docs/adr/ADR-003-capture-swamp-extension.md)). This repository is
+where Capture is developed and released.
+
+## How a request moves
+
+| Stage on the page | Status                         | What it means                                                                          | Who moves it on                                             |
+| ----------------- | ------------------------------ | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Inbox             | Draft                          | Raised, seen only by the person who asked                                              | The outcome owner submits it                                |
+| In progress       | Being discussed                | Builders can see it, join and talk; the spec is written                                | The owner or a builder proposes the spec when it's complete |
+| To review         | Ready for agreement            | The spec is frozen so it can be read and checked, by a person or an agent              | The outcome owner agrees, or anyone on it asks for changes  |
+| Ready to build    | Agreed                         | The hand-off: Capture writes the outcome spec for the builder                          | A builder starts building, or a factory reports a build     |
+| Building          | Building                       | Work has started, or a build isn't released yet                                        | The build result and the owner's router test                |
+| Released          | Released                       | Published, the recipe matches what was agreed, and the owner saw every phrase answered | A newer failing build or test takes it back to Building     |
+| Closed (folded)   | Withdrawn, Declined, Duplicate | Stopped: withdrawn by the owner, declined by a builder, or a repeat of another request | —                                                           |
+
+An agreed, building or released request can be **revised**: a new spec version,
+with a reason, goes back up for agreement. Agreeing waits until every open
+question is answered.
+
+## Who does what
+
+Everyone who takes part is on Capture's **people list**, by email. On each
+request a person has a role:
+
+- **Outcome owner**: the person who asked. Only they agree, withdraw, edit the
+  request's details and record the router test. They can also do what a builder
+  does to the spec: write it, propose it, revise it and record a build.
+- **Builder**: can read any submitted request, joins open ones, writes and
+  proposes the spec, declines, starts building and records what was built. The
+  people list says who the builders are.
+- **Reviewer**: may comment and ask for changes, nothing else. An agent can be
+  one ([ADR-0010](docs/adr/0010-review-a-frozen-spec.md)).
+- **Observer**: reads.
+- **Stand-in agent**: when one person is both the asker and the builder, an AI
+  agent plays the other side so the request is still argued from two sides. It
+  can talk, draft and propose, but never decide
+  ([ADR-0016](docs/adr/0016-stand-in-agents-for-one-person-requests.md)).
+
+## Where you use it
+
+| Where                             | Good for                                                         | Acts as                                     |
+| --------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| `swamp behavior run capture …`    | Every step; scripts and agents                                   | Whoever `as` names (trusted, not checked)   |
+| The page (`viewer serve`)         | Looking: the list and each request, on 127.0.0.1                 | Nobody; it only reads                       |
+| The Capture app (swamp dashboard) | Looking, and taking your own steps under `swamp serve`           | The person signed in to swamp serve         |
+| Slack (`slack serve`)             | Discussing each request in its own thread, with buttons          | The person whose Slack email is on the list |
+| puddlerouter                      | Logging a request it couldn't answer; "last 5 things in capture" | The requester set in the desk's config      |
+
+## Try it: one request from start to finish
+
+In a swamp repository (the commands are explained in the reference below):
+
+```bash
+# Once: install Capture, set it up, and add two people
+swamp extension pull @puddleworks/capture
+swamp behavior create @puddleworks/capture/requests capture \
+  --global-arg defaultAs=olive@example.com --global-arg appUrl=http://127.0.0.1:3002
+swamp behavior run capture add_person --input email=olive@example.com --input name="Olive Owner"
+swamp behavior run capture add_person --input email=bea@example.com \
+  --input name="Bea Builder" --input builder=true
+
+# Olive asks for something, with the phrase she'd type, and submits it
+swamp behavior run capture create_request --input title="Weekly stock counts" \
+  --input description="We copy counts from paper every Friday." \
+  --input phrase="what needs counting this week"
+swamp behavior run capture submit --input id=1
+
+# Bea joins, writes the spec and proposes it. spec.json holds the problem,
+# outcome, scope and checks, keeps R1 naming the phrase, and gives the recipe's
+# first example ("what needs counting this week") its answer; propose says
+# what is still missing.
+swamp behavior run capture join_request --input id=1 --input as=bea@example.com
+swamp behavior run capture edit_specification --input id=1 --input as=bea@example.com \
+  --input specification="$(cat spec.json)"
+swamp behavior run capture propose --input id=1 --input as=bea@example.com
+
+# Olive agrees to version 1: Capture writes the outcome spec for the builder
+swamp behavior run capture agree --input id=1 --input version=1
+
+# To look at it all
+swamp behavior create @puddleworks/capture/web viewer
+swamp behavior run viewer serve --input port=3002   # open http://127.0.0.1:3002
+```
+
+What happens after agreement (Building, Released) is in
+[Record what was built](#record-what-was-built).
+
+## Decisions
+
+Why Capture works the way it does is in the decision records,
+[docs/adr/](docs/adr/README.md). Each says what was decided, why, and what it
+costs. Where the reason was never written down, the record says so.
+
+## Reference
+
+The rest of this README is the detail: every behavior, method and setting.
 
 ## The swamp extension
 
