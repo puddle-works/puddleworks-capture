@@ -1002,7 +1002,7 @@ export const model = {
         specification: jsonOr(
           SpecificationContentSchema,
         ).describe(
-          "problemStatement, desiredOutcome, scope {in, out}, constraints, assumptions, acceptanceCriteria [{id, text}] and recipe {examples [{phrase, answer}], pieces [{name, shape: int, repo or word}], whenEmpty, candidateExtensions} and effects {kind: read or write, changes: what it changes, needed for write}, as an object or JSON text. Leave recipe or effects out to keep the one there; a spec with no effects counts as write. A requested phrase must stay the recipe's first example.",
+          "problemStatement, desiredOutcome, scope {in, out}, constraints, assumptions, acceptanceCriteria [{id, text}] and recipe {examples [{phrase, answer}], pieces [{name, shape: int, repo or word}], whenEmpty, candidateExtensions} and effects {kind: read or write, changes: what it changes, needed for write}, and risk (low, medium or high) with complexity (small or large); medium or high risk also needs security [..], approvers [..], environment and operationalExpectations [..]. As an object or JSON text. Leave recipe, effects, risk, complexity or those four out to keep the ones there; a spec with no effects counts as write. A requested phrase must stay the recipe's first example.",
         ),
         basedOnMessageIds: z.array(z.string()).default([]).describe(
           "The messages it draws on.",

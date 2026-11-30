@@ -13,6 +13,7 @@ import {
   numbered,
   pieceLabels,
   plural,
+  riskWords,
   ROLE,
   specChanges,
   STATUS,
@@ -370,6 +371,7 @@ function Version({ spec, versions }: {
       ),
     h(RecipeView, { recipe: content.recipe }),
     h(EffectsView, { effects: content.effects }),
+    h(DefineView, { content }),
     spec.basedOnMessageIds.length > 0 &&
       h(
         "p",
@@ -504,6 +506,44 @@ function EffectsView({ effects }: {
         h("p", null, "It changes things:"),
         h("ul", null, effects.changes.map((c, n) => h("li", { key: n }, c))),
       ),
+  );
+}
+
+/**
+ * How risky and big it is, and what higher risk asks: shown only when the
+ * spec says, so a spec from before risk and size looks as it did.
+ */
+function DefineView({ content }: { content: Spec["content"] }) {
+  const risk = riskWords(content);
+  return h(
+    Fragment,
+    null,
+    risk && h("h3", null, "Risk and size"),
+    risk &&
+      h(
+        "p",
+        null,
+        risk,
+        content.risk === "low" && content.complexity === "small"
+          ? ": the outcome owner agrees its acceptance criteria and effects only."
+          : ".",
+      ),
+    content.security &&
+      h(List, { title: "Security", items: content.security }),
+    content.approvers &&
+      h(List, { title: "Approvers", items: content.approvers }),
+    content.environment !== undefined &&
+      h(
+        Fragment,
+        null,
+        h("h3", null, "Environment"),
+        h(Text, { value: content.environment }),
+      ),
+    content.operationalExpectations &&
+      h(List, {
+        title: "Operational expectations",
+        items: content.operationalExpectations,
+      }),
   );
 }
 

@@ -261,6 +261,51 @@ exported `outcome-spec/v1` carries it as the optional `specification.effects`,
 the Markdown has a "Reads or writes" section, and the page shows it with the
 spec.
 
+### Define in proportion: risk and size
+
+A small, harmless request shouldn't need the same paperwork as one that touches
+customer data. A specification can say how risky it is and how big, and how much
+it must say follows from that:
+
+```json
+"risk": "low",
+"complexity": "small"
+```
+
+`risk` is `low`, `medium` or `high`, and `complexity` is `small` or `large`.
+They are said together, or not at all.
+
+| Risk and size               | Needs before it can be proposed                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| Neither said                | The full spec, as before: problem, desired outcome, scope and acceptance criteria                 |
+| Low and small               | Only acceptance criteria and effects (whether it reads or writes), which the outcome owner agrees |
+| Low and large               | The full spec, and effects                                                                        |
+| Medium or high, either size | The full spec, effects, and `security`, `approvers`, `environment` and `operationalExpectations`  |
+
+The four that higher risk needs are plain words:
+
+```json
+"security": ["Reads stock levels only; no customer data"],
+"approvers": ["Ian from IT"],
+"environment": "The desk Mac, with the stock vault",
+"operationalExpectations": ["Olive is told when a weekly run fails"]
+```
+
+`security`, `approvers` and `operationalExpectations` are lists, and
+`environment` is text. Approvers are recorded, not asked: Capture doesn't wait
+for them. A recipe spec still needs its recipe whatever its size, as that is
+what it is released on. The outcome owner agrees every spec, as before.
+
+All six are part of what is agreed. The spec hash covers the whole spec, so
+changing any of them changes the hash, and a build result whose hash was worked
+out from a spec without them is refused. A spec that says none of them hashes as
+it did. An `edit_specification` that leaves one out keeps the one already there,
+so Slack's spec form, which doesn't show them, doesn't drop them. The outcome
+spec stays `outcome-spec/v1` and carries them as optional `specification`
+fields. The Markdown has a "Risk and size" section and one for each of the four
+that is set, and the page shows them with the spec. See
+[ADR-0023](docs/adr/0023-proportionate-define.md).
+
 ### Record what was built
 
 Agreed means ready to build. A factory builds from the outcome spec and writes a

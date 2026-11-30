@@ -11,6 +11,7 @@ import {
   type SpecificationVersion,
 } from "./model.ts";
 import { requirePermission } from "./permissions.ts";
+import { defineProblems, isLight } from "./define.ts";
 import { recipeProblems, requirePhraseKept } from "./recipe.ts";
 
 /**
@@ -22,14 +23,17 @@ export function specificationProblems(
   requestedPhrase?: string,
 ): string[] {
   const problems: string[] = [];
-  if (!content.problemStatement.trim()) {
-    problems.push("Problem statement is empty.");
-  }
-  if (!content.desiredOutcome.trim()) {
-    problems.push("Desired outcome is empty.");
-  }
-  if (!content.scope.in.some((s) => s.trim())) {
-    problems.push("Nothing is in scope.");
+  // A low-risk, small request needs only its criteria and effects agreed.
+  if (!isLight(content)) {
+    if (!content.problemStatement.trim()) {
+      problems.push("Problem statement is empty.");
+    }
+    if (!content.desiredOutcome.trim()) {
+      problems.push("Desired outcome is empty.");
+    }
+    if (!content.scope.in.some((s) => s.trim())) {
+      problems.push("Nothing is in scope.");
+    }
   }
   if (content.acceptanceCriteria.length === 0) {
     problems.push("There are no acceptance criteria.");
@@ -44,7 +48,11 @@ export function specificationProblems(
   for (const { id, text } of content.acceptanceCriteria) {
     if (!text.trim()) problems.push(`Acceptance criterion ${id} has no text.`);
   }
-  return [...problems, ...recipeProblems(content, requestedPhrase)];
+  return [
+    ...problems,
+    ...defineProblems(content),
+    ...recipeProblems(content, requestedPhrase),
+  ];
 }
 
 /** Agreeing, or proposing, waits until every question has an answer. */
@@ -86,9 +94,22 @@ function replaceLatest(
   return [...request.specifications.slice(0, -1), spec];
 }
 
+/** The optional parts of a spec an edit that leaves them out keeps. */
+const KEPT_WHEN_LEFT_OUT = [
+  "recipe",
+  "effects",
+  "risk",
+  "complexity",
+  "security",
+  "approvers",
+  "environment",
+  "operationalExpectations",
+] as const satisfies readonly (keyof SpecificationContent)[];
+
 /**
  * Saves the draft: edits the latest draft version, or starts the next one.
- * Content with no recipe, or no effects, keeps the one the latest version has.
+ * Content with no recipe, effects, risk, size or what higher risk needs
+ * keeps the one the latest version has.
  */
 export function editSpecification(
   request: Request,
@@ -114,13 +135,15 @@ export function editSpecification(
     );
   }
   const latest = latestSpecification(request);
-  const recipe = parsed.data.recipe ?? latest?.content.recipe;
-  const effects = parsed.data.effects ?? latest?.content.effects;
-  const edited = {
-    ...parsed.data,
-    ...(recipe && { recipe }),
-    ...(effects && { effects }),
-  };
+  // Optional parts an edit leaves out keep the ones the latest version has,
+  // so a form that doesn't show them, such as Slack's, doesn't drop them.
+  const kept = Object.fromEntries(
+    KEPT_WHEN_LEFT_OUT.flatMap((key) => {
+      const value = parsed.data[key] ?? latest?.content[key];
+      return value === undefined ? [] : [[key, value]];
+    }),
+  );
+  const edited: SpecificationContent = { ...parsed.data, ...kept };
   requirePhraseKept(edited, request.requestedPhrase);
   if (latest?.status === "draft") {
     return {

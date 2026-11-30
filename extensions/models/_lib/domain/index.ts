@@ -4,6 +4,7 @@ export * from "./allowed.ts";
 export * from "./build.ts";
 export * from "./build_result.ts";
 export * from "./canonical.ts";
+export * from "./define.ts";
 export * from "./discussion.ts";
 export * from "./errors.ts";
 export * from "./lifecycle.ts";

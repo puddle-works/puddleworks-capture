@@ -8,7 +8,9 @@ description: |
   JSON for the builder; it can be exported again as JSON or Markdown. Every
   specification has a recipe: the phrases it must answer and
   what each answer shows, and it can say whether the outcome only reads or
-  changes things. A build-result/v2 (or v1) from the factory moves the
+  changes things. A spec can say its risk and size: a low-risk, small one
+  needs only acceptance criteria and effects, and a medium or high risk one
+  also needs security, approvers, environment and operational expectations. A build-result/v2 (or v1) from the factory moves the
   request to Building. It is Released once the published recipe has every
   agreed phrase and the agreed answer when there is nothing to show, and the
   outcome owner, with record_router_test, has had every phrase answered

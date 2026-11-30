@@ -1,10 +1,10 @@
 // The use cases against an in-memory store: who may do what, by email, and
 // what each one saves.
 import { describe, expect, it } from "../domain/test_bdd.ts";
-import { DomainError } from "../domain/index.ts";
+import { DomainError, specHashInput } from "../domain/index.ts";
 import { goodSpec, releasingResult } from "../domain/test_fixtures.ts";
 import { MemoryStore } from "./memory_store.ts";
-import { createServices } from "./services.ts";
+import { createServices, sha256 } from "./services.ts";
 import type { Snapshot } from "./snapshot.ts";
 
 const OLIVE = "olive@example.com";
@@ -596,6 +596,58 @@ describe("export", () => {
     expect(again.created).toBe(false);
     expect(again.stored.request.id).toBe(stored.request.id);
     expect(again.stored.number).toBe(1);
+  });
+});
+
+describe("the spec hash agreeing records", () => {
+  it("covers risk, size and what higher risk needs, so a result built from a spec without them is refused", async () => {
+    const { services } = await setup();
+    const { stored } = await services.create(OLIVE, draft);
+    const id = stored.request.id;
+    await services.submit(OLIVE, id);
+    await services.join(BEA, id);
+    const content = {
+      ...goodSpec,
+      effects: { kind: "read" as const, changes: [] },
+      risk: "high" as const,
+      complexity: "large" as const,
+      security: ["Reads stock levels only"],
+      approvers: ["Ian from IT"],
+      environment: "The desk Mac",
+      operationalExpectations: ["Olive is told when a run fails"],
+    };
+    await services.editSpecification(BEA, id, {
+      content,
+      basedOnMessageIds: [],
+    }, null);
+    await services.propose(BEA, id);
+    const { stored: done, document } = await services.agree(OLIVE, id, 1);
+    const { specHash } = done.request.agreements[0];
+    expect(specHash).toBe(await sha256(specHashInput(content)));
+    expect(document.specification).toMatchObject({
+      risk: "high",
+      security: ["Reads stock levels only"],
+    });
+    // A factory that dropped a field it didn't know works out another hash.
+    const { security: _, ...withoutSecurity } = content;
+    const other = await sha256(specHashInput(withoutSecurity));
+    expect(other === specHash).toBe(false);
+    const source = {
+      url: `http://127.0.0.1:3002/requests/${id}`,
+      version: 1,
+    };
+    await expect.rejects(
+      services.recordBuildResult(
+        BEA,
+        releasingResult({ source: { ...source, specHash: other } }),
+      ),
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+    const built = await services.recordBuildResult(
+      BEA,
+      releasingResult({ source: { ...source, specHash } }),
+    );
+    expect(built.request.status).toBe("building");
   });
 });
 

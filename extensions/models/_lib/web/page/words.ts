@@ -187,6 +187,13 @@ export interface SpecChange {
   added: string[];
 }
 
+/** "Low risk, small", or null when the spec doesn't say. */
+export function riskWords(c: SpecificationContent): string | null {
+  if (!c.risk || !c.complexity) return null;
+  const risk = c.risk[0].toUpperCase() + c.risk.slice(1);
+  return `${risk} risk, ${c.complexity}`;
+}
+
 /** Each part of a spec as lines, under the heading the page gives it. */
 function specLines(c: SpecificationContent): [string, string[]][] {
   const text = (t: string) => (t.trim() ? [t] : []);
@@ -216,6 +223,11 @@ function specLines(c: SpecificationContent): [string, string[]][] {
         ? ["Only reads"]
         : c.effects.changes.map((x) => `Changes: ${x}`),
     ],
+    ["Risk and size", riskWords(c) ? [riskWords(c)!] : []],
+    ["Security", c.security ?? []],
+    ["Approvers", c.approvers ?? []],
+    ["Environment", text(c.environment ?? "")],
+    ["Operational expectations", c.operationalExpectations ?? []],
   ];
 }
 
