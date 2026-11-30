@@ -192,7 +192,27 @@ ${
       ? "Only reads."
       : `Changes things:\n${bullets(c.effects.changes)}`
   }
-`;
+
+Risk and size:
+${c.risk && c.complexity ? `${c.risk} risk, ${c.complexity}` : "Not said."}
+${
+    c.security || c.approvers || c.environment !== undefined ||
+      c.operationalExpectations
+      ? `
+Security:
+${bullets(c.security ?? [])}
+
+Approvers:
+${bullets(c.approvers ?? [])}
+
+Environment:
+${c.environment || "Not said."}
+
+Operational expectations:
+${bullets(c.operationalExpectations ?? [])}
+`
+      : ""
+  }`;
 }
 
 /** Throws unless the person acting may review the request now; gives the version under review. */

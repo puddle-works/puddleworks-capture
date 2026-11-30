@@ -13,6 +13,7 @@ import {
   numbered,
   pieceLabels,
   plural,
+  riskWords,
   ROLE,
   specChanges,
   STATUS,
@@ -101,6 +102,7 @@ function Request({ request: r }: {
         ),
       h("h3", null, "How it's done today"),
       h(Text, { value: r.currentProcess }),
+      r.registrySearch && h(RegistryHint, { search: r.registrySearch }),
     ),
     h(People, { request: r }),
     h(Discussion, { request: r }),
@@ -109,6 +111,56 @@ function Request({ request: r }: {
       h(Builds, { request: r }),
     h(History, { request: r }),
     r.before && h(Before, { before: r.before }),
+  );
+}
+
+const SUGGESTION = {
+  reuse: "Reuse",
+  smoosh: "Smoosh",
+  create: "Create",
+} as const;
+
+/** What the registry search found when it was logged, and the hint it gives. */
+function RegistryHint({ search }: {
+  search: NonNullable<WebRequest["registrySearch"]>;
+}) {
+  return h(
+    Fragment,
+    null,
+    h("h3", null, "In the registry"),
+    search.hint
+      ? h(
+        "p",
+        { class: "prose registry-hint" },
+        h("strong", null, SUGGESTION[search.hint.suggestion]),
+        ": ",
+        search.hint.reason,
+      )
+      : h(
+        "p",
+        { class: "empty" },
+        "The search found nothing to go on: it failed, or there were no words to search for.",
+      ),
+    search.found.length > 0 &&
+      h(
+        "ul",
+        null,
+        search.found.map((f) =>
+          h(
+            "li",
+            { key: f.name },
+            h("code", null, f.name),
+            f.description && ` ${f.description}`,
+          )
+        ),
+      ),
+    h(
+      "p",
+      { class: "card-meta" },
+      `Searched for “${search.query}”, ${
+        formatTime(search.searchedAt)
+      }. A hint for the builder; the Factory's reuse check decides.`,
+    ),
   );
 }
 
@@ -370,6 +422,7 @@ function Version({ spec, versions }: {
       ),
     h(RecipeView, { recipe: content.recipe }),
     h(EffectsView, { effects: content.effects }),
+    h(DefineView, { content }),
     spec.basedOnMessageIds.length > 0 &&
       h(
         "p",
@@ -504,6 +557,44 @@ function EffectsView({ effects }: {
         h("p", null, "It changes things:"),
         h("ul", null, effects.changes.map((c, n) => h("li", { key: n }, c))),
       ),
+  );
+}
+
+/**
+ * How risky and big it is, and what higher risk asks: shown only when the
+ * spec says, so a spec from before risk and size looks as it did.
+ */
+function DefineView({ content }: { content: Spec["content"] }) {
+  const risk = riskWords(content);
+  return h(
+    Fragment,
+    null,
+    risk && h("h3", null, "Risk and size"),
+    risk &&
+      h(
+        "p",
+        null,
+        risk,
+        content.risk === "low" && content.complexity === "small"
+          ? ": the outcome owner agrees its acceptance criteria and effects only."
+          : ".",
+      ),
+    content.security &&
+      h(List, { title: "Security", items: content.security }),
+    content.approvers &&
+      h(List, { title: "Approvers", items: content.approvers }),
+    content.environment !== undefined &&
+      h(
+        Fragment,
+        null,
+        h("h3", null, "Environment"),
+        h(Text, { value: content.environment }),
+      ),
+    content.operationalExpectations &&
+      h(List, {
+        title: "Operational expectations",
+        items: content.operationalExpectations,
+      }),
   );
 }
 

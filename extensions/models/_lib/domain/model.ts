@@ -145,7 +145,27 @@ export const EffectsSchema = z.object({
 });
 export type Effects = z.infer<typeof EffectsSchema>;
 
+/**
+ * What the spec describes: a `recipe`, the phrases a router must answer, or
+ * an `app` that isn't answered through a router, released on the outcome
+ * owner's acceptance test of each criterion instead.
+ */
+export const SPEC_KINDS = ["recipe", "app"] as const;
+export type SpecKind = (typeof SPEC_KINDS)[number];
+
+/** How much could go wrong if it is wrong. */
+export const RISKS = ["low", "medium", "high"] as const;
+export type Risk = (typeof RISKS)[number];
+/** How much there is to it. */
+export const COMPLEXITIES = ["small", "large"] as const;
+export type Complexity = (typeof COMPLEXITIES)[number];
+
 export const SpecificationContentSchema = z.object({
+  /**
+   * Optional: none means `recipe`, as every spec was before kinds, so a spec
+   * saved or agreed then reads and hashes as it did.
+   */
+  kind: z.enum(SPEC_KINDS).optional(),
   problemStatement: text,
   desiredOutcome: text,
   scope: z.object({ in: list, out: list }),
@@ -156,12 +176,35 @@ export const SpecificationContentSchema = z.object({
       z.object({ id: z.string().min(1).max(40), text: z.string().max(2_000) }),
     )
     .max(100),
-  /** Every spec needs one to be proposed. Specs saved before recipes have none. */
+  /**
+   * A recipe spec needs one to be proposed; an app spec doesn't. Specs saved
+   * before recipes have none.
+   */
   recipe: RecipeSchema.optional(),
   /** Whether it reads or writes. Optional: none counts as write. */
   effects: EffectsSchema.optional(),
+  /**
+   * How risky and how big it is, said together, so Define is in proportion:
+   * low and small needs only acceptance criteria and effects; medium or high
+   * risk also needs the four below. Neither: the full spec, as before.
+   */
+  risk: z.enum(RISKS).optional(),
+  complexity: z.enum(COMPLEXITIES).optional(),
+  /** What it must keep safe, and how, in plain words. */
+  security: list.optional(),
+  /** Who else must approve it besides the outcome owner, by name or email. */
+  approvers: list.optional(),
+  /** Where it runs and what it runs with. */
+  environment: text.optional(),
+  /** How it must behave once running: who looks after it, and what happens when it fails. */
+  operationalExpectations: list.optional(),
 });
 export type SpecificationContent = z.infer<typeof SpecificationContentSchema>;
+
+/** The spec's kind, reading none as `recipe`. */
+export function specKind(content: SpecificationContent): SpecKind {
+  return content.kind ?? "recipe";
+}
 
 export const SPEC_STATUSES = [
   "draft",
@@ -234,6 +277,26 @@ export interface RouterTest {
   recordedAt: string;
 }
 
+/** How one acceptance criterion came out when the outcome owner tried it. */
+export const ACCEPTANCE_TEST_OUTCOMES = ["passed", "failed"] as const;
+export type AcceptanceTestOutcome = (typeof ACCEPTANCE_TEST_OUTCOMES)[number];
+
+/**
+ * The outcome owner trying an app spec's published version against each
+ * agreed acceptance criterion, as a router test does for a recipe.
+ */
+export interface AcceptanceTest {
+  /** The extension version they tried. */
+  version: string;
+  results: {
+    criterionId: string;
+    outcome: AcceptanceTestOutcome;
+    note: string | null;
+  }[];
+  recordedBy: string;
+  recordedAt: string;
+}
+
 /** How one example in the agreed recipe came out in a build. */
 export interface ExampleCheck {
   phrase: string;
@@ -260,6 +323,36 @@ export interface LoggedBy {
   email: string;
   /** Where it came from, such as a router turn id; null if not said. */
   sourceRef: string | null;
+}
+
+/** Whether a request looks like reuse, smoosh or create, from a registry search. */
+export const REUSE_SUGGESTIONS = ["reuse", "smoosh", "create"] as const;
+export type ReuseSuggestion = (typeof REUSE_SUGGESTIONS)[number];
+
+/**
+ * A hint, not a decision: what a search suggests, and the verdicts of the
+ * Factory's reuse check (`assess`) it could become once a builder has checked
+ * each candidate fits.
+ */
+export interface ReuseHint {
+  suggestion: ReuseSuggestion;
+  verdicts: string[];
+  reason: string;
+}
+
+/**
+ * The swamp registry search a request got when it was logged: the content
+ * words searched for, the deterministic filters, and what it found. `ok` is
+ * false when the search failed or there was nothing to search for; then
+ * nothing was found and there is no hint.
+ */
+export interface RegistrySearch {
+  query: string;
+  filters: { label: string; contentType: string; licensed: boolean };
+  searchedAt: string;
+  ok: boolean;
+  found: { name: string; description: string; labels: string[] }[];
+  hint: ReuseHint | null;
 }
 
 export interface Transition {
@@ -303,6 +396,10 @@ export interface Request {
   buildResults: BuildResultRecord[];
   /** Absent on a request saved before router tests: read it as none. */
   routerTests?: RouterTest[];
+  /** An app spec's acceptance tests. Absent on older requests: read it as none. */
+  acceptanceTests?: AcceptanceTest[];
+  /** The registry search made when it was logged. Absent: none was made. */
+  registrySearch?: RegistrySearch;
   transitions: Transition[];
   createdAt: string;
   updatedAt: string;
