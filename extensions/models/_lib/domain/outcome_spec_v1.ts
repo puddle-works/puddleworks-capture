@@ -16,7 +16,8 @@ import { latestAgreed } from "./specification.ts";
  * An optional field may be added here, since readers ignore fields they
  * don't know; anything else needs a new version. Never change the meaning of
  * a field here. `specification.kind` was added this way: none means
- * `recipe`, as every spec was before.
+ * `recipe`, as every spec was before. So were `risk`, `complexity`,
+ * `security`, `approvers`, `environment` and `operationalExpectations`.
  */
 export const OUTCOME_SPEC_V1 = "puddleworks.dev/outcome-spec/v1";
 
@@ -153,6 +154,17 @@ export function effectsWords(
   return `It changes things:\n\n${bullets(effects.changes)}`;
 }
 
+/** How risky and big it is, and so how much was asked of the spec, in words. */
+function riskSection(s: OutcomeSpecV1["specification"]): string | false {
+  if (!s.risk || !s.complexity) return false;
+  const lane = s.risk === "low" && s.complexity === "small"
+    ? "The light Define: the outcome owner agreed its acceptance criteria and effects."
+    : s.risk === "low"
+    ? "The full spec."
+    : "The full spec, with security, approvers, environment and operational expectations.";
+  return `## Risk and size\n\n${s.risk} risk, ${s.complexity}. ${lane}`;
+}
+
 /** The same document as Markdown, for pasting into any process. */
 export function toMarkdown(doc: OutcomeSpecV1): string {
   const s = doc.specification;
@@ -186,6 +198,13 @@ export function toMarkdown(doc: OutcomeSpecV1): string {
       ? "## Kind\n\nAn app, not a recipe: it is released when the outcome owner has tried the published version and every acceptance criterion passed."
       : `## Recipe\n\n${recipeSection(doc)}`,
     `## Reads or writes\n\n${effectsWords(s.effects)}`,
+    riskSection(s),
+    s.security !== undefined && `## Security\n\n${bullets(s.security)}`,
+    s.approvers !== undefined && `## Approvers\n\n${bullets(s.approvers)}`,
+    s.environment !== undefined &&
+    `## Environment\n\n${s.environment || "Not said."}`,
+    s.operationalExpectations !== undefined &&
+    `## Operational expectations\n\n${bullets(s.operationalExpectations)}`,
     `## Open questions\n\n${questions}`,
     `## How it is done today\n\n${
       doc.request.currentProcess || "Not described."

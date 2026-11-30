@@ -153,6 +153,13 @@ export type Effects = z.infer<typeof EffectsSchema>;
 export const SPEC_KINDS = ["recipe", "app"] as const;
 export type SpecKind = (typeof SPEC_KINDS)[number];
 
+/** How much could go wrong if it is wrong. */
+export const RISKS = ["low", "medium", "high"] as const;
+export type Risk = (typeof RISKS)[number];
+/** How much there is to it. */
+export const COMPLEXITIES = ["small", "large"] as const;
+export type Complexity = (typeof COMPLEXITIES)[number];
+
 export const SpecificationContentSchema = z.object({
   /**
    * Optional: none means `recipe`, as every spec was before kinds, so a spec
@@ -176,6 +183,21 @@ export const SpecificationContentSchema = z.object({
   recipe: RecipeSchema.optional(),
   /** Whether it reads or writes. Optional: none counts as write. */
   effects: EffectsSchema.optional(),
+  /**
+   * How risky and how big it is, said together, so Define is in proportion:
+   * low and small needs only acceptance criteria and effects; medium or high
+   * risk also needs the four below. Neither: the full spec, as before.
+   */
+  risk: z.enum(RISKS).optional(),
+  complexity: z.enum(COMPLEXITIES).optional(),
+  /** What it must keep safe, and how, in plain words. */
+  security: list.optional(),
+  /** Who else must approve it besides the outcome owner, by name or email. */
+  approvers: list.optional(),
+  /** Where it runs and what it runs with. */
+  environment: text.optional(),
+  /** How it must behave once running: who looks after it, and what happens when it fails. */
+  operationalExpectations: list.optional(),
 });
 export type SpecificationContent = z.infer<typeof SpecificationContentSchema>;
 
