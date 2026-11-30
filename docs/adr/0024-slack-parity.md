@@ -2,7 +2,10 @@
 
 ## Status
 
-Proposed (2026-11-30). Mark chose this on 30 Nov (C2, option a).
+Accepted (2026-11-30). Mark chose this on 30 Nov (C2, option a), and confirmed
+the two choices below the same day: a role with no stand-in named brings in no
+turn, as in Slack, and only the person who holds both roles on a request runs
+its catch-up.
 
 ## Context
 
