@@ -5,6 +5,7 @@ import { assert, assertEquals } from "@std/assert";
 import { dirname, join } from "@std/path";
 import {
   agreedRequest,
+  builder,
   owner,
   stranger,
   T2,
@@ -15,6 +16,7 @@ import {
   STEPS,
   stepsFor,
 } from "../extensions/apps/capture/src/steps.ts";
+import { catchUpsDue } from "../extensions/apps/capture/src/catch_up.ts";
 import { model as requestsModel } from "../extensions/models/capture.ts";
 import {
   followStep,
@@ -227,4 +229,53 @@ Deno.test("a step is done once taken, before any stand-in's turn", async () => {
     ])),
     { ok: false, error: "The step failed." },
   );
+});
+
+// Revisions and failed router tests recorded elsewhere: the app of the person
+// who holds both roles runs the step workflow's catch-up step when a request
+// has moved on from what Capture last noted for it, so a stand-in can answer
+// as in Slack. Capture decides whether one does (app_stand_in).
+Deno.test("the app catches up on its own one-person requests that moved on", () => {
+  const solo = { ...owner, isBuilder: true };
+  const agreed = agreedRequest();
+  const mine = {
+    request: {
+      ...agreed,
+      participants: agreed.participants.filter((p) =>
+        p.userId === owner.userId
+      ),
+    },
+    version: 1,
+    idempotencyKeys: [],
+    before: null,
+    legacy: null,
+    number: 7,
+  };
+  const shared = { ...mine, request: { ...agreed, id: "r-shared" } };
+  const draft = {
+    ...mine,
+    request: { ...mine.request, id: "r-draft", status: "draft" as const },
+  };
+  const people = [solo, builder];
+  const all = [mine, shared, draft];
+  const at = (status: string, routerTests = 0) =>
+    new Map([[mine.request.id, { routerTests, status }]]);
+  // Never noted, as with stand-ins off: Capture notes a request once a step
+  // is taken on it with them on, so the app runs nothing until then.
+  assertEquals(catchUpsDue(all, people, new Map(), solo), []);
+  assertEquals(catchUpsDue(all, people, at("agreed", 1), builder), []);
+  assertEquals(catchUpsDue(all, people, at("agreed"), solo), []);
+  assertEquals(catchUpsDue(all, people, at("agreed", 1), solo), [
+    mine.request.id,
+  ]);
+  assertEquals(catchUpsDue(all, people, at("ready_for_agreement"), solo), [
+    mine.request.id,
+  ]);
+});
+
+Deno.test("the step workflow takes the app's catch-up step", () => {
+  const workflow = Deno.readTextFileSync(
+    join(app, "../../../workflows/workflow-capture-app-step.yaml"),
+  );
+  assert(/^\s+- catchUp$/m.test(workflow));
 });

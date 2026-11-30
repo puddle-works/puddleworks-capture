@@ -22,6 +22,13 @@ function setup(globalArgs: Record<string, unknown> = {}) {
   return { swamp, run };
 }
 
+/** The stand-in settings, as on the Slack behavior: the agent, and who each stand-in is. */
+const STAND_INS = {
+  standInAgent: "stand-in-agent",
+  builderAgentAs: "builder-agent@example.com",
+  requesterAgentAs: "requester-agent@example.com",
+};
+
 async function people(run: ReturnType<typeof setup>["run"]) {
   await run("add_person", { email: "olive@example.com", name: "Olive Owner" });
   await run("add_person", {
@@ -473,7 +480,7 @@ describe("@puddleworks/capture/requests", () => {
   });
 
   it("brings in a stand-in after the app's steps as Slack does, and only then", async () => {
-    const { swamp, run } = setup({ standInAgent: "stand-in-agent" });
+    const { swamp, run } = setup(STAND_INS);
     await run("add_person", {
       email: "olive@example.com",
       name: "Olive Owner",
@@ -601,6 +608,11 @@ describe("@puddleworks/capture/requests", () => {
       id,
     });
     expect(swamp.data(out.dataHandles[0].name)).toMatchObject({ due: false });
+    // Nor does it note what it has seen, so turning stand-ins on later
+    // starts from where each request is then.
+    await run("app_stand_in", { principal: "user:alice", step: "catchUp", id });
+    expect(swamp.written.some((r) => r.name.startsWith("stand-in-seen-")))
+      .toBe(false);
   });
 
   it("acts on a request named by its number, and writes it under its id", async () => {
@@ -1401,10 +1413,11 @@ describe("arguments given as JSON text", () => {
 });
 
 // Olive is both requester and builder, signed in as user:alice, with both
-// stand-in agents listed. `next` asks app_stand_in after a step and frees
-// the request again, so each step is judged on its own.
-async function soloOwner() {
-  const { swamp, run } = setup({ standInAgent: "stand-in-agent" });
+// stand-in agents listed and named, as the Slack app names them. `next` asks
+// app_stand_in after a step and frees the request again, so each step is
+// judged on its own.
+async function soloOwner(globalArgs: Record<string, unknown> = {}) {
+  const { swamp, run } = setup({ ...STAND_INS, ...globalArgs });
   await run("add_person", {
     email: "olive@example.com",
     name: "Olive Owner",
@@ -1530,12 +1543,116 @@ describe("stand-in turns after the Capture app's steps", () => {
     });
   });
 
+  it("brings in the stand-in Slack names by builderAgentAs and requesterAgentAs, not the first by email", async () => {
+    const { run, app, raise, next } = await soloOwner({
+      builderAgentAs: "zed-builder@example.com",
+      requesterAgentAs: "",
+    });
+    await run("add_person", {
+      email: "zed-builder@example.com",
+      name: "Zed builder agent",
+      standIn: "builder",
+    });
+    const id = await raise("Stock counts");
+    expect(await next("submit", id)).toMatchObject({
+      due: true,
+      standInAs: "zed-builder@example.com",
+    });
+    await app({
+      step: "editSpecification",
+      id,
+      specification: JSON.stringify(goodSpec),
+    });
+    await app({ step: "propose", id });
+    await app({ step: "agree", id, version: 1 });
+    // With no requester agent named, Slack brings in no turn for the role.
+    expect(await next("reply", id)).toMatchObject({ due: false });
+  });
+
+  it("brings in no stand-in when the one named isn't a stand-in for that role", async () => {
+    const { raise, next } = await soloOwner({
+      builderAgentAs: "requester-agent@example.com",
+    });
+    const id = await raise("Stock counts");
+    expect(await next("submit", id)).toMatchObject({ due: false });
+  });
+
+  it("brings in a stand-in once for a revision or a failed router test recorded elsewhere", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    const id = await raise("Stock counts");
+    await app({
+      step: "editSpecification",
+      id,
+      specification: JSON.stringify(goodSpec),
+    });
+    await app({ step: "propose", id });
+    await app({ step: "agree", id, version: 1 });
+    // The app's catch-up step takes no step of its own.
+    const caught = await app({ step: "catchUp", id });
+    expect(caught.dataHandles).toEqual([]);
+    // The first look only notes where the request is, as Slack's first post
+    // does: what happened before brings in nothing.
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+
+    // A failed router test recorded elsewhere, such as from the CLI.
+    const olive = { as: "olive@example.com", id };
+    const agreed = swamp.data(`request-${id}`)!;
+    await run("record_build_result", {
+      as: "olive@example.com",
+      result: JSON.stringify(releasingResult({
+        source: {
+          url: `http://127.0.0.1:3002/requests/${id}`,
+          version: 1,
+          specHash: (agreed.agreements as { specHash: string }[])[0].specHash,
+        },
+      })),
+    });
+    await run("record_router_test", {
+      ...olive,
+      version: "2026.10.23.1",
+      results: [{
+        phrase: "what should I order this week",
+        outcome: "not-answered",
+      }],
+    });
+    expect(await next("catchUp", id)).toMatchObject({
+      due: true,
+      agent: "stand-in-agent",
+      standInAs: "requester-agent@example.com",
+      point: "router_test",
+    });
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+
+    // A revision recorded elsewhere, such as from Slack.
+    await run("revise_specification", {
+      ...olive,
+      reason: "A second stockroom.",
+      basedOnVersion: "1",
+      specification: {
+        ...goodSpec,
+        scope: { ...goodSpec.scope, in: [...goodSpec.scope.in, "Stockroom 2"] },
+      },
+    });
+    expect(swamp.data(`request-${id}`)).toMatchObject({
+      status: "ready_for_agreement",
+    });
+    expect(await next("catchUp", id)).toMatchObject({
+      due: true,
+      standInAs: "requester-agent@example.com",
+      point: "revision",
+    });
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+  });
+
   it("brings in no stand-in on instances whose settings predate standInAgent", () => {
     const old = { appUrl: "http://127.0.0.1:3002", defaultAs: "a@example.com" };
     const upgraded = model.upgrades.at(-1)!.upgradeAttributes(old);
     expect(model.globalArguments.parse(upgraded)).toEqual({
       ...old,
       standInAgent: "",
+      builderAgentAs: "",
+      requesterAgentAs: "",
     });
   });
 });

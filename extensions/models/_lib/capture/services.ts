@@ -310,12 +310,15 @@ export function createServices({ store, clock, newId, appUrl }: ServiceDeps) {
     /**
      * The stand-in agent whose turn follows `person`'s step, as the Slack app
      * finds it: on an open request one person holds both roles of, the
-     * stand-in for the role the rule gives, by the people list. Null when
-     * none follows. `point` is what the step raised, if anything.
+     * stand-in named for the role the rule gives (`agents`, as the Slack
+     * app's builderAgentAs and requesterAgentAs). Null when none follows,
+     * including when no one is named for the role or the one named isn't a
+     * stand-in for it. `point` is what the step raised, if anything.
      */
     async standInAfter(
       person: Person,
       id: string,
+      agents: { builderAs: string; requesterAs: string },
       point?: DiscussionPoint,
     ): Promise<
       { stored: Stored; standIn: Person; point?: DiscussionPoint } | null
@@ -326,8 +329,11 @@ export function createServices({ store, clock, newId, appUrl }: ServiceDeps) {
       const people = await store.allPeople();
       if (!heldByOnePerson(request, people)) return null;
       const role = standInRole(request.status, point ?? currentPoint(request));
-      const standIn = people.filter((p) => p.standIn === role)
-        .sort((a, b) => a.email.localeCompare(b.email))[0];
+      const as = (role === "builder" ? agents.builderAs : agents.requesterAs)
+        .trim().toLowerCase();
+      const standIn = as
+        ? people.find((p) => p.email === as && p.standIn === role)
+        : undefined;
       return standIn ? { stored, standIn, point } : null;
     },
 
