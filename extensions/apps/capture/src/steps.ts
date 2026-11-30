@@ -39,6 +39,11 @@ export const STEPS: Record<AllowedAction, [string, string, boolean]> = {
   startBuilding: ["Start building", "start_building", false],
   recordBuildResult: ["Record build", "record_build_result", true],
   recordRouterTest: ["Record router test", "record_router_test", true],
+  recordAcceptanceTest: [
+    "Record acceptance test",
+    "record_acceptance_test",
+    true,
+  ],
   export: ["Export", "export_outcome_spec", false],
   message: ["Reply", "post_message", true],
   invite: ["Invite", "invite", true],
@@ -49,7 +54,7 @@ export const STEPS: Record<AllowedAction, [string, string, boolean]> = {
  * Steps that wait on this person, for "Waiting on you": the request goes no
  * further until they take one. Steps anyone on it could take at any time,
  * such as joining or editing the spec, aren't counted, and nor are build
- * and router-test steps once the request is released.
+ * and owner-test steps once the request is released.
  */
 const MOVES: readonly AllowedAction[] = [
   "submit",
@@ -58,13 +63,16 @@ const MOVES: readonly AllowedAction[] = [
   "startBuilding",
   "recordBuildResult",
   "recordRouterTest",
+  "recordAcceptanceTest",
 ];
 
 export function waitingSteps(stored: Stored, person: Person): AllowedAction[] {
   const released = stored.request.status === "released";
   return stepsFor(stored, person).filter((a) =>
     MOVES.includes(a) &&
-    !(released && (a === "recordBuildResult" || a === "recordRouterTest"))
+    !(released &&
+      (a === "recordBuildResult" || a === "recordRouterTest" ||
+        a === "recordAcceptanceTest"))
   );
 }
 

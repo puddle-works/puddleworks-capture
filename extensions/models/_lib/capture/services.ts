@@ -29,6 +29,7 @@ import {
   possibleDuplicates,
   postMessage,
   propose,
+  recordAcceptanceTest,
   recordBuildResult,
   recordExport,
   recordReview,
@@ -446,6 +447,11 @@ export function createServices({ store, clock, newId, appUrl }: ServiceDeps) {
       id: string,
       test: Parameters<typeof recordRouterTest>[2],
     ) => mutate(as, id, (r, p, at) => recordRouterTest(r, p, test, at)),
+    recordAcceptanceTest: (
+      as: string,
+      id: string,
+      test: Parameters<typeof recordAcceptanceTest>[2],
+    ) => mutate(as, id, (r, p, at) => recordAcceptanceTest(r, p, test, at)),
     decline: (as: string, id: string, reason: string) =>
       mutate(as, id, (r, p, at) => decline(r, p, reason, at)),
 

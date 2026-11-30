@@ -145,7 +145,20 @@ export const EffectsSchema = z.object({
 });
 export type Effects = z.infer<typeof EffectsSchema>;
 
+/**
+ * What the spec describes: a `recipe`, the phrases a router must answer, or
+ * an `app` that isn't answered through a router, released on the outcome
+ * owner's acceptance test of each criterion instead.
+ */
+export const SPEC_KINDS = ["recipe", "app"] as const;
+export type SpecKind = (typeof SPEC_KINDS)[number];
+
 export const SpecificationContentSchema = z.object({
+  /**
+   * Optional: none means `recipe`, as every spec was before kinds, so a spec
+   * saved or agreed then reads and hashes as it did.
+   */
+  kind: z.enum(SPEC_KINDS).optional(),
   problemStatement: text,
   desiredOutcome: text,
   scope: z.object({ in: list, out: list }),
@@ -156,12 +169,20 @@ export const SpecificationContentSchema = z.object({
       z.object({ id: z.string().min(1).max(40), text: z.string().max(2_000) }),
     )
     .max(100),
-  /** Every spec needs one to be proposed. Specs saved before recipes have none. */
+  /**
+   * A recipe spec needs one to be proposed; an app spec doesn't. Specs saved
+   * before recipes have none.
+   */
   recipe: RecipeSchema.optional(),
   /** Whether it reads or writes. Optional: none counts as write. */
   effects: EffectsSchema.optional(),
 });
 export type SpecificationContent = z.infer<typeof SpecificationContentSchema>;
+
+/** The spec's kind, reading none as `recipe`. */
+export function specKind(content: SpecificationContent): SpecKind {
+  return content.kind ?? "recipe";
+}
 
 export const SPEC_STATUSES = [
   "draft",
@@ -228,6 +249,26 @@ export interface RouterTest {
   results: {
     phrase: string;
     outcome: RouterTestOutcome;
+    note: string | null;
+  }[];
+  recordedBy: string;
+  recordedAt: string;
+}
+
+/** How one acceptance criterion came out when the outcome owner tried it. */
+export const ACCEPTANCE_TEST_OUTCOMES = ["passed", "failed"] as const;
+export type AcceptanceTestOutcome = (typeof ACCEPTANCE_TEST_OUTCOMES)[number];
+
+/**
+ * The outcome owner trying an app spec's published version against each
+ * agreed acceptance criterion, as a router test does for a recipe.
+ */
+export interface AcceptanceTest {
+  /** The extension version they tried. */
+  version: string;
+  results: {
+    criterionId: string;
+    outcome: AcceptanceTestOutcome;
     note: string | null;
   }[];
   recordedBy: string;
@@ -303,6 +344,8 @@ export interface Request {
   buildResults: BuildResultRecord[];
   /** Absent on a request saved before router tests: read it as none. */
   routerTests?: RouterTest[];
+  /** An app spec's acceptance tests. Absent on older requests: read it as none. */
+  acceptanceTests?: AcceptanceTest[];
   transitions: Transition[];
   createdAt: string;
   updatedAt: string;

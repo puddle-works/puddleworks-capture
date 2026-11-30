@@ -12,7 +12,10 @@ description: |
   request to Building. It is Released once the published recipe has every
   agreed phrase and the agreed answer when there is nothing to show, and the
   outcome owner, with record_router_test, has had every phrase answered
-  through puddlerouter with the published version. A builder can mark it
+  through puddlerouter with the published version. A spec of kind app
+  describes an app instead of a recipe: it needs no recipe, and is Released
+  once the outcome owner's record_acceptance_test of the published version
+  passes every acceptance criterion. A builder can mark it
   Building earlier, when work starts. An agreed spec can be revised and
   proposed again in one step, with a reason. Everything is kept in swamp
   data.
@@ -24,7 +27,7 @@ description: |
     idempotency key), submit, invite, join_request, post_message,
     edit_specification, propose, revise_specification, record_review, agree,
     export_outcome_spec, start_building, record_build_result,
-    record_router_test, transfer_ownership and more. Each request has a number (#1, #2, …) that methods take in
+    record_router_test, record_acceptance_test, transfer_ownership and more. Each request has a number (#1, #2, …) that methods take in
     place of its id. Each change says who is acting with `as`, and Capture's
     rules decide what they may do.
   - `@puddleworks/capture/web`: a read-only page on 127.0.0.1 showing every

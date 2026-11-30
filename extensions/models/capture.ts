@@ -36,6 +36,7 @@
  */
 import { z } from "npm:zod@4.6.7";
 import {
+  ACCEPTANCE_TEST_OUTCOMES,
   currentBuild,
   DISCUSSION_POINTS,
   DomainError,
@@ -922,6 +923,44 @@ export const model = {
         return stored;
       },
     ),
+    record_acceptance_test: change(
+      "Record trying an app spec's published version against each agreed acceptance criterion, as record_router_test does for a recipe. Only the outcome owner can. Each test replaces your last one for that version; the request is released once every criterion passed.",
+      "Recorded an acceptance test of",
+      withId.extend({
+        version: z.string().trim().min(1).max(100).describe(
+          "The extension version you tried.",
+        ),
+        results: jsonOr(
+          z.array(z.object({
+            criterionId: z.string().trim().min(1).max(40).describe(
+              "An agreed acceptance criterion's id, such as AC1.",
+            ),
+            outcome: z.enum(ACCEPTANCE_TEST_OUTCOMES).describe(
+              "passed or failed.",
+            ),
+            note: z.string().max(2_000).optional().describe(
+              "What happened, such as what you saw instead.",
+            ),
+          })).min(1).max(100),
+        ).describe("One entry per criterion tried, as an array or JSON text."),
+      }),
+      async (s, who, a, context, store) => {
+        const stored = await s.recordAcceptanceTest(who, a.id, {
+          version: a.version,
+          results: a.results,
+        });
+        // The same test again saves nothing; write it so a step reading the
+        // output still gets the request, as record_router_test does.
+        if (!store.wrote(stored.request.id)) await store.saveRequest(stored);
+        const current = currentBuild(stored.request);
+        if (stored.request.status !== "released" && current) {
+          context.logger.info("Not released yet: {problems}", {
+            problems: releaseProblems(stored.request, current).join(" "),
+          });
+        }
+        return stored;
+      },
+    ),
     withdraw: change(
       "Withdraw a request. Only its outcome owner can.",
       "Withdrew",
@@ -1002,7 +1041,7 @@ export const model = {
         specification: jsonOr(
           SpecificationContentSchema,
         ).describe(
-          "problemStatement, desiredOutcome, scope {in, out}, constraints, assumptions, acceptanceCriteria [{id, text}] and recipe {examples [{phrase, answer}], pieces [{name, shape: int, repo or word}], whenEmpty, candidateExtensions} and effects {kind: read or write, changes: what it changes, needed for write}, as an object or JSON text. Leave recipe or effects out to keep the one there; a spec with no effects counts as write. A requested phrase must stay the recipe's first example.",
+          "problemStatement, desiredOutcome, scope {in, out}, constraints, assumptions, acceptanceCriteria [{id, text}] and recipe {examples [{phrase, answer}], pieces [{name, shape: int, repo or word}], whenEmpty, candidateExtensions} and effects {kind: read or write, changes: what it changes, needed for write}, and kind: recipe (the default) or app, as an object or JSON text. An app spec needs no recipe and is released on the outcome owner's acceptance test (record_acceptance_test) instead of a router test. Leave kind, recipe or effects out to keep the one there; a spec with no effects counts as write. A requested phrase must stay a recipe spec's first example.",
         ),
         basedOnMessageIds: z.array(z.string()).default([]).describe(
           "The messages it draws on.",

@@ -1,4 +1,4 @@
-import { currentBuild, hasAgreedRecipe } from "./build.ts";
+import { currentBuild, hasAgreedReleaseCheck } from "./build.ts";
 import { openQuestions } from "./discussion.ts";
 import { DomainError } from "./errors.ts";
 import {
@@ -7,11 +7,12 @@ import {
   checkTransition,
   isClosed,
 } from "./lifecycle.ts";
-import type { Person, Request } from "./model.ts";
+import { type Person, type Request, specKind } from "./model.ts";
 import { can, canRead, canStartBuilding, roleOf } from "./permissions.ts";
 import { canEditDetails } from "./request.ts";
 import {
   BUILT_FROM_AGREED,
+  latestAgreed,
   latestSpecification,
   specificationProblems,
 } from "./specification.ts";
@@ -31,6 +32,7 @@ export type AllowedAction =
   | "startBuilding"
   | "recordBuildResult"
   | "recordRouterTest"
+  | "recordAcceptanceTest"
   | "export"
   | "message"
   | "invite"
@@ -89,7 +91,7 @@ export function allowedActions(
   }
   if (
     canStartBuilding(role, person) && request.status === "agreed" &&
-    hasAgreedRecipe(request)
+    hasAgreedReleaseCheck(request)
   ) {
     allowed.push("startBuilding");
   }
@@ -97,12 +99,18 @@ export function allowedActions(
   if (can(role, "recordBuildResult") && built) {
     allowed.push("recordBuildResult");
   }
+  // The owner tries a published build: a recipe through puddlerouter, an app
+  // against its acceptance criteria.
+  const agreed = latestAgreed(request)?.content;
+  const tested = agreed && specKind(agreed) === "app"
+    ? "recordAcceptanceTest"
+    : "recordRouterTest";
   if (
-    can(role, "recordRouterTest") &&
+    can(role, tested) &&
     (request.status === "building" || request.status === "released") &&
     currentBuild(request)?.result.published
   ) {
-    allowed.push("recordRouterTest");
+    allowed.push(tested);
   }
   // Exporting leaves the status as it is, so it isn't a transition.
   if (can(role, "export") && built) allowed.push("export");
