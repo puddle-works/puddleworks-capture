@@ -933,6 +933,51 @@ describe("@puddleworks/capture/requests", () => {
     }
   });
 
+  it("releases an app spec, which has no recipe, on the outcome owner's acceptance test", async () => {
+    const { swamp, run } = setup();
+    await people(run);
+    const created = await run("create_request", {
+      as: "olive@example.com",
+      title: "Stock counts app",
+      description: "",
+    });
+    const id = String(swamp.data(created.dataHandles[0].name)!.id);
+    const olive = { as: "olive@example.com", id };
+    const bea = { as: "bea@example.com", id };
+    await run("submit", olive);
+    await run("join_request", bea);
+    const { recipe: _, ...noRecipe } = goodSpec;
+    await run("edit_specification", {
+      ...bea,
+      specification: JSON.stringify({ ...noRecipe, kind: "app" }),
+    });
+    await run("propose", bea);
+    await run("agree", { ...olive, version: "1" });
+    const spec = swamp.data(`outcome-spec-${id}`) as {
+      specification: { kind?: string };
+      agreement: { specHash: string };
+    };
+    expect(spec.specification.kind).toBe("app");
+    const { examples: _e, recipe: _r, ...result } = releasingResult({
+      source: {
+        url: `http://127.0.0.1:3002/requests/${id}`,
+        version: 1,
+        specHash: spec.agreement.specHash,
+      },
+    });
+    await run("record_build_result", { as: "bea@example.com", result });
+    expect(swamp.data(`request-${id}`)).toMatchObject({ status: "building" });
+    await run("record_acceptance_test", {
+      ...olive,
+      version: "2026.10.23.1",
+      results: JSON.stringify([
+        { criterionId: "AC1", outcome: "passed" },
+        { criterionId: "AC2", outcome: "passed" },
+      ]),
+    });
+    expect(swamp.data(`request-${id}`)).toMatchObject({ status: "released" });
+  });
+
   it("uploads an edited outcome-spec file with a reason, proposing the next version to agree", async () => {
     const dir = await Deno.makeTempDir();
     try {

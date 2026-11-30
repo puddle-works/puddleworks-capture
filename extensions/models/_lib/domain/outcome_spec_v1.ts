@@ -1,7 +1,12 @@
 import { z } from "npm:zod@4.6.7";
 import { openQuestions } from "./discussion.ts";
 import { DomainError } from "./errors.ts";
-import { type Request, ROLES, SpecificationContentSchema } from "./model.ts";
+import {
+  type Request,
+  ROLES,
+  SpecificationContentSchema,
+  specKind,
+} from "./model.ts";
 import { participantOf } from "./permissions.ts";
 import { latestAgreed } from "./specification.ts";
 
@@ -10,7 +15,8 @@ import { latestAgreed } from "./specification.ts";
  * process can pick up. It says what success looks like, not how to build it.
  * An optional field may be added here, since readers ignore fields they
  * don't know; anything else needs a new version. Never change the meaning of
- * a field here.
+ * a field here. `specification.kind` was added this way: none means
+ * `recipe`, as every spec was before.
  */
 export const OUTCOME_SPEC_V1 = "puddleworks.dev/outcome-spec/v1";
 
@@ -176,7 +182,9 @@ export function toMarkdown(doc: OutcomeSpecV1): string {
     `## Constraints\n\n${bullets(s.constraints)}`,
     `## Assumptions\n\n${bullets(s.assumptions)}`,
     `## Acceptance criteria\n\n${criteria}`,
-    `## Recipe\n\n${recipeSection(doc)}`,
+    specKind(s) === "app"
+      ? "## Kind\n\nAn app, not a recipe: it is released when the outcome owner has tried the published version and every acceptance criterion passed."
+      : `## Recipe\n\n${recipeSection(doc)}`,
     `## Reads or writes\n\n${effectsWords(s.effects)}`,
     `## Open questions\n\n${questions}`,
     `## How it is done today\n\n${
