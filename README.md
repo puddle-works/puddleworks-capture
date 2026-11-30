@@ -458,6 +458,46 @@ request, whoever it was logged for.
 `phrase` and `candidateExtensions` are optional; given, they start the draft
 spec's recipe.
 
+### Every new request is searched for in the registry
+
+Before anyone builds anything, it is worth knowing whether something already
+does the job. So every new request, however it arrives (a person's
+`create_request`, the router's log step, a `capture:` turn or Dredge intake), is
+searched for in the swamp registry. Capture takes the content words of the
+phrase it was asked as, or of its title when there is none, and runs
+`swamp extension search` with deterministic filters only: no model picks or
+ranks anything. It keeps the first three extensions found, adds them to the
+draft spec's `candidateExtensions` after any the caller gave, and says which way
+the request seems to lean:
+
+| Hint   | When                                                  | Factory `assess` verdicts it could become                                                         |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Reuse  | an extension found already ships puddlerouter recipes | `done`                                                                                            |
+| Smoosh | extensions were found that may do most of it          | `recipe-in-our-extension`, `workflow-in-our-extension` (ours) or `recipe-in-pack`, `workflow-app` |
+| Create | nothing matched                                       | `build-functionality`                                                                             |
+
+It is a hint for the builder, not a decision: the Factory's reuse check decides,
+once the builder has checked each candidate fits. The request page shows it
+under "In the registry", with what was found and what was searched for,
+`get_request` returns it as `registrySearch`, and `create_request` logs it. A
+retry that gives back the same request doesn't search again. A search that
+fails, such as with no network, is recorded as failed and never stops the
+request being logged.
+
+The behavior's settings choose the filters:
+
+| Setting             | Flag             | Default                                        |
+| ------------------- | ---------------- | ---------------------------------------------- |
+| `searchRegistry`    |                  | `true`; `false` turns the search off           |
+| `searchLabel`       | `--label`        | blank: any label                               |
+| `searchContentType` | `--content-type` | blank: any (`behaviors`, `workflows`, …)       |
+| `searchLicensed`    | `--licensed`     | `true`: only extensions that declare a licence |
+
+This is the router's search (`searchExtensions` in puddlerouter 2026.11.10.3),
+moved into Capture so every request gets it, not only the router's. Capture
+keeps no index of its own. See
+[ADR-0022](docs/adr/0022-search-every-request.md).
+
 A request the logging account already owns can be handed to the person who
 asked. Only the outcome owner can do it, so act as the logging account:
 

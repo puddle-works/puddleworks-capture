@@ -3,13 +3,17 @@
 import { describe, expect, it } from "./_lib/domain/test_bdd.ts";
 import { goodSpec, releasingResult } from "./_lib/domain/test_fixtures.ts";
 import { FakeSwamp } from "./_lib/capture/fake_swamp.ts";
+import { registry } from "./_lib/capture/registry_search.ts";
 import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
 
 function setup(globalArgs: Record<string, unknown> = {}) {
   const swamp = new FakeSwamp();
-  const context = swamp.context(model.globalArguments.parse(globalArgs));
+  // No registry search unless a test asks for one, so none runs swamp.
+  const context = swamp.context(
+    model.globalArguments.parse({ searchRegistry: false, ...globalArgs }),
+  );
   async function run(method: MethodName, input: Record<string, unknown> = {}) {
     const m = model.methods[method];
     // deno-lint-ignore no-explicit-any
@@ -160,6 +164,55 @@ describe("@puddleworks/capture/requests", () => {
     const versions = swamp.written.filter((r) => r.specName === "request");
     expect(new Set(versions.map((r) => r.name)).size).toBe(1);
     expect(versions.at(-1)!.attributes).toEqual(versions[0].attributes);
+  });
+
+  it("searches the registry for a new request with the behavior's filters, and logs the hint", async () => {
+    const { swamp, run } = setup({
+      searchRegistry: true,
+      searchLabel: "github",
+      searchLicensed: false,
+    });
+    await people(run);
+    const calls: string[][] = [];
+    const real = registry.exec;
+    registry.exec = (args) => {
+      calls.push(args);
+      return Promise.resolve({
+        code: 0,
+        stdout: JSON.stringify({
+          extensions: [{ name: "@webframp/github", labels: ["github"] }],
+        }),
+        stderr: "",
+      });
+    };
+    try {
+      const created = await run("create_request", {
+        as: "olive@example.com",
+        title: "Open issues",
+        description: "",
+        phrase: "how many open issues in swamp",
+      });
+      expect(calls).toEqual([[
+        "extension",
+        "search",
+        "open issues swamp",
+        "--label",
+        "github",
+        "--json",
+      ]]);
+      const request = swamp.data(created.dataHandles[0].name)! as {
+        specifications: {
+          content: { recipe: { candidateExtensions: string[] } };
+        }[];
+      };
+      expect(request.specifications[0].content.recipe.candidateExtensions)
+        .toEqual(["@webframp/github"]);
+      expect(swamp.logs.at(-1)).toBe(
+        'Registry search for "open issues swamp": smoosh. @webframp/github may do most of it; put a recipe or workflow on top of the one that fits.',
+      );
+    } finally {
+      registry.exec = real;
+    }
   });
 
   it("logs a request for the person who asked, who then owns it and agrees it themselves", async () => {
@@ -823,7 +876,10 @@ describe("@puddleworks/capture/requests", () => {
     const dir = await Deno.makeTempDir();
     try {
       const swamp = new FakeSwamp();
-      const context = swamp.context(model.globalArguments.parse({}), dir);
+      const context = swamp.context(
+        model.globalArguments.parse({ searchRegistry: false }),
+        dir,
+      );
       const run = async (
         method: MethodName,
         input: Record<string, unknown> = {},
@@ -982,7 +1038,10 @@ describe("@puddleworks/capture/requests", () => {
     const dir = await Deno.makeTempDir();
     try {
       const swamp = new FakeSwamp();
-      const context = swamp.context(model.globalArguments.parse({}), dir);
+      const context = swamp.context(
+        model.globalArguments.parse({ searchRegistry: false }),
+        dir,
+      );
       const run = async (
         method: MethodName,
         input: Record<string, unknown> = {},
@@ -1203,7 +1262,10 @@ describe("@puddleworks/capture/requests", () => {
     const dir = await Deno.makeTempDir();
     try {
       const swamp = new FakeSwamp();
-      const context = swamp.context(model.globalArguments.parse({}), dir);
+      const context = swamp.context(
+        model.globalArguments.parse({ searchRegistry: false }),
+        dir,
+      );
       const add = model.methods.add_person;
       await add.execute(
         add.arguments.parse({ email: "olive@example.com", name: "Olive" }),
@@ -1253,7 +1315,10 @@ describe("@puddleworks/capture/requests", () => {
         }),
       );
       const swamp = new FakeSwamp();
-      const context = swamp.context(model.globalArguments.parse({}), dir);
+      const context = swamp.context(
+        model.globalArguments.parse({ searchRegistry: false }),
+        dir,
+      );
       const m = model.methods.import;
       await m.execute(m.arguments.parse({ path: "snapshot.json" }), context);
       await m.execute(m.arguments.parse({ path: "snapshot.json" }), context);
@@ -1291,7 +1356,10 @@ describe("importing a snapshot file that isn't one", () => {
     try {
       await Deno.writeTextFile(`${dir}/snapshot.json`, text);
       const swamp = new FakeSwamp();
-      const context = swamp.context(model.globalArguments.parse({}), dir);
+      const context = swamp.context(
+        model.globalArguments.parse({ searchRegistry: false }),
+        dir,
+      );
       const m = model.methods.import;
       let error: Error | undefined;
       try {
@@ -1581,6 +1649,10 @@ describe("stand-in turns after the Capture app's steps", () => {
     expect(model.globalArguments.parse(upgraded)).toEqual({
       ...old,
       standInAgent: "",
+      searchRegistry: true,
+      searchLabel: "",
+      searchContentType: "",
+      searchLicensed: true,
     });
   });
 });

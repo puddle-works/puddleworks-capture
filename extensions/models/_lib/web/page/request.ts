@@ -101,6 +101,7 @@ function Request({ request: r }: {
         ),
       h("h3", null, "How it's done today"),
       h(Text, { value: r.currentProcess }),
+      r.registrySearch && h(RegistryHint, { search: r.registrySearch }),
     ),
     h(People, { request: r }),
     h(Discussion, { request: r }),
@@ -109,6 +110,56 @@ function Request({ request: r }: {
       h(Builds, { request: r }),
     h(History, { request: r }),
     r.before && h(Before, { before: r.before }),
+  );
+}
+
+const SUGGESTION = {
+  reuse: "Reuse",
+  smoosh: "Smoosh",
+  create: "Create",
+} as const;
+
+/** What the registry search found when it was logged, and the hint it gives. */
+function RegistryHint({ search }: {
+  search: NonNullable<WebRequest["registrySearch"]>;
+}) {
+  return h(
+    Fragment,
+    null,
+    h("h3", null, "In the registry"),
+    search.hint
+      ? h(
+        "p",
+        { class: "prose registry-hint" },
+        h("strong", null, SUGGESTION[search.hint.suggestion]),
+        ": ",
+        search.hint.reason,
+      )
+      : h(
+        "p",
+        { class: "empty" },
+        "The search found nothing to go on: it failed, or there were no words to search for.",
+      ),
+    search.found.length > 0 &&
+      h(
+        "ul",
+        null,
+        search.found.map((f) =>
+          h(
+            "li",
+            { key: f.name },
+            h("code", null, f.name),
+            f.description && ` ${f.description}`,
+          )
+        ),
+      ),
+    h(
+      "p",
+      { class: "card-meta" },
+      `Searched for “${search.query}”, ${
+        formatTime(search.searchedAt)
+      }. A hint for the builder; the Factory's reuse check decides.`,
+    ),
   );
 }
 

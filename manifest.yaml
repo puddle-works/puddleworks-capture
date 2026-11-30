@@ -49,7 +49,10 @@ description: |
   - `@puddleworks/capture-log-request`: log a request as a draft from
     another tool, such as puddlerouter, keyed on where it came from, and
     owned by the person who asked (`requester`). A phrase it was asked as
-    starts the draft spec's recipe, and stays its first example.
+    starts the draft spec's recipe, and stays its first example. Like every
+    new request, it is searched for in the swamp registry (deterministic
+    filters only), and what is found joins its candidate extensions with a
+    reuse, smoosh or create hint.
   - `@puddleworks/capture-app-step`: one of the Capture app's steps, as the
     person signed in to swamp serve (run.initiatedBy). The app runs only
     this.

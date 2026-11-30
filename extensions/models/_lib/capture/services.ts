@@ -35,6 +35,7 @@ import {
   recordReview,
   recordRouterTest,
   recordStandInTurn,
+  type RegistrySearch,
   removeParticipant,
   type Request,
   requestChanges,
@@ -78,6 +79,11 @@ export interface ServiceDeps {
   newId: () => string;
   /** Where the request pages are, with no trailing slash. */
   appUrl: string;
+  /**
+   * Searches the registry for what a new request asks; its candidates join
+   * the request's own. Absent: no search.
+   */
+  searchRegistry?: (text: string, at: string) => Promise<RegistrySearch>;
 }
 
 /** Statuses a builder could still join a request in. */
@@ -125,7 +131,9 @@ function newestFirst(a: Stored, b: Stored): number {
 
 export type Services = ReturnType<typeof createServices>;
 
-export function createServices({ store, clock, newId, appUrl }: ServiceDeps) {
+export function createServices(
+  { store, clock, newId, appUrl, searchRegistry }: ServiceDeps,
+) {
   async function personByEmail(email: string): Promise<Person | undefined> {
     const wanted = email.trim().toLowerCase();
     return (await store.allPeople()).find((p) => p.email === wanted);
@@ -375,18 +383,32 @@ export function createServices({ store, clock, newId, appUrl }: ServiceDeps) {
         );
         if (earlier) return { stored: earlier, created: false };
       }
+      const at = clock();
+      // What was asked as, or else its title, is what is searched for.
+      const search = await searchRegistry?.(
+        input.phrase?.trim() || input.title,
+        at,
+      );
+      const given = input.candidateExtensions ?? [];
+      const found = (search?.found ?? []).map((f) => f.name)
+        .filter((name) => !given.includes(name));
+      const request = createRequest(
+        {
+          ...input,
+          id: newId(),
+          candidateExtensions: [...given, ...found].slice(0, 50),
+        },
+        owner,
+        at,
+        {
+          userId: person.userId,
+          name: person.name,
+          email: person.email,
+          sourceRef: idempotencyKey ?? null,
+        },
+      );
       const stored: Stored = {
-        request: createRequest(
-          { ...input, id: newId() },
-          owner,
-          clock(),
-          {
-            userId: person.userId,
-            name: person.name,
-            email: person.email,
-            sourceRef: idempotencyKey ?? null,
-          },
-        ),
+        request: search ? { ...request, registrySearch: search } : request,
         version: 1,
         idempotencyKeys: idempotencyKey === undefined
           ? []

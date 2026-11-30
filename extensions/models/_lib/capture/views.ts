@@ -60,6 +60,7 @@ export function toRequestView(stored: Stored, viewer: Person) {
     currentProcess: request.currentProcess,
     requestedPhrase: request.requestedPhrase ?? null,
     loggedBy: request.loggedBy ?? null,
+    registrySearch: request.registrySearch ?? null,
     closedReason: request.closedReason,
     participants: request.participants.map((p) => ({ ...p })),
     specification: spec
@@ -140,6 +141,7 @@ export function toWebRequest(stored: Stored, all: Stored[] = []): WebRequest {
     currentProcess: request.currentProcess,
     requestedPhrase: request.requestedPhrase ?? null,
     loggedBy: request.loggedBy ?? null,
+    registrySearch: request.registrySearch ?? null,
     closedReason: request.closedReason,
     participants: request.participants,
     messages: request.messages,
