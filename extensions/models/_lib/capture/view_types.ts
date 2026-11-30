@@ -6,6 +6,7 @@ import type {
   LoggedBy,
   Message,
   Participant,
+  RegistrySearch,
   RequestStatus,
   SpecificationVersion,
   Transition,
@@ -66,6 +67,8 @@ export interface WebRequest extends WebSummary {
   requestedPhrase: string | null;
   /** Who logged it for the outcome owner, and where from; null if they raised it. */
   loggedBy: LoggedBy | null;
+  /** The registry search made when it was logged; null when none was. */
+  registrySearch: RegistrySearch | null;
   closedReason: string | null;
   participants: Participant[];
   messages: Message[];

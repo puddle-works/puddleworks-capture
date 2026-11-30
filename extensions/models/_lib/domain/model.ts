@@ -262,6 +262,36 @@ export interface LoggedBy {
   sourceRef: string | null;
 }
 
+/** Whether a request looks like reuse, smoosh or create, from a registry search. */
+export const REUSE_SUGGESTIONS = ["reuse", "smoosh", "create"] as const;
+export type ReuseSuggestion = (typeof REUSE_SUGGESTIONS)[number];
+
+/**
+ * A hint, not a decision: what a search suggests, and the verdicts of the
+ * Factory's reuse check (`assess`) it could become once a builder has checked
+ * each candidate fits.
+ */
+export interface ReuseHint {
+  suggestion: ReuseSuggestion;
+  verdicts: string[];
+  reason: string;
+}
+
+/**
+ * The swamp registry search a request got when it was logged: the content
+ * words searched for, the deterministic filters, and what it found. `ok` is
+ * false when the search failed or there was nothing to search for; then
+ * nothing was found and there is no hint.
+ */
+export interface RegistrySearch {
+  query: string;
+  filters: { label: string; contentType: string; licensed: boolean };
+  searchedAt: string;
+  ok: boolean;
+  found: { name: string; description: string; labels: string[] }[];
+  hint: ReuseHint | null;
+}
+
 export interface Transition {
   from: RequestStatus;
   to: RequestStatus;
@@ -303,6 +333,8 @@ export interface Request {
   buildResults: BuildResultRecord[];
   /** Absent on a request saved before router tests: read it as none. */
   routerTests?: RouterTest[];
+  /** The registry search made when it was logged. Absent: none was made. */
+  registrySearch?: RegistrySearch;
   transitions: Transition[];
   createdAt: string;
   updatedAt: string;
