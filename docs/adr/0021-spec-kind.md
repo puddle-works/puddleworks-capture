@@ -1,14 +1,17 @@
-# ADR-007: A spec can describe an app as well as a recipe
+# ADR-0021: A spec can describe an app as well as a recipe
 
-## Status: Proposed (2026-11-30)
+## Status
+
+Proposed (2026-11-30).
 
 Decided by Mark (F6a, 30 Nov 2026): Search and Define become features of Capture
 and Factory, and a Capture spec can describe an app as well as a chat recipe.
 The shape below is this change's; Mark hasn't reviewed it yet.
 
 Amends [ADR-004](ADR-004-build-results.md) and
-[ADR-005](ADR-005-start-building.md), which assumed every request is answered by
-a recipe.
+[ADR-005](ADR-005-start-building.md), and ADR-0009 (every spec has a recipe, on
+the unmerged `puck/docs` branch), which assumed every request is answered by a
+recipe.
 
 ## Context
 

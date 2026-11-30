@@ -304,7 +304,7 @@ every spec was before, so older specs read, hash and export exactly as they did.
 An `edit_specification` that leaves it out keeps the one already there. The
 outcome spec stays `outcome-spec/v1` and carries it as the optional
 `specification.kind`; the Markdown has a Kind section in place of the Recipe.
-See [ADR-007](docs/adr/ADR-007-spec-kind.md).
+See [ADR-0021](docs/adr/0021-spec-kind.md).
 
 ### Record what was built
 
