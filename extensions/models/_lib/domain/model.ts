@@ -340,18 +340,42 @@ export interface ReuseHint {
   reason: string;
 }
 
+/** Something that may stop another team adopting an extension, from Search. */
+export interface AdoptionBarrier {
+  key: string;
+  text: string;
+}
+
+/** One extension Search found. Searches saved before Search have only the first three fields. */
+export interface FoundExtension {
+  name: string;
+  description: string;
+  labels: string[];
+  /** Found in one of the organisation's own collectives. */
+  fromCollective?: boolean;
+  version?: string | null;
+  /** The registry facts and review Search read; kept as Search wrote them. */
+  facts?: Record<string, unknown> | null;
+  barriers?: AdoptionBarrier[];
+}
+
 /**
- * The swamp registry search a request got when it was logged: the content
- * words searched for, the deterministic filters, and what it found. `ok` is
- * false when the search failed or there was nothing to search for; then
- * nothing was found and there is no hint.
+ * What Search found when the request was logged: Search's
+ * `puddleworks.dev/search-result/v1`, as Capture keeps it. `ok` is false when
+ * the search failed, Search isn't installed, or there was nothing to search
+ * for; then nothing was found and there is no hint. A request logged before
+ * Search was its own component has a search without `format`, `scope` or
+ * barriers, and reads the same way.
  */
 export interface RegistrySearch {
+  format?: string;
+  ref?: string | null;
   query: string;
+  scope?: { collectives: string[]; registry: boolean };
   filters: { label: string; contentType: string; licensed: boolean };
   searchedAt: string;
   ok: boolean;
-  found: { name: string; description: string; labels: string[] }[];
+  found: FoundExtension[];
   hint: ReuseHint | null;
 }
 

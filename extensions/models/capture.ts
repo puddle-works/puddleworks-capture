@@ -62,11 +62,7 @@ import {
   STAND_IN_AFTER,
 } from "./_lib/capture/app_steps.ts";
 import { readJsonInput } from "./_lib/capture/build_result_input.ts";
-import {
-  CONTENT_TYPES,
-  registry,
-  searchRegistry,
-} from "./_lib/capture/registry_search.ts";
+import { askSearch, searchCli } from "./_lib/capture/search_client.ts";
 import type { Stored } from "./_lib/capture/ports.ts";
 import { type StoreContext, SwampStore } from "./_lib/capture/swamp_store.ts";
 import { toRequestView, toSummary } from "./_lib/capture/views.ts";
@@ -80,17 +76,12 @@ export const GlobalArgsSchema = z.object({
     "Who acts when a method's `as` is left out, such as the account a workflow logs requests for.",
   ),
   searchRegistry: z.boolean().default(true).describe(
-    "Search the swamp registry for every new request, adding what it finds to the request's candidate extensions with a reuse, smoosh or create hint. false: no search.",
+    "Ask Search (@puddleworks/search) about every new request, adding what it finds to the request's candidate extensions, with each one's adoption barriers and a reuse, smoosh or create hint. false: Search isn't asked.",
   ),
-  searchLabel: z.string().trim().max(100).default("").describe(
-    "Only find extensions with this registry label (swamp extension search --label). Blank: any.",
-  ),
-  searchContentType: z.enum(["", ...CONTENT_TYPES]).default("").describe(
-    "Only find extensions with this content type (--content-type). Blank: any.",
-  ),
-  searchLicensed: z.boolean().default(true).describe(
-    "Only find extensions that declare a licence (--licensed), as only those can be reused safely.",
-  ),
+  search: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/)
+    .default("search").describe(
+      "The name of the Search behavior to ask. If it isn't there, requests are logged without candidates.",
+    ),
   standInAgent: z.string().trim().max(200).default("").describe(
     "The agent behavior stand-ins answer with after a step taken in the Capture app, such as a @mgreten/cli-agent behavior. Blank: the app brings in no stand-in.",
   ),
@@ -186,12 +177,8 @@ async function run(
     newId: () => crypto.randomUUID(),
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
     ...(globalArgs.searchRegistry && {
-      searchRegistry: (text: string, at: string) =>
-        searchRegistry(text, registry.exec, {
-          label: globalArgs.searchLabel,
-          contentType: globalArgs.searchContentType,
-          licensed: globalArgs.searchLicensed,
-        }, at),
+      search: (text: string, ref: string, at: string) =>
+        askSearch(text, ref, searchCli.exec, globalArgs.search, at),
     }),
   });
   try {
@@ -278,7 +265,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.11.27.4",
+  version: "2026.12.01.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -413,6 +400,20 @@ export const model = {
       description:
         "Released with the capture-latest-requests recipe workflow; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.01.1",
+      description:
+        "Asks the Search behavior (setting search, default search) instead of searching the registry itself; searchLabel, searchContentType and searchLicensed are dropped, as they are Search's settings now",
+      upgradeAttributes: (old: Record<string, unknown>) => {
+        const {
+          searchLabel: _l,
+          searchContentType: _c,
+          searchLicensed: _s,
+          ...rest
+        } = old;
+        return rest;
+      },
     },
   ],
   resources: {
@@ -747,8 +748,8 @@ export const model = {
           if (search) {
             context.logger.info(
               search.hint
-                ? "Registry search for {query}: {suggestion}. {reason}"
-                : "Registry search for {query} found nothing to go on: it failed, or there were no words to search for.",
+                ? "Search for {query}: {suggestion}. {reason}"
+                : "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for.",
               {
                 query: JSON.stringify(search.query),
                 suggestion: search.hint?.suggestion ?? "",

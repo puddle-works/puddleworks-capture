@@ -503,44 +503,60 @@ request, whoever it was logged for.
 `phrase` and `candidateExtensions` are optional; given, they start the draft
 spec's recipe.
 
-### Every new request is searched for in the registry
+### Capture asks Search about every new request
 
 Before anyone builds anything, it is worth knowing whether something already
 does the job. So every new request, however it arrives (a person's
 `create_request`, the router's log step, a `capture:` turn or Dredge intake), is
-searched for in the swamp registry. Capture takes the content words of the
-phrase it was asked as, or of its title when there is none, and runs
-`swamp extension search` with deterministic filters only: no model picks or
-ranks anything. It keeps the first three extensions found, adds them to the
-draft spec's `candidateExtensions` after any the caller gave, and says which way
-the request seems to lean:
+passed to **Search** (`@puddleworks/search`), a separate swamp extension. Search
+looks in your organisation's own collectives first and then the whole swamp
+registry. No model picks or ranks anything. Capture asks it with the phrase the
+request was asked as, or its title when there is none, and keeps what comes
+back:
+
+- up to three extensions, added to the draft spec's `candidateExtensions` after
+  any the caller gave;
+- for each one, its version, whether it is your organisation's, and what may
+  stop your team adopting it, such as no licence, no review or a low score;
+- which way the request seems to lean:
 
 | Hint   | When                                                  | Factory `assess` verdicts it could become                                                         |
 | ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Reuse  | an extension found already ships puddlerouter recipes | `done`                                                                                            |
 | Smoosh | extensions were found that may do most of it          | `recipe-in-our-extension`, `workflow-in-our-extension` (ours) or `recipe-in-pack`, `workflow-app` |
-| Create | nothing matched                                       | `build-functionality`                                                                             |
+| Create | nothing usable matched                                | `build-functionality`                                                                             |
 
-It is a hint for the builder, not a decision: the Factory's reuse check decides,
-once the builder has checked each candidate fits. The request page shows it
-under "In the registry", with what was found and what was searched for,
-`get_request` returns it as `registrySearch`, and `create_request` logs it. A
-retry that gives back the same request doesn't search again. A search that
-fails, such as with no network, is recorded as failed and never stops the
-request being logged.
+Deprecated or withdrawn extensions are listed with that barrier but never
+suggested. The hint is for the builder, not a decision: the Factory's reuse
+check decides, once the builder has checked each candidate fits.
 
-The behavior's settings choose the filters:
+The request page shows all this under "In the registry". `get_request` returns
+it as `registrySearch`, in Search's `puddleworks.dev/search-result/v1` shape,
+and `create_request` logs the hint. A retry that gives back the same request
+doesn't ask again. Requests logged before this change keep the search they had
+and show it as before.
 
-| Setting             | Flag             | Default                                        |
-| ------------------- | ---------------- | ---------------------------------------------- |
-| `searchRegistry`    |                  | `true`; `false` turns the search off           |
-| `searchLabel`       | `--label`        | blank: any label                               |
-| `searchContentType` | `--content-type` | blank: any (`behaviors`, `workflows`, …)       |
-| `searchLicensed`    | `--licensed`     | `true`: only extensions that declare a licence |
+Capture runs Search as its own swamp run
+(`swamp behavior run search find --input '{…}' --json`) and waits at most 20
+seconds. If Search isn't installed, fails or takes too long, the request is
+logged anyway, without candidates, and the page says the search found nothing to
+go on. To install Search beside Capture:
 
-This is the router's search (`searchExtensions` in puddlerouter 2026.11.10.3),
-moved into Capture so every request gets it, not only the router's. Capture
-keeps no index of its own. See
+```bash
+swamp extension pull @puddleworks/search
+swamp behavior create @puddleworks/search search
+```
+
+Capture's settings:
+
+| Setting          | Default                                          |
+| ---------------- | ------------------------------------------------ |
+| `searchRegistry` | `true`; `false` means Search isn't asked         |
+| `search`         | `search`: the name of the Search behavior to ask |
+
+Which collectives are searched, and the label, content type and licence filters,
+are Search's own settings, so every caller gets the same answer. See Search's
+README, and [ADR-0025](docs/adr/0025-capture-asks-search.md), which replaces
 [ADR-0022](docs/adr/0022-search-every-request.md).
 
 A request the logging account already owns can be handed to the person who

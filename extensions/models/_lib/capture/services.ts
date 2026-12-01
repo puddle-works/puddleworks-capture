@@ -80,10 +80,10 @@ export interface ServiceDeps {
   /** Where the request pages are, with no trailing slash. */
   appUrl: string;
   /**
-   * Searches the registry for what a new request asks; its candidates join
-   * the request's own. Absent: no search.
+   * Asks Search what already exists for a new request, quoting `ref`; its
+   * candidates join the request's own. Absent: Search isn't asked.
    */
-  searchRegistry?: (text: string, at: string) => Promise<RegistrySearch>;
+  search?: (text: string, ref: string, at: string) => Promise<RegistrySearch>;
 }
 
 /** Statuses a builder could still join a request in. */
@@ -132,7 +132,7 @@ function newestFirst(a: Stored, b: Stored): number {
 export type Services = ReturnType<typeof createServices>;
 
 export function createServices(
-  { store, clock, newId, appUrl, searchRegistry }: ServiceDeps,
+  { store, clock, newId, appUrl, search: askSearch }: ServiceDeps,
 ) {
   async function personByEmail(email: string): Promise<Person | undefined> {
     const wanted = email.trim().toLowerCase();
@@ -384,9 +384,11 @@ export function createServices(
         if (earlier) return { stored: earlier, created: false };
       }
       const at = clock();
-      // What was asked as, or else its title, is what is searched for.
-      const search = await searchRegistry?.(
+      const id = newId();
+      // What was asked as, or else its title, is what Search is asked about.
+      const search = await askSearch?.(
         input.phrase?.trim() || input.title,
+        `capture:${id}`,
         at,
       );
       const given = input.candidateExtensions ?? [];
@@ -395,7 +397,7 @@ export function createServices(
       const request = createRequest(
         {
           ...input,
-          id: newId(),
+          id,
           candidateExtensions: [...given, ...found].slice(0, 50),
         },
         owner,

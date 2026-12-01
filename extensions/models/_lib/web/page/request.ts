@@ -139,7 +139,7 @@ function RegistryHint({ search }: {
       : h(
         "p",
         { class: "empty" },
-        "The search found nothing to go on: it failed, or there were no words to search for.",
+        "Search found nothing to go on: it failed, isn't installed, or there were no words to search for.",
       ),
     search.found.length > 0 &&
       h(
@@ -150,15 +150,27 @@ function RegistryHint({ search }: {
             "li",
             { key: f.name },
             h("code", null, f.name),
+            f.version && ` ${f.version}`,
+            f.fromCollective && h("em", null, " (your organisation's)"),
             f.description && ` ${f.description}`,
+            (f.barriers?.length ?? 0) > 0 &&
+              h(
+                "ul",
+                { class: "barriers" },
+                f.barriers!.map((b) => h("li", { key: b.key }, b.text)),
+              ),
           )
         ),
       ),
     h(
       "p",
       { class: "card-meta" },
-      `Searched for “${search.query}”, ${
-        formatTime(search.searchedAt)
+      `Searched for “${search.query}”, ${formatTime(search.searchedAt)}${
+        search.scope?.collectives.length
+          ? `, in ${
+            search.scope.collectives.map((c) => `@${c}`).join(", ")
+          } first, then the registry`
+          : ""
       }. A hint for the builder; the Factory's reuse check decides.`,
     ),
   );
