@@ -1,6 +1,9 @@
 # ADR-006: A web UI is Preact rendered on the server
 
-## Status: Proposed (2026-11-09)
+## Status: Accepted (2026-12-03)
+
+Proposed 2026-11-09. Accepted by Mark (C4 (a)), as the page is rendered this
+way.
 
 The same rule is in puddle-template (README and `CLAUDE.md`), builder-workbench
 (`CLAUDE.md`) and puddleworks-factory, word for word. Capture's page already
