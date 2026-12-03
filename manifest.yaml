@@ -8,11 +8,16 @@ description: |
   JSON for the builder; it can be exported again as JSON or Markdown. Every
   specification has a recipe: the phrases it must answer and
   what each answer shows, and it can say whether the outcome only reads or
-  changes things. A build-result/v2 (or v1) from the factory moves the
+  changes things. A spec can say its risk and size: a low-risk, small one
+  needs only acceptance criteria and effects, and a medium or high risk one
+  also needs security, approvers, environment and operational expectations. A build-result/v2 (or v1) from the factory moves the
   request to Building. It is Released once the published recipe has every
   agreed phrase and the agreed answer when there is nothing to show, and the
   outcome owner, with record_router_test, has had every phrase answered
-  through puddlerouter with the published version. A builder can mark it
+  through puddlerouter with the published version. A spec of kind app
+  describes an app instead of a recipe: it needs no recipe, and is Released
+  once the outcome owner's record_acceptance_test of the published version
+  passes every acceptance criterion. A builder can mark it
   Building earlier, when work starts. An agreed spec can be revised and
   proposed again in one step, with a reason. Everything is kept in swamp
   data.
@@ -24,7 +29,7 @@ description: |
     idempotency key), submit, invite, join_request, post_message,
     edit_specification, propose, revise_specification, record_review, agree,
     export_outcome_spec, start_building, record_build_result,
-    record_router_test, transfer_ownership and more. Each request has a number (#1, #2, …) that methods take in
+    record_router_test, record_acceptance_test, transfer_ownership and more. Each request has a number (#1, #2, …) that methods take in
     place of its id. Each change says who is acting with `as`, and Capture's
     rules decide what they may do.
   - `@puddleworks/capture/web`: a read-only page on 127.0.0.1 showing every
@@ -46,7 +51,10 @@ description: |
   - `@puddleworks/capture-log-request`: log a request as a draft from
     another tool, such as puddlerouter, keyed on where it came from, and
     owned by the person who asked (`requester`). A phrase it was asked as
-    starts the draft spec's recipe, and stays its first example.
+    starts the draft spec's recipe, and stays its first example. Like every
+    new request, it is searched for in the swamp registry (deterministic
+    filters only), and what is found joins its candidate extensions with a
+    reuse, smoosh or create hint.
   - `@puddleworks/capture-app-step`: one of the Capture app's steps, as the
     person signed in to swamp serve (run.initiatedBy). The app runs only
     this.

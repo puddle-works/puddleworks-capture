@@ -13,7 +13,8 @@ and the epic puddle-works/puddleworks#207.
 | ------------------------------------- | ------------------------- |
 | a request                             | an `outcome-spec/v1` file |
 | a `build-result/v2` file from a build | Building                  |
-| the outcome owner's router test       | Released                  |
+| the outcome owner's router test       | Released (a recipe)       |
+| the outcome owner's acceptance test   | Released (an app)         |
 | a builder starting work               | Building                  |
 
 Capture is the swamp extension `@puddleworks/capture`
@@ -180,15 +181,19 @@ method's `id` takes the number (`12` or `#12`) as well as the request's id, as
 does the page's address (`/requests/12`). Requests saved before numbers get
 theirs, oldest first, on the next `create_request` or `import`.
 
-### Every spec has a recipe
+### Every recipe spec has a recipe
 
-A specification says what the request needs, and its recipe says what must
-answer it: the phrases someone will ask (`examples`, each with what the answer
-shows), what to answer when there is nothing to show (`whenEmpty`), any pieces
-taken from the phrase (`pieces`, each an `int`, `repo` or `word`), and
-extensions to start from (`candidateExtensions`). It says what, not how. A spec
-can't be proposed until its recipe has at least one example and every example
-has an answer.
+A specification says what the request needs. Most describe a recipe: phrases
+puddlerouter answers without calling a model. Those are `kind: recipe`, the
+default. A spec can describe an app instead; see
+[A spec for an app](#a-spec-for-an-app-not-a-recipe).
+
+A recipe spec's recipe says what must answer it: the phrases someone will ask
+(`examples`, each with what the answer shows), what to answer when there is
+nothing to show (`whenEmpty`), any pieces taken from the phrase (`pieces`, each
+an `int`, `repo` or `word`), and extensions to start from
+(`candidateExtensions`). It says what, not how. A spec can't be proposed until
+its recipe has at least one example and every example has an answer.
 
 A request raised with the phrase it was asked as (`create_request`'s `phrase`)
 keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
@@ -261,6 +266,91 @@ exported `outcome-spec/v1` carries it as the optional `specification.effects`,
 the Markdown has a "Reads or writes" section, and the page shows it with the
 spec.
 
+### A spec for an app, not a recipe
+
+Some requests aren't answered by a phrase at all: a CRM, an AMI patcher, a
+compliance evidence pack. Their spec says `kind: app`:
+
+```bash
+swamp behavior run capture edit_specification --input as=bea@example.com \
+  --input id=12 --input 'specification={"kind":"app", "problemStatement":"…", …}'
+```
+
+An app spec:
+
+- needs no recipe to be proposed, and isn't held to a requested phrase, which
+  only a recipe answers. Everything else (problem, outcome, scope, acceptance
+  criteria) is needed as before;
+- is released on the outcome owner's acceptance test, not a router test. Once a
+  build is published, the outcome owner tries that version and records how each
+  agreed acceptance criterion came out:
+
+```bash
+swamp behavior run capture record_acceptance_test --input as=olive@example.com \
+  --input id=12 --input version=2026.12.01.1 \
+  --input 'results=[{"criterionId":"AC1","outcome":"passed"},{"criterionId":"AC2","outcome":"failed","note":"Took three minutes"}]'
+```
+
+Each `outcome` is `passed` or `failed`, with an optional `note`. Only the
+outcome owner can record one, and only for the current build's published
+version. It is Released when that version is published and the latest test
+passed every agreed criterion; a criterion left out counts as not tried, and a
+failing retest takes it back to Building. The build result needs no `examples`
+or `recipe`.
+
+`kind` is part of what is agreed, so it changes the spec hash, and changing it
+after agreement takes a new version. A spec without one is a recipe spec, as
+every spec was before, so older specs read, hash and export exactly as they did.
+An `edit_specification` that leaves it out keeps the one already there. The
+outcome spec stays `outcome-spec/v1` and carries it as the optional
+`specification.kind`; the Markdown has a Kind section in place of the Recipe.
+See [ADR-0021](docs/adr/0021-spec-kind.md).
+
+### Define in proportion: risk and size
+
+A small, harmless request shouldn't need the same paperwork as one that touches
+customer data. A specification can say how risky it is and how big, and how much
+it must say follows from that:
+
+```json
+"risk": "low",
+"complexity": "small"
+```
+
+`risk` is `low`, `medium` or `high`, and `complexity` is `small` or `large`.
+They are said together, or not at all.
+
+| Risk and size               | Needs before it can be proposed                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------- |
+| Neither said                | The full spec, as before: problem, desired outcome, scope and acceptance criteria                 |
+| Low and small               | Only acceptance criteria and effects (whether it reads or writes), which the outcome owner agrees |
+| Low and large               | The full spec, and effects                                                                        |
+| Medium or high, either size | The full spec, effects, and `security`, `approvers`, `environment` and `operationalExpectations`  |
+
+The four that higher risk needs are plain words:
+
+```json
+"security": ["Reads stock levels only; no customer data"],
+"approvers": ["Ian from IT"],
+"environment": "The desk Mac, with the stock vault",
+"operationalExpectations": ["Olive is told when a weekly run fails"]
+```
+
+`security`, `approvers` and `operationalExpectations` are lists, and
+`environment` is text. Approvers are recorded, not asked: Capture doesn't wait
+for them. A recipe spec still needs its recipe whatever its size, as that is
+what it is released on. The outcome owner agrees every spec, as before.
+
+All six are part of what is agreed. The spec hash covers the whole spec, so
+changing any of them changes the hash, and a build result whose hash was worked
+out from a spec without them is refused. A spec that says none of them hashes as
+it did. An `edit_specification` that leaves one out keeps the one already there,
+so Slack's spec form, which doesn't show them, doesn't drop them. The outcome
+spec stays `outcome-spec/v1` and carries them as optional `specification`
+fields. The Markdown has a "Risk and size" section and one for each of the four
+that is set, and the page shows them with the spec. See
+[ADR-0023](docs/adr/0023-proportionate-define.md).
+
 ### Record what was built
 
 Agreed means ready to build. A factory builds from the outcome spec and writes a
@@ -295,10 +385,10 @@ current build's published version. A request a bot logged with no requester is
 handed to the person who asked first, with `transfer_ownership`. Each test
 replaces the last for that version.
 
-| Status   | When                                                                                                                                        |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Building | Work is started, the first result is recorded, or the latest isn't released                                                                 |
-| Released | The latest build is published, its recipe matches the agreed one, and the outcome owner's router test of that version answered every phrase |
+| Status   | When                                                                                                                                                                                                                                     |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Building | Work is started, the first result is recorded, or the latest isn't released                                                                                                                                                              |
+| Released | The latest build is published, its recipe matches the agreed one, and the outcome owner's router test of that version answered every phrase. For an app spec: the outcome owner's acceptance test of that version passed every criterion |
 
 When work starts, before there is any result, a builder on the request, or its
 outcome owner when the people list marks them a builder, can mark it Building:
@@ -308,14 +398,14 @@ swamp behavior run capture start_building --input as=bea@example.com --input id=
 ```
 
 It works only while the request is Agreed, and only when the agreed spec has
-recipe examples: every request is answered by a recipe, so one agreed before
-recipes is refused until a revision adds one. An outcome owner who isn't a
-builder can't do it. Results recorded after that keep it Building until one is
-released. A factory that never calls it is unaffected: its first result moves
-the request to Building.
+something to release it on: recipe examples for a recipe spec, so one agreed
+before recipes is refused until a revision adds one, or acceptance criteria for
+an app spec. An outcome owner who isn't a builder can't do it. Results recorded
+after that keep it Building until one is released. A factory that never calls it
+is unaffected: its first result moves the request to Building.
 
 The latest build is the one built last (`builtAt`), whatever order the results
-come in. It is released when:
+come in. A recipe spec's is released when:
 
 - its `examples: [{ phrase, passed, detail? }]`, the builder's own check, pass
   every example in the agreed recipe, the requested phrase among them. A phrase
@@ -412,6 +502,46 @@ request, whoever it was logged for.
 
 `phrase` and `candidateExtensions` are optional; given, they start the draft
 spec's recipe.
+
+### Every new request is searched for in the registry
+
+Before anyone builds anything, it is worth knowing whether something already
+does the job. So every new request, however it arrives (a person's
+`create_request`, the router's log step, a `capture:` turn or Dredge intake), is
+searched for in the swamp registry. Capture takes the content words of the
+phrase it was asked as, or of its title when there is none, and runs
+`swamp extension search` with deterministic filters only: no model picks or
+ranks anything. It keeps the first three extensions found, adds them to the
+draft spec's `candidateExtensions` after any the caller gave, and says which way
+the request seems to lean:
+
+| Hint   | When                                                  | Factory `assess` verdicts it could become                                                         |
+| ------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Reuse  | an extension found already ships puddlerouter recipes | `done`                                                                                            |
+| Smoosh | extensions were found that may do most of it          | `recipe-in-our-extension`, `workflow-in-our-extension` (ours) or `recipe-in-pack`, `workflow-app` |
+| Create | nothing matched                                       | `build-functionality`                                                                             |
+
+It is a hint for the builder, not a decision: the Factory's reuse check decides,
+once the builder has checked each candidate fits. The request page shows it
+under "In the registry", with what was found and what was searched for,
+`get_request` returns it as `registrySearch`, and `create_request` logs it. A
+retry that gives back the same request doesn't search again. A search that
+fails, such as with no network, is recorded as failed and never stops the
+request being logged.
+
+The behavior's settings choose the filters:
+
+| Setting             | Flag             | Default                                        |
+| ------------------- | ---------------- | ---------------------------------------------- |
+| `searchRegistry`    |                  | `true`; `false` turns the search off           |
+| `searchLabel`       | `--label`        | blank: any label                               |
+| `searchContentType` | `--content-type` | blank: any (`behaviors`, `workflows`, …)       |
+| `searchLicensed`    | `--licensed`     | `true`: only extensions that declare a licence |
+
+This is the router's search (`searchExtensions` in puddlerouter 2026.11.10.3),
+moved into Capture so every request gets it, not only the router's. Capture
+keeps no index of its own. See
+[ADR-0022](docs/adr/0022-search-every-request.md).
 
 A request the logging account already owns can be handed to the person who
 asked. Only the outcome owner can do it, so act as the logging account:

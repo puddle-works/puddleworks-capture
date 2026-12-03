@@ -1,5 +1,5 @@
 import { DomainError } from "./errors.ts";
-import type { SpecificationContent } from "./model.ts";
+import { type SpecificationContent, specKind } from "./model.ts";
 
 /** The acceptance criterion that holds the build to the requested phrase. */
 export function requestedCriterion(
@@ -35,11 +35,15 @@ export function startingSpec(
   };
 }
 
-/** What stops the recipe being proposed, in plain words. */
+/**
+ * What stops the recipe being proposed, in plain words. An app spec isn't
+ * answered by a recipe, so it has none to check, requested phrase included.
+ */
 export function recipeProblems(
   content: SpecificationContent,
   requestedPhrase?: string,
 ): string[] {
+  if (specKind(content) === "app") return [];
   const problems: string[] = [];
   const examples = content.recipe?.examples ?? [];
   if (examples.length === 0) {
@@ -66,12 +70,15 @@ export function recipeProblems(
   return problems;
 }
 
-/** An edit may add phrasings, but not reword or move the requested one. */
+/**
+ * An edit may add phrasings, but not reword or move the requested one. An
+ * app spec has no recipe to keep it in.
+ */
 export function requirePhraseKept(
   content: SpecificationContent,
   requestedPhrase?: string,
 ): void {
-  if (requestedPhrase === undefined) return;
+  if (requestedPhrase === undefined || specKind(content) === "app") return;
   if (content.recipe?.examples[0]?.phrase !== requestedPhrase) {
     throw new DomainError(
       "invalid_input",

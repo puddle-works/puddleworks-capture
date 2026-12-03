@@ -2,13 +2,16 @@ import { BUILD_RESULT_V1, type BuildResult } from "./build_result.ts";
 import { canonicalJson } from "./canonical.ts";
 import { DomainError } from "./errors.ts";
 import { applyTransition, statusWords } from "./lifecycle.ts";
-import type {
-  BuildResultRecord,
-  ExampleCheck,
-  Person,
-  Request,
-  RouterTest,
-  RouterTestOutcome,
+import {
+  type AcceptanceTest,
+  type AcceptanceTestOutcome,
+  type BuildResultRecord,
+  type ExampleCheck,
+  type Person,
+  type Request,
+  type RouterTest,
+  type RouterTestOutcome,
+  specKind,
 } from "./model.ts";
 import { canStartBuilding, requirePermission } from "./permissions.ts";
 import { BUILT_FROM_AGREED, latestAgreed } from "./specification.ts";
@@ -123,6 +126,10 @@ export function releaseProblems(
   record: BuildResultRecord,
 ): string[] {
   const { result } = record;
+  const spec = builtFrom(request, result)?.content;
+  if (spec && specKind(spec) === "app") {
+    return appReleaseProblems(request, record);
+  }
   const checks = exampleChecks(request, result);
   const problems: string[] = checks.length === 0
     ? [
@@ -183,6 +190,56 @@ export function releaseProblems(
   return problems;
 }
 
+/**
+ * The outcome owner's latest acceptance test of a version: the one that
+ * counts, as each new test replaces the last.
+ */
+export function acceptanceTestFor(
+  request: Request,
+  version: string | undefined,
+): AcceptanceTest | undefined {
+  if (version === undefined) return undefined;
+  return (request.acceptanceTests ?? []).findLast((t) => t.version === version);
+}
+
+/**
+ * What stops an app spec's build being the release, in plain words: it must
+ * be published, and the outcome owner's latest acceptance test of the
+ * published version must pass every agreed acceptance criterion. No recipe or
+ * router test is needed, as an app isn't answered through a router.
+ */
+function appReleaseProblems(
+  request: Request,
+  { result }: BuildResultRecord,
+): string[] {
+  const criteria = builtFrom(request, result)?.content.acceptanceCriteria ??
+    [];
+  if (!result.published) return ["It isn't published yet."];
+  const version = result.published.version;
+  const test = acceptanceTestFor(request, version);
+  if (!test) {
+    return [
+      `The outcome owner hasn't recorded an acceptance test of version ${version}.`,
+    ];
+  }
+  return criteria.flatMap(({ id }) => {
+    const tried = test.results.find((r) => r.criterionId === id);
+    if (!tried) {
+      return [
+        `Acceptance criterion ${id} wasn't tried with version ${version}.`,
+      ];
+    }
+    if (tried.outcome === "failed") {
+      return [
+        `Acceptance criterion ${id} failed${
+          tried.note ? `: ${tried.note}` : "."
+        }`,
+      ];
+    }
+    return [];
+  });
+}
+
 /** Released when the current build has nothing stopping it; building otherwise. */
 function settle(before: Request, after: Request, actor: Person, at: string) {
   const current = currentBuild(after);
@@ -193,12 +250,17 @@ function settle(before: Request, after: Request, actor: Person, at: string) {
 }
 
 /**
- * Whether the agreed spec has recipe examples. Every request is answered by a
- * recipe, so one agreed before recipes (or with none) can't be released and
- * isn't built until a revision adds one.
+ * Whether the agreed spec has something to release it on: recipe examples
+ * for a recipe spec, acceptance criteria for an app spec. A recipe spec
+ * agreed before recipes (or with none) can't be released and isn't built
+ * until a revision adds one.
  */
-export function hasAgreedRecipe(request: Request): boolean {
-  return (latestAgreed(request)?.content.recipe?.examples.length ?? 0) > 0;
+export function hasAgreedReleaseCheck(request: Request): boolean {
+  const content = latestAgreed(request)?.content;
+  if (!content) return false;
+  return specKind(content) === "app"
+    ? content.acceptanceCriteria.length > 0
+    : (content.recipe?.examples.length ?? 0) > 0;
 }
 
 /**
@@ -206,7 +268,7 @@ export function hasAgreedRecipe(request: Request): boolean {
  * building, so the person who asked can see work has begun. Results recorded
  * after that keep it there until one is released. A released request isn't
  * started again; a newer unreleased result takes it back to building. An
- * agreed spec with no recipe examples is refused: revise it first.
+ * agreed spec with nothing to release it on is refused: revise it first.
  */
 export function startBuilding(
   request: Request,
@@ -228,10 +290,12 @@ export function startBuilding(
       }; it must be agreed.`,
     );
   }
-  if (!hasAgreedRecipe(request)) {
+  if (!hasAgreedReleaseCheck(request)) {
     throw new DomainError(
       "invalid_state",
-      "The agreed spec has no recipe examples, so nothing built from it can be released. Revise it to add a recipe, then start building once that is agreed.",
+      specKind(latestAgreed(request)!.content) === "app"
+        ? "The agreed app spec has no acceptance criteria, so nothing built from it can be released. Revise it to add some, then start building once that is agreed."
+        : "The agreed spec has no recipe examples, so nothing built from it can be released. Revise it to add a recipe, then start building once that is agreed.",
     );
   }
   return applyTransition(request, actor, "build", at);
@@ -329,6 +393,12 @@ export function recordRouterTest(
       "There is no published build of the agreed version to send through puddlerouter yet.",
     );
   }
+  if (specKind(builtFrom(request, current.result)!.content) === "app") {
+    throw new DomainError(
+      "invalid_state",
+      "This is an app spec, which isn't answered through puddlerouter: record an acceptance test instead.",
+    );
+  }
   const published = current.result.published.version;
   if (test.version !== published) {
     throw new DomainError(
@@ -367,6 +437,90 @@ export function recordRouterTest(
   const recorded: Request = {
     ...request,
     routerTests: [...(request.routerTests ?? []), {
+      version: test.version,
+      results,
+      recordedBy: actor.userId,
+      recordedAt: at,
+    }],
+  };
+  return settle(request, recorded, actor, at);
+}
+
+/**
+ * Records the outcome owner trying an app spec's published version against
+ * each agreed acceptance criterion, as a router test does for a recipe. It
+ * replaces their last test of that version, and releases the request once
+ * every criterion passed; a test that no longer passes takes a released
+ * request back to building.
+ */
+export function recordAcceptanceTest(
+  request: Request,
+  actor: Person,
+  test: {
+    version: string;
+    results: {
+      criterionId: string;
+      outcome: AcceptanceTestOutcome;
+      note?: string;
+    }[];
+  },
+  at: string,
+): Request {
+  requirePermission(request, actor, "recordAcceptanceTest");
+  const current = currentBuild(request);
+  if (
+    (request.status !== "building" && request.status !== "released") ||
+    !current?.result.published
+  ) {
+    throw new DomainError(
+      "invalid_state",
+      "There is no published build of the agreed version to test yet.",
+    );
+  }
+  const spec = builtFrom(request, current.result)!.content;
+  if (specKind(spec) !== "app") {
+    throw new DomainError(
+      "invalid_state",
+      "This is a recipe spec: record a puddlerouter test of its phrases instead.",
+    );
+  }
+  const published = current.result.published.version;
+  if (test.version !== published) {
+    throw new DomainError(
+      "invalid_input",
+      `The current build published version ${published}; test that version, not ${test.version}.`,
+    );
+  }
+  const agreed = spec.acceptanceCriteria.map((c) => c.id);
+  const seen = new Set<string>();
+  for (const { criterionId } of test.results) {
+    if (!agreed.includes(criterionId)) {
+      throw new DomainError(
+        "invalid_input",
+        `${criterionId} isn't one of the agreed acceptance criteria.`,
+      );
+    }
+    if (seen.has(criterionId)) {
+      throw new DomainError(
+        "invalid_input",
+        `${criterionId} is in the test twice.`,
+      );
+    }
+    seen.add(criterionId);
+  }
+  const results = test.results.map(({ criterionId, outcome, note }) => ({
+    criterionId,
+    outcome,
+    note: note?.trim() || null,
+  }));
+  // A retry of the same test changes nothing, as with router tests.
+  const last = acceptanceTestFor(request, test.version);
+  if (last && canonicalJson(last.results) === canonicalJson(results)) {
+    return request;
+  }
+  const recorded: Request = {
+    ...request,
+    acceptanceTests: [...(request.acceptanceTests ?? []), {
       version: test.version,
       results,
       recordedBy: actor.userId,
