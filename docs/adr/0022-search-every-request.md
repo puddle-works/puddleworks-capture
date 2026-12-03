@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed (2026-11-30).
+Superseded by [ADR-0025](0025-capture-asks-search.md) (2026-12-01): Search is
+its own component, and Capture asks it. Was proposed 2026-11-30.
 
 Decided by Mark (F6a, 30 Nov 2026): Search becomes a feature of Capture and
 Factory, not a project of its own. The shape below is this change's; Mark hasn't

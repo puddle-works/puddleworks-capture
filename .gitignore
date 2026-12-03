@@ -29,6 +29,9 @@ web/dist/
 # The Factory, checked out by CI for the build-result/v1 contract test
 /factory
 
+# Search, checked out by CI for the search-result/v1 contract test
+/search
+
 # Beads / Dolt files (added by bd init)
 .dolt/
 *.db

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "./_lib/domain/test_bdd.ts";
 import { goodSpec, releasingResult } from "./_lib/domain/test_fixtures.ts";
 import { FakeSwamp } from "./_lib/capture/fake_swamp.ts";
-import { registry } from "./_lib/capture/registry_search.ts";
+import { searchCli } from "./_lib/capture/search_client.ts";
 import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
@@ -166,21 +166,43 @@ describe("@puddleworks/capture/requests", () => {
     expect(versions.at(-1)!.attributes).toEqual(versions[0].attributes);
   });
 
-  it("searches the registry for a new request with the behavior's filters, and logs the hint", async () => {
-    const { swamp, run } = setup({
-      searchRegistry: true,
-      searchLabel: "github",
-      searchLicensed: false,
-    });
+  it("asks the Search behavior about a new request, and logs its hint", async () => {
+    const { swamp, run } = setup({ searchRegistry: true, search: "finder" });
     await people(run);
     const calls: string[][] = [];
-    const real = registry.exec;
-    registry.exec = (args) => {
+    const real = searchCli.exec;
+    searchCli.exec = (args) => {
       calls.push(args);
       return Promise.resolve({
         code: 0,
         stdout: JSON.stringify({
-          extensions: [{ name: "@webframp/github", labels: ["github"] }],
+          dataArtifacts: [{
+            name: "result",
+            attributes: {
+              format: "puddleworks.dev/search-result/v1",
+              ref: null,
+              query: "open issues swamp",
+              scope: { collectives: [], registry: true },
+              filters: { label: "", contentType: "", licensed: false },
+              searchedAt: "2026-12-01T09:00:00.000Z",
+              ok: true,
+              found: [{
+                name: "@webframp/github",
+                description: "",
+                labels: ["github"],
+                fromCollective: false,
+                version: "1.0.0",
+                facts: null,
+                barriers: [],
+              }],
+              hint: {
+                suggestion: "smoosh",
+                verdicts: ["recipe-in-pack", "workflow-app"],
+                reason:
+                  "@webframp/github may do most of it; put a recipe or workflow on top of the one that fits.",
+              },
+            },
+          }],
         }),
         stderr: "",
       });
@@ -192,26 +214,34 @@ describe("@puddleworks/capture/requests", () => {
         description: "",
         phrase: "how many open issues in swamp",
       });
-      expect(calls).toEqual([[
-        "extension",
-        "search",
-        "open issues swamp",
-        "--label",
-        "github",
-        "--json",
-      ]]);
       const request = swamp.data(created.dataHandles[0].name)! as {
+        id: string;
         specifications: {
           content: { recipe: { candidateExtensions: string[] } };
         }[];
       };
+      expect(calls).toEqual([[
+        "behavior",
+        "run",
+        "finder",
+        "find",
+        "--input",
+        JSON.stringify({
+          text: "how many open issues in swamp",
+          max: 3,
+          barriers: true,
+          ref: `capture:${request.id}`,
+        }),
+        "--literal-inputs",
+        "--json",
+      ]]);
       expect(request.specifications[0].content.recipe.candidateExtensions)
         .toEqual(["@webframp/github"]);
       expect(swamp.logs.at(-1)).toBe(
-        'Registry search for "open issues swamp": smoosh. @webframp/github may do most of it; put a recipe or workflow on top of the one that fits.',
+        'Search for "open issues swamp": smoosh. @webframp/github may do most of it; put a recipe or workflow on top of the one that fits.',
       );
     } finally {
-      registry.exec = real;
+      searchCli.exec = real;
     }
   });
 
@@ -1650,9 +1680,23 @@ describe("stand-in turns after the Capture app's steps", () => {
       ...old,
       standInAgent: "",
       searchRegistry: true,
-      searchLabel: "",
-      searchContentType: "",
+      search: "search",
+    });
+  });
+
+  it("drops the search filters, which are Search's settings now, and keeps the rest", () => {
+    const old = {
+      appUrl: "http://127.0.0.1:3002",
+      searchRegistry: false,
+      searchLabel: "github",
+      searchContentType: "workflows",
       searchLicensed: true,
+      standInAgent: "agent",
+    };
+    expect(model.upgrades.at(-1)!.upgradeAttributes(old)).toEqual({
+      appUrl: "http://127.0.0.1:3002",
+      searchRegistry: false,
+      standInAgent: "agent",
     });
   });
 });

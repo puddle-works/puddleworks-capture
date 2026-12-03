@@ -23,7 +23,8 @@
   "exclude": [
     "web/dist/",
     ".swamp/",
-    "factory/"
+    "factory/",
+    "search/"
   ],
   "fmt": {
     "exclude": [
@@ -32,7 +33,8 @@
       ".claude/",
       ".swamp/",
       "vaults/",
-      "factory/"
+      "factory/",
+      "search/"
     ]
   }
 }
