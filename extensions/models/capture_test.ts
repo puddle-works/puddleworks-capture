@@ -600,6 +600,8 @@ describe("@puddleworks/capture/requests", () => {
       standInAs: "builder-agent@example.com",
       point: "clarify",
       lock: first!.lock,
+      // The default turn: 25 minutes, passed to the agent as its wall timeout.
+      turnTimeoutMs: 25 * 60_000,
     });
     expect(String(first!.lock)).toMatch(/^[0-9a-f-]{36}$/);
     // One turn per request at a time: none starts until that one is done.
@@ -655,6 +657,72 @@ describe("@puddleworks/capture/requests", () => {
     });
     await run("join_request", { as: "bea@example.com", id });
     expect(await next("reply", id)).toMatchObject({ due: false });
+  });
+
+  it("holds a request for the turn's own timeout plus five minutes, set by standInTurnMinutes", async () => {
+    const { swamp, run } = setup({
+      standInAgent: "stand-in-agent",
+      standInTurnMinutes: 50,
+    });
+    await run("add_person", {
+      email: "olive@example.com",
+      name: "Olive Owner",
+      builder: "true",
+      principal: "user:alice",
+    });
+    await run("add_person", {
+      email: "builder-agent@example.com",
+      name: "builder agent",
+      standIn: "builder",
+    });
+    const raised = await run("app_step", {
+      principal: "user:alice",
+      step: "raise",
+      title: "Stock counts",
+      description: "",
+    });
+    const id = String(swamp.data(raised.dataHandles.at(-1)!.name)!.id);
+    await run("app_step", { principal: "user:alice", step: "submit", id });
+    const next = async () => {
+      const out = await run("app_stand_in", {
+        principal: "user:alice",
+        step: "reply",
+        id,
+      });
+      return swamp.data(
+        out.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!.name,
+      )!;
+    };
+    const before = Date.now();
+    const first = await next();
+    expect(first).toMatchObject({ due: true, turnTimeoutMs: 50 * 60_000 });
+    const lock = swamp.data(`stand-in-lock-${id}`)! as {
+      since: string;
+      until: string;
+    };
+    const held = Date.parse(lock.until) - Date.parse(lock.since);
+    expect(held).toBe(55 * 60_000);
+    expect(Date.parse(lock.since) >= before).toBe(true);
+    // A 50-minute turn still running after 40 minutes keeps the request,
+    // where the old 30-minute claim would have let a second turn start.
+    const claimed = (minutesAgo: number) => {
+      const since = Date.now() - minutesAgo * 60_000;
+      swamp.written.push({
+        ...swamp.written.findLast((r) => r.name === `stand-in-lock-${id}`)!,
+        attributes: {
+          requestId: id,
+          held: true,
+          claim: String(first.lock),
+          since: new Date(since).toISOString(),
+          until: new Date(since + 55 * 60_000).toISOString(),
+        },
+      });
+    };
+    claimed(40);
+    expect(await next()).toMatchObject({ due: false });
+    // Once its own time is up, the claim lapses.
+    claimed(56);
+    expect(await next()).toMatchObject({ due: true });
   });
 
   it("brings in no stand-in when no agent is set", async () => {
@@ -1679,9 +1747,18 @@ describe("stand-in turns after the Capture app's steps", () => {
     expect(model.globalArguments.parse(upgraded)).toEqual({
       ...old,
       standInAgent: "",
+      standInTurnMinutes: 25,
       searchRegistry: true,
       search: "search",
     });
+  });
+
+  it("gives a stand-in's turn 25 minutes unless set, and at most 55", () => {
+    const parse = (v: unknown) =>
+      model.globalArguments.safeParse({ standInTurnMinutes: v });
+    expect(model.globalArguments.parse({}).standInTurnMinutes).toBe(25);
+    expect(parse(55).success).toBe(true);
+    for (const wrong of [0, 56, 2.5]) expect(parse(wrong).success).toBe(false);
   });
 
   it("drops the search filters, which are Search's settings now, and keeps the rest", () => {
@@ -1693,7 +1770,8 @@ describe("stand-in turns after the Capture app's steps", () => {
       searchLicensed: true,
       standInAgent: "agent",
     };
-    expect(model.upgrades.at(-1)!.upgradeAttributes(old)).toEqual({
+    const upgrade = model.upgrades.find((u) => u.toVersion === "2026.12.01.1")!;
+    expect(upgrade.upgradeAttributes(old)).toEqual({
       appUrl: "http://127.0.0.1:3002",
       searchRegistry: false,
       standInAgent: "agent",
