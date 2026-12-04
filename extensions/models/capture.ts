@@ -1485,7 +1485,11 @@ export const model = {
 
     app_stand_in: {
       description:
-        "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. principal must be someone in the people list.",
+        "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
+        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, " +
+        "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
+        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
+        "principal must be someone in the people list.",
       arguments: z.object({
         principal: z.string().max(300).describe(
           "The swamp serve login that took the step. The workflow passes run.initiatedBy.",
