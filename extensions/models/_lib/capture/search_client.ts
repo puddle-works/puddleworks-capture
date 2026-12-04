@@ -50,7 +50,8 @@ const Facts = z.record(text(100), z.unknown())
 
 // Every field is bounded, so an answer too big to keep is refused (ok: false)
 // rather than stored on the request. A name is never longer than a candidate
-// extension may be.
+// extension may be. A barrier's text has room for Search's longest, which
+// names up to 20 unreadable review files of up to 120 characters each.
 const SearchResultSchema = z.object({
   format: z.literal(SEARCH_RESULT_FORMAT),
   ref: text(200).nullable().default(null),
@@ -73,7 +74,7 @@ const SearchResultSchema = z.object({
     fromCollective: z.boolean(),
     version: text(100).nullable(),
     facts: Facts.nullable(),
-    barriers: z.array(z.object({ key: text(100), text: text(1_000) })).max(20),
+    barriers: z.array(z.object({ key: text(100), text: text(4_000) })).max(20),
   })).max(20),
   hint: z.object({
     suggestion: z.enum(["reuse", "smoosh", "create"]),

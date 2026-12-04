@@ -141,7 +141,7 @@ function RegistryHint({ search }: {
         { class: "empty" },
         search.ok
           ? "Search found nothing to go on: it failed, isn't installed, or there were no words to search for."
-          : "Search couldn't be asked, or couldn't search: it isn't installed, failed or took too long.",
+          : "Search couldn't be asked or couldn't search: it isn't installed, failed, took too long, or there were no words to search for.",
       ),
     search.found.length > 0 &&
       h(

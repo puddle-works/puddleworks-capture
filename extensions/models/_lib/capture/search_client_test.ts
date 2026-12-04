@@ -173,7 +173,7 @@ describe("asking Search", () => {
       ),
       barriers: Array.from({ length: 20 }, (_, i) => ({
         key: `${i}`.padEnd(100, "k"),
-        text: "t".repeat(1_000),
+        text: "t".repeat(4_000),
       })),
     });
     const { exec } = searchWith(result(Array(20).fill(big)));
@@ -187,6 +187,31 @@ describe("asking Search", () => {
     );
     expect(search.ok).toBe(true);
     expect(search.found.length).toBe(20);
+  });
+
+  it("keeps the barrier Search writes for 20 unreadable review files of 120 characters", async () => {
+    const names = Array.from(
+      { length: 20 },
+      (_, i) => `_scope_name-${i}`.padEnd(120, "f"),
+    );
+    const text = "These review files are not valid rubrics: " +
+      names.join(", ");
+    const { exec } = searchWith(result([candidate("@a/x", {
+      barriers: [{ key: "review-unreadable", text }],
+    })]));
+    const search = await askSearch(
+      "stale branches",
+      "r",
+      exec,
+      "search",
+      AT,
+      REPO,
+    );
+    expect(text.length > 2_400).toBe(true);
+    expect(search.ok).toBe(true);
+    expect(search.found[0].barriers).toEqual([
+      { key: "review-unreadable", text },
+    ]);
   });
 
   it("records ok: false rather than store an answer too big to keep", async () => {
@@ -212,7 +237,7 @@ describe("asking Search", () => {
         barriers: [{ key: "k".repeat(101), text: "t" }],
       })]),
       result([candidate("@a/x", {
-        barriers: [{ key: "k", text: "t".repeat(1_001) }],
+        barriers: [{ key: "k", text: "t".repeat(4_001) }],
       })]),
       result(Array(21).fill(candidate("@a/x"))),
       result([], { query: "q".repeat(2_001) }),

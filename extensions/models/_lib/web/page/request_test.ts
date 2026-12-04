@@ -99,6 +99,25 @@ describe("the request page's registry section", () => {
     expect(html.includes("found nothing")).toBe(false);
   });
 
+  it("says there may have been no words to search for when Search answers ok: false with no query", () => {
+    const html = page({
+      format: "puddleworks.dev/search-result/v1",
+      ref: "capture:r-1",
+      query: "",
+      scope: { collectives: [], registry: true },
+      filters: { label: "", contentType: "", licensed: false },
+      searchedAt: AT,
+      ok: false,
+      found: [],
+      hint: null,
+    });
+    expect(html).toContain(
+      "Search couldn't be asked or couldn't search",
+    );
+    expect(html).toContain("there were no words to search for");
+    expect(html.includes("found nothing")).toBe(false);
+  });
+
   it("says Search found nothing to go on when it ran and gave no hint", () => {
     const html = page({
       query: "",
