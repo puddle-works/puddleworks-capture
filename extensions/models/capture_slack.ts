@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.04.1",
+  version: "2026.12.04.2",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -193,6 +193,12 @@ export const model = {
       toVersion: "2026.12.04.1",
       description:
         "Released with Capture reading a build result that published several recipes; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.04.2",
+      description:
+        "Released with each stand-in turn's own timeout (standInTurnMinutes on the requests behavior); no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

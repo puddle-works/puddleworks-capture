@@ -11,9 +11,9 @@ description: >-
   capture.
 version: 1
 tags:
-  # As capture-stand-in's: a stand-in's turn after the step can take minutes.
-  # Swamp doesn't stop a run at it; serve's --max-run-duration does.
-  maxWallClock: "30m"
+  # As capture-stand-in's: a stand-in's turn after the step can take up to
+  # standInTurnMinutes (at most 55), and the agent is stopped then.
+  maxWallClock: "1h"
 inputs:
   type: object
   properties:
@@ -140,6 +140,7 @@ jobs:
             agent: ${{ steps.next.outputs.agent }}
             standInAs: ${{ steps.next.outputs.standInAs }}
             point: ${{ steps.next.outputs.point }}
+            turnTimeoutMs: ${{ steps.next.outputs.turnTimeoutMs }}
       - name: release
         description: Free the request for the next stand-in turn, however this one ended
         # However the turn ended, but only once next said it was due: a step

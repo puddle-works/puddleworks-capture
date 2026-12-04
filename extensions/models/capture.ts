@@ -64,6 +64,7 @@ import {
   type AppStepInput,
   changedSince,
   lockHeld,
+  lockUntil,
   STAND_IN_AFTER,
   type StandInSeen,
 } from "./_lib/capture/app_steps.ts";
@@ -90,6 +91,9 @@ export const GlobalArgsSchema = z.object({
     ),
   standInAgent: z.string().trim().max(200).default("").describe(
     "The agent behavior stand-ins answer with after a step taken in the Capture app, such as a @mgreten/cli-agent behavior. Blank: the app brings in no stand-in.",
+  ),
+  standInTurnMinutes: z.number().int().min(1).max(55).default(25).describe(
+    "How long a stand-in's turn the Capture app brings in may run, 1 to 55 minutes. The agent is stopped then (its wallTimeoutMs), and the turn holds its request 5 minutes longer, so two turns never overlap.",
   ),
   builderAgentAs: z.string().trim().max(200).default("").describe(
     "The builder agent's email in the people list (add_person standIn=builder), as on the Slack behavior. Blank: the app brings in no builder agent.",
@@ -284,7 +288,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.04.1",
+  version: "2026.12.04.2",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -440,6 +444,12 @@ export const model = {
         "Reads a build result that published several recipes; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
+    {
+      toVersion: "2026.12.04.2",
+      description:
+        "standInTurnMinutes: a stand-in's turn from the Capture app has its own timeout, 25 minutes unless set, and holds its request 5 minutes longer; set values are kept. Also releases builderAgentAs and requesterAgentAs: an existing Capture with standInAgent set brings in no stand-in until they are named",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
   ],
   resources: {
     request: {
@@ -495,6 +505,8 @@ export const model = {
         standInAs: z.string(),
         point: z.string(),
         lock: z.string().default(""),
+        // Written before turns had their own timeout: the old default.
+        turnTimeoutMs: z.number().int().default(25 * 60_000),
       }),
       lifetime: "1d",
       garbageCollection: 5,
@@ -512,12 +524,13 @@ export const model = {
     },
     standInLock: {
       description:
-        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). A claim older than 30 minutes has lapsed.",
+        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). The claim lapses at until: the turn's timeout plus 5 minutes. One saved without until lapses after 30 minutes.",
       schema: z.object({
         requestId: z.string(),
         held: z.boolean(),
         claim: z.string(),
         since: z.string(),
+        until: z.string().optional(),
       }),
       lifetime: "1d",
       garbageCollection: 2,
@@ -1548,6 +1561,7 @@ export const model = {
             }
           }
           const due = next !== null && !busy;
+          const turnTimeoutMs = context.globalArgs.standInTurnMinutes * 60_000;
           store.add(
             await context.writeResource(
               "standInNext",
@@ -1559,11 +1573,13 @@ export const model = {
                 standInAs: due ? next!.standIn.email : "",
                 point: due ? next!.point ?? "" : "",
                 lock,
+                turnTimeoutMs,
               },
             ),
           );
           // Claimed last, so a step that failed before it holds nothing.
           if (lock) {
+            const since = new Date();
             store.add(
               await context.writeResource(
                 "standInLock",
@@ -1572,7 +1588,8 @@ export const model = {
                   requestId: id,
                   held: true,
                   claim: lock,
-                  since: new Date().toISOString(),
+                  since: since.toISOString(),
+                  until: lockUntil(since, turnTimeoutMs),
                 },
               ),
             );

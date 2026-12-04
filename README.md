@@ -743,16 +743,24 @@ who isn't a stand-in for it, no turn follows. The app shows the step as done at
 once; the agent's messages appear when its turn ends. The person needs no grant
 beyond `run` on `@puddleworks/capture-app-step`, and whatever the agent behavior
 itself reads, such as a vault, since a run's vault use is checked against who
-started it. Serve's `--max-run-duration`, if set, also bounds the agent's turn.
+started it.
+
+Each turn has its own time limit, so a slow agent can't hold a request for ever,
+and nothing has to cap every run on serve. The requests behavior's
+`standInTurnMinutes` sets it: 25 minutes unless you change it, and at most 55.
+The stand-in workflow passes it to the agent as `wallTimeoutMs`, and
+`@mgreten/cli-agent` stops the agent when it is reached. A turn run by hand or
+from Slack gets 25 minutes; pass `--input turnTimeoutMs=…` (in milliseconds) to
+change it.
 
 As in Slack, one turn the app brings in runs on a request at a time: a step
 taken while one is running brings in none. The turn holds the request in
 `stand-in-lock-<id>` and frees it when it ends, whether or not it succeeded. A
 run that never finishes, such as one serve stopped, holds it until the claim
-lapses after 30 minutes; swamp doesn't stop a turn then, so set serve's
-`--max-run-duration` to 30 minutes or less to keep a long turn from overlapping
-the next. The lock is the app's own: it doesn't hold back the Slack app's turns,
-or a `@puddleworks/capture-stand-in` run started by hand.
+lapses: the turn's own time limit plus 5 minutes, so the agent has always been
+stopped before another turn can start. The lock is the app's own: it doesn't
+hold back the Slack app's turns, or a `@puddleworks/capture-stand-in` run
+started by hand.
 
 A revision or a failed router test recorded elsewhere, such as from Slack or the
 command line, also brings in a turn, as in Slack. Capture notes how far it has
@@ -772,6 +780,7 @@ swamp behavior create @mgreten/cli-agent stand-in-agent \
   --global-arg defaultProvider=claude --global-arg defaultModel=sonnet
 swamp behavior edit slack   # set agent: stand-in-agent, builderAgentAs, requesterAgentAs
 swamp behavior edit capture # for the Capture app, set standInAgent, builderAgentAs, requesterAgentAs
+                            # and, if 25 minutes is wrong, standInTurnMinutes
 swamp workflow run @puddleworks/capture-stand-in --input id=12 \
   --input agent=stand-in-agent --input standInAs=builder-agent@example.com
 ```

@@ -43,18 +43,31 @@ export const STAND_IN_AFTER: Partial<Record<AppStep, DiscussionPoint | null>> =
   };
 
 /**
- * How long a stand-in's turn holds its request at most. A turn whose run
- * died never frees it, so after this another may start. Swamp doesn't stop a
- * run at a time of its own; serve's --max-run-duration of 30 minutes or less
- * keeps a live turn from outlasting its claim.
+ * How long a claim saved without `until` holds its request: claims made
+ * before each turn had its own timeout. A turn whose run died never frees
+ * it, so after this another may start.
  */
 export const STAND_IN_LOCK_MS = 30 * 60_000;
+
+/**
+ * How much longer than the turn's own timeout its claim lasts, so the agent
+ * is stopped, and the run has finished, well before another turn may start.
+ */
+export const STAND_IN_LOCK_MARGIN_MS = 5 * 60_000;
 
 /** A request's stand-in lock, as saved (stand-in-lock-<id>). */
 export interface StandInLock {
   held: boolean;
   claim: string;
   since: string;
+  /** When the claim lapses; absent on claims made before turns had a timeout. */
+  until?: string;
+}
+
+/** When a claim made at `since`, for a turn of `turnMs`, lapses. */
+export function lockUntil(since: Date, turnMs: number): string {
+  return new Date(since.getTime() + turnMs + STAND_IN_LOCK_MARGIN_MS)
+    .toISOString();
 }
 
 /** Whether a turn holds the request now, so no other may start. */
@@ -63,8 +76,10 @@ export function lockHeld(
   now: Date,
 ): boolean {
   if (!lock?.held || !lock.since) return false;
-  const since = Date.parse(lock.since);
-  return Number.isFinite(since) && now.getTime() - since < STAND_IN_LOCK_MS;
+  const until = lock.until
+    ? Date.parse(lock.until)
+    : Date.parse(lock.since) + STAND_IN_LOCK_MS;
+  return Number.isFinite(until) && now.getTime() < until;
 }
 
 /**

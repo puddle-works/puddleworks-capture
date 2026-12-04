@@ -45,12 +45,32 @@ Deno.test("the app reads data and runs only the step workflow", () => {
   assert(
     workflow.includes('workflowIdOrName: "@puddleworks/capture-stand-in"'),
   );
+  // The turn gets the timeout Capture's standInTurnMinutes gives it.
+  assert(
+    workflow.includes(
+      "turnTimeoutMs: ${{ steps.next.outputs.turnTimeoutMs }}",
+    ),
+  );
   assert(!/^\s+(as|principal):\s*$/m.test(workflow.split("jobs:")[0]));
   // The request is freed however the turn ended, but release runs only once
   // next has said a turn was due: a failed step leaves next without outputs.
   const release = workflow.slice(workflow.indexOf("- name: release"));
   assert(/- step: next\s+condition:\s+type: succeeded/.test(release));
   assert(/- step: stand_in\s+condition:\s+type: always/.test(release));
+});
+
+// A turn stops at its own timeout, so it never outlasts its claim on the
+// request, and nothing serve-wide has to cap it.
+Deno.test("a stand-in's turn passes its timeout to the agent", () => {
+  const workflow = Deno.readTextFileSync(
+    join(app, "../../../workflows/workflow-capture-stand-in.yaml"),
+  );
+  const answer = workflow.slice(workflow.indexOf("- name: answer"));
+  assert(answer.includes("wallTimeoutMs: ${{ inputs.turnTimeoutMs }}"));
+  // Run by hand or from Slack, it gets the same 25 minutes as the default.
+  assert(
+    /turnTimeoutMs:\s+type: integer[\s\S]*?default: 1500000/.test(workflow),
+  );
 });
 
 Deno.test("the app's page lets it connect to and load from no site", () => {
