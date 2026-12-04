@@ -170,9 +170,11 @@ describe("@puddleworks/capture/requests", () => {
     const { swamp, run } = setup({ searchRegistry: true, search: "finder" });
     await people(run);
     const calls: string[][] = [];
+    const cwds: string[] = [];
     const real = searchCli.exec;
-    searchCli.exec = (args) => {
+    searchCli.exec = (args, cwd) => {
       calls.push(args);
+      cwds.push(cwd);
       return Promise.resolve({
         code: 0,
         stdout: JSON.stringify({
@@ -235,6 +237,8 @@ describe("@puddleworks/capture/requests", () => {
         "--literal-inputs",
         "--json",
       ]]);
+      // In the repository Capture runs in, where its Search behavior is.
+      expect(cwds).toEqual(["/repo"]);
       expect(request.specifications[0].content.recipe.candidateExtensions)
         .toEqual(["@webframp/github"]);
       expect(swamp.logs.at(-1)).toBe(
@@ -1575,6 +1579,28 @@ describe("arguments given as JSON text", () => {
     }
     expect(swamp.logs.join("\n").includes(MARKER)).toBe(false);
     expect(JSON.stringify(swamp.written).includes(MARKER)).toBe(false);
+  });
+
+  it("describes the specification argument in exactly these words", () => {
+    // Pins the text so wrapping the source literal can't change a character.
+    const args = model.methods.edit_specification.arguments as unknown as {
+      shape: { specification: { description?: string } };
+    };
+    expect(args.shape.specification.description).toBe(
+      "problemStatement, desiredOutcome, scope {in, out}, constraints, " +
+        "assumptions, acceptanceCriteria [{id, text}] and recipe {examples " +
+        "[{phrase, answer}], pieces [{name, shape: int, repo or word}], " +
+        "whenEmpty, candidateExtensions} and effects {kind: read or write, " +
+        "changes: what it changes, needed for write}, kind: recipe (the " +
+        "default) or app, and risk (low, medium or high) with complexity " +
+        "(small or large); medium or high risk also needs security [..], " +
+        "approvers [..], environment and operationalExpectations [..]. As an " +
+        "object or JSON text. An app spec needs no recipe and is released on " +
+        "the outcome owner's acceptance test (record_acceptance_test) instead " +
+        "of a router test. Leave kind, recipe, effects, risk, complexity or " +
+        "those four out to keep the ones there; a spec with no effects counts " +
+        "as write. A requested phrase must stay a recipe spec's first example.",
+    );
   });
 
   it("refuses JSON of the wrong shape", () => {

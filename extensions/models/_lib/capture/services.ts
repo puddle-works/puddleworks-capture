@@ -392,8 +392,12 @@ export function createServices(
         at,
       );
       const given = input.candidateExtensions ?? [];
-      const found = (search?.found ?? []).map((f) => f.name)
-        .filter((name) => !given.includes(name));
+      // A name that can't be a candidate is left out, so nothing Search
+      // answers stops the request being logged.
+      const found = (search?.found ?? []).map((f) => f.name.trim())
+        .filter((name) =>
+          name.length > 0 && name.length <= 200 && !given.includes(name)
+        );
       const request = createRequest(
         {
           ...input,

@@ -1,4 +1,8 @@
-import { BUILD_RESULT_V1, type BuildResult } from "./build_result.ts";
+import {
+  BUILD_RESULT_V1,
+  type BuildResult,
+  publishedRecipes,
+} from "./build_result.ts";
 import { canonicalJson } from "./canonical.ts";
 import { DomainError } from "./errors.ts";
 import { applyTransition, statusWords } from "./lifecycle.ts";
@@ -161,10 +165,12 @@ export function releaseProblems(
     problems.push("It isn't published yet.");
     return problems;
   }
-  const recipe = result.apiVersion === BUILD_RESULT_V1
-    ? undefined
-    : result.recipe;
-  if (!recipe) {
+  // Each agreed phrase must be in some published recipe, and each recipe
+  // must answer the agreed whenEmpty. With one recipe there is no need to
+  // name it.
+  const recipes = publishedRecipes(result);
+  const several = recipes.length > 1;
+  if (recipes.length === 0) {
     problems.push(
       result.apiVersion === BUILD_RESULT_V1
         ? "It is a build-result/v1, which doesn't carry the published recipe. Record a build-result/v2."
@@ -172,16 +178,22 @@ export function releaseProblems(
     );
   } else {
     for (const { phrase } of checks) {
-      if (!recipe.phrases.includes(phrase)) {
+      if (!recipes.some((r) => r.phrases.includes(phrase))) {
         problems.push(
-          `The published recipe doesn't have the example "${phrase}" as written.`,
+          several
+            ? `No published recipe has the example "${phrase}" as written.`
+            : `The published recipe doesn't have the example "${phrase}" as written.`,
         );
       }
     }
-    if (whenEmpty && recipe.empty !== whenEmpty) {
-      problems.push(
-        `The published recipe answers "${recipe.empty}" when there is nothing to show, not the agreed "${whenEmpty}".`,
-      );
+    for (const { id, empty } of recipes) {
+      if (whenEmpty && empty !== whenEmpty) {
+        problems.push(
+          `The published recipe ${
+            several ? `"${id}" ` : ""
+          }answers "${empty}" when there is nothing to show, not the agreed "${whenEmpty}".`,
+        );
+      }
     }
   }
   problems.push(

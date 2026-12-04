@@ -182,7 +182,14 @@ async function run(
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
     ...(globalArgs.searchRegistry && {
       search: (text: string, ref: string, at: string) =>
-        askSearch(text, ref, searchCli.exec, globalArgs.search, at),
+        askSearch(
+          text,
+          ref,
+          searchCli.exec,
+          globalArgs.search,
+          at,
+          context.repoDir,
+        ),
     }),
   });
   try {
@@ -269,7 +276,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.03.1",
+  version: "2026.12.04.2",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -420,7 +427,13 @@ export const model = {
       },
     },
     {
-      toVersion: "2026.12.03.1",
+      toVersion: "2026.12.04.1",
+      description:
+        "Reads a build result that published several recipes; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.04.2",
       description:
         "standInTurnMinutes: a stand-in's turn from the Capture app has its own timeout, 25 minutes unless set, and holds its request 5 minutes longer; set values are kept",
       upgradeAttributes: (old: Record<string, unknown>) => old,
@@ -1094,7 +1107,19 @@ export const model = {
         specification: jsonOr(
           SpecificationContentSchema,
         ).describe(
-          "problemStatement, desiredOutcome, scope {in, out}, constraints, assumptions, acceptanceCriteria [{id, text}] and recipe {examples [{phrase, answer}], pieces [{name, shape: int, repo or word}], whenEmpty, candidateExtensions} and effects {kind: read or write, changes: what it changes, needed for write}, kind: recipe (the default) or app, and risk (low, medium or high) with complexity (small or large); medium or high risk also needs security [..], approvers [..], environment and operationalExpectations [..]. As an object or JSON text. An app spec needs no recipe and is released on the outcome owner's acceptance test (record_acceptance_test) instead of a router test. Leave kind, recipe, effects, risk, complexity or those four out to keep the ones there; a spec with no effects counts as write. A requested phrase must stay a recipe spec's first example.",
+          "problemStatement, desiredOutcome, scope {in, out}, constraints, " +
+            "assumptions, acceptanceCriteria [{id, text}] and recipe {examples " +
+            "[{phrase, answer}], pieces [{name, shape: int, repo or word}], " +
+            "whenEmpty, candidateExtensions} and effects {kind: read or write, " +
+            "changes: what it changes, needed for write}, kind: recipe (the " +
+            "default) or app, and risk (low, medium or high) with complexity " +
+            "(small or large); medium or high risk also needs security [..], " +
+            "approvers [..], environment and operationalExpectations [..]. As an " +
+            "object or JSON text. An app spec needs no recipe and is released on " +
+            "the outcome owner's acceptance test (record_acceptance_test) instead " +
+            "of a router test. Leave kind, recipe, effects, risk, complexity or " +
+            "those four out to keep the ones there; a spec with no effects counts " +
+            "as write. A requested phrase must stay a recipe spec's first example.",
         ),
         basedOnMessageIds: z.array(z.string()).default([]).describe(
           "The messages it draws on.",
