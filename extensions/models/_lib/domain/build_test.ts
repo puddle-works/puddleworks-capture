@@ -76,6 +76,37 @@ function agreedBeforeRecipes(): Request {
   };
 }
 
+/** Two published recipes, each answering one of twoExamples' phrases. */
+const twoRecipes = [
+  {
+    id: "agent-exchange-pick-up",
+    phrases: ["what should I order this week"],
+    empty: "Nothing needs ordering.",
+  },
+  {
+    id: "agent-exchange-hand",
+    phrases: ["what should I order next week"],
+    empty: "Nothing needs ordering.",
+  },
+];
+
+/**
+ * releasingResult for twoExamples, publishing twoRecipes in place of one
+ * recipe.
+ */
+function severalRecipes(
+  recipes: typeof twoRecipes = twoRecipes,
+): BuildResult {
+  const { recipe: _, ...rest } = releasingResult();
+  return {
+    ...rest,
+    examples: twoRecipes.flatMap((r) =>
+      r.phrases.map((phrase) => ({ phrase, passed: true }))
+    ),
+    recipes,
+  };
+}
+
 describe("reading a build result", () => {
   it("reads one as the Factory writes it, ignoring fields Capture doesn't know", () => {
     const parsed = parseBuildResult({ ...releasingResult(), extra: true });
@@ -114,6 +145,38 @@ describe("reading a build result", () => {
     expect(v2.ok && "recipe" in v2.result && v2.result.recipe?.id).toBe(
       "stock-counts",
     );
+  });
+
+  it("reads a v2 with several published recipes, each with its own id", () => {
+    const parsed = parseBuildResult(severalRecipes());
+    expect(parsed.ok && "recipes" in parsed.result && parsed.result.recipes)
+      .toEqual(twoRecipes);
+  });
+
+  it("refuses recipes with recipe, a list of one, more than 20, or an id twice", () => {
+    const refused = (overrides: Record<string, unknown>) =>
+      parseBuildResult({ ...severalRecipes(), ...overrides });
+    expect(refused({ recipe: twoRecipes[0] })).toEqual({
+      ok: false,
+      problems: [
+        "recipes: give recipe for one published recipe or recipes for several, not both.",
+      ],
+    });
+    expect(refused({ recipes: [twoRecipes[0]] }).ok).toBe(false);
+    expect(
+      refused({
+        recipes: Array.from({ length: 21 }, (_, i) => ({
+          ...twoRecipes[0],
+          id: `r-${i}`,
+        })),
+      }).ok,
+    ).toBe(false);
+    expect(refused({ recipes: [twoRecipes[0], twoRecipes[0]] })).toEqual({
+      ok: false,
+      problems: [
+        'recipes: the recipe id "agent-exchange-pick-up" is listed more than once.',
+      ],
+    });
   });
 
   it("takes only https links, since the page links to them", () => {
@@ -735,6 +798,39 @@ describe("released only once the recipe matches and the owner's router test answ
       router: { version: "2026.10.23.1" },
       routerTest: { outcome: "answered" },
     });
+  });
+
+  it("releases when every agreed phrase is in one of several published recipes", () => {
+    const r = routerTested(recorded(severalRecipes(), agreedWith()));
+    expect(problems(r)).toEqual([]);
+    expect(r.status).toBe("released");
+  });
+
+  it("names a phrase no published recipe has, when there are several", () => {
+    const r = routerTested(recorded(
+      severalRecipes([twoRecipes[0], {
+        ...twoRecipes[1],
+        phrases: ["What should I order next week"],
+      }]),
+      agreedWith(),
+    ));
+    expect(r.status).toBe("building");
+    expect(problems(r)).toEqual([
+      'No published recipe has the example "what should I order next week" as written.',
+    ]);
+  });
+
+  it("names each of several recipes whose answer when there is nothing to show isn't the agreed one", () => {
+    const r = routerTested(recorded(
+      severalRecipes([twoRecipes[0], {
+        ...twoRecipes[1],
+        empty: "Nothing to order",
+      }]),
+      agreedWith(),
+    ));
+    expect(problems(r)).toEqual([
+      'The published recipe "agent-exchange-hand" answers "Nothing to order" when there is nothing to show, not the agreed "Nothing needs ordering.".',
+    ]);
   });
 
   it("changes nothing when the same test is recorded again", () => {

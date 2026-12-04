@@ -1,26 +1,44 @@
 // The request page's "In the registry" section: what Search found, each
 // candidate's adoption barriers, and searches saved before Search was its own
-// component.
+// component. And the build's published recipe, or recipes.
 import { renderToString } from "npm:preact-render-to-string@6.8.2";
 import { h } from "preact";
 import { describe, expect, it } from "../../domain/test_bdd.ts";
-import { draftRequest } from "../../domain/test_fixtures.ts";
-import type { RegistrySearch } from "../../domain/index.ts";
+import {
+  agreedRequest,
+  builder,
+  draftRequest,
+  releasingResult,
+} from "../../domain/test_fixtures.ts";
+import {
+  type BuildResult,
+  recordBuildResult,
+  type RegistrySearch,
+  type Request,
+} from "../../domain/index.ts";
 import { toWebRequest } from "../../capture/views.ts";
 import { RequestPage } from "./request.ts";
 
 const AT = "2026-12-01T09:00:00.000Z";
 
 function page(registrySearch: RegistrySearch): string {
-  const request = toWebRequest({
-    request: { ...draftRequest(), registrySearch },
+  return pageOf({ ...draftRequest(), registrySearch });
+}
+
+function pageOf(request: Request): string {
+  const web = toWebRequest({
+    request,
     version: 1,
     idempotencyKeys: [],
     before: null,
     legacy: null,
     number: 1,
   });
-  return renderToString(h(RequestPage, { request }));
+  return renderToString(h(RequestPage, { request: web }));
+}
+
+function built(result: BuildResult): string {
+  return pageOf(recordBuildResult(agreedRequest(), builder, result, AT));
 }
 
 describe("the request page's registry section", () => {
@@ -78,5 +96,29 @@ describe("the request page's registry section", () => {
     expect(html).toContain("@a/one");
     expect(html).toContain("One may fit.");
     expect(html.includes("your organisation")).toBe(false);
+  });
+});
+
+describe("the request page's build", () => {
+  it("shows the published recipe's id and its answer when there is nothing to show", () => {
+    const html = built(releasingResult());
+    expect(html).toContain("<code>stock-counts</code>");
+    expect(html).toContain("Nothing needs ordering.");
+  });
+
+  it("shows each of several published recipes, with its id and its answer when there is nothing to show", () => {
+    const { recipe: _, ...rest } = releasingResult();
+    const html = built({
+      ...rest,
+      recipes: [
+        { id: "pick-up", phrases: ["a"], empty: "Nothing to pick up." },
+        { id: "hand", phrases: ["b"], empty: "Nothing to hand on." },
+      ],
+    });
+    expect(html).toContain("Recipes");
+    expect(html).toContain("<code>pick-up</code>");
+    expect(html).toContain("Nothing to pick up.");
+    expect(html).toContain("<code>hand</code>");
+    expect(html).toContain("Nothing to hand on.");
   });
 });

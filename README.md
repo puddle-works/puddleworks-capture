@@ -385,10 +385,10 @@ current build's published version. A request a bot logged with no requester is
 handed to the person who asked first, with `transfer_ownership`. Each test
 replaces the last for that version.
 
-| Status   | When                                                                                                                                                                                                                                     |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Building | Work is started, the first result is recorded, or the latest isn't released                                                                                                                                                              |
-| Released | The latest build is published, its recipe matches the agreed one, and the outcome owner's router test of that version answered every phrase. For an app spec: the outcome owner's acceptance test of that version passed every criterion |
+| Status   | When                                                                                                                                                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Building | Work is started, the first result is recorded, or the latest isn't released                                                                                                                                                                                    |
+| Released | The latest build is published, its published recipe or recipes match the agreed recipe, and the outcome owner's router test of that version answered every phrase. For an app spec: the outcome owner's acceptance test of that version passed every criterion |
 
 When work starts, before there is any result, a builder on the request, or its
 outcome owner when the people list marks them a builder, can mark it Building:
@@ -413,8 +413,12 @@ come in. A recipe spec's is released when:
   has no examples, so it is revised first;
 - it is published, and its `recipe: { id, phrases, empty }`, copied from the
   recipe as published, has every agreed phrase exactly as written, and `empty`
-  is exactly the agreed `whenEmpty`. A spec with a blank `whenEmpty` can't be
-  released until it says what the answer is when there is nothing to show;
+  is exactly the agreed `whenEmpty`. A build that published several recipes
+  lists them in `recipes` (2 to 20, each with its own `id`) in place of
+  `recipe`: every agreed phrase must be in some recipe's `phrases`, and every
+  recipe's `empty` must be the agreed `whenEmpty`. A spec with a blank
+  `whenEmpty` can't be released until it says what the answer is when there is
+  nothing to show;
 - the outcome owner's latest router test of the published version answered every
   agreed phrase.
 

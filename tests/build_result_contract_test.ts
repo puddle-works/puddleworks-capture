@@ -19,10 +19,17 @@ function factoryExample(name: string): URL | undefined {
   }
 }
 
-for (const version of ["v1", "v2"] as const) {
-  const example = factoryExample(`build-result.${version}.example.json`);
+// v2.recipes is v2 with several published recipes in place of one.
+for (
+  const [file, version] of [
+    ["v1", "v1"],
+    ["v2", "v2"],
+    ["v2.recipes", "v2"],
+  ] as const
+) {
+  const example = factoryExample(`build-result.${file}.example.json`);
   Deno.test({
-    name: `reads the Factory's build-result/${version} example`,
+    name: `reads the Factory's build-result.${file} example`,
     ignore: example === undefined,
     fn: async () => {
       const parsed = parseBuildResult(

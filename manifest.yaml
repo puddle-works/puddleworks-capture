@@ -11,8 +11,9 @@ description: |
   changes things. A spec can say its risk and size: a low-risk, small one
   needs only acceptance criteria and effects, and a medium or high risk one
   also needs security, approvers, environment and operational expectations. A build-result/v2 (or v1) from the factory moves the
-  request to Building. It is Released once the published recipe has every
-  agreed phrase and the agreed answer when there is nothing to show, and the
+  request to Building. It is Released once every agreed phrase is in the
+  published recipe, or in one of them when the build published several, and
+  each answers as agreed when there is nothing to show, and the
   outcome owner, with record_router_test, has had every phrase answered
   through puddlerouter with the published version. A spec of kind app
   describes an app instead of a recipe: it needs no recipe, and is Released

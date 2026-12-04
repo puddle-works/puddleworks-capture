@@ -6,8 +6,11 @@ import { z } from "npm:zod@4.6.7";
  * the Factory's rules for each field. Fields Capture doesn't know are
  * dropped, as the contract lets a reader do.
  *
- * v2 carries the recipe as published, so Capture can check its phrases and
- * its answer when there is nothing to show. It has no puddlerouter evidence:
+ * v2 carries what the build published as puddlerouter recipes: `recipe` when
+ * it published one, `recipes` (2 to 20, ids unique) when it published several,
+ * never both. Capture checks every agreed phrase is in some recipe's phrases,
+ * and each recipe's answer when there is nothing to show. A reader older than
+ * `recipes` drops it and finds no recipe. v2 has no puddlerouter evidence:
  * the outcome owner sends the phrases through puddlerouter and records that
  * in Capture (record_router_test). v1 is still read, with each example's
  * `recipeId` and `router` as the builder reported them; it can't release a
@@ -81,26 +84,64 @@ export const BuildResultV1Schema = z.object({
 });
 export type BuildResultV1 = z.infer<typeof BuildResultV1Schema>;
 
+/** A puddlerouter recipe as published, copied from its tag. */
+const publishedRecipe = z.object({
+  id: z.string().min(1).max(200),
+  /**
+   * The agreed phrases it answers, compared with them as written, which are
+   * trimmed too.
+   */
+  phrases: z.array(z.string().trim().min(1).max(500)).min(1).max(50),
+  /** What it answers when there is nothing to show. */
+  empty: z.string().trim().min(1).max(2_000),
+});
+export type PublishedRecipe = z.infer<typeof publishedRecipe>;
+
 export const BuildResultV2Schema = z.object({
   apiVersion: z.literal(BUILD_RESULT_V2),
   ...common,
   /** How the builder's own check of each example phrase came out. */
   examples: z.array(example).max(50).optional(),
   /**
-   * The puddlerouter recipe as published, copied from its tag. Absent before
-   * anything is published.
+   * The one recipe the build published. Absent before anything is published,
+   * and when it published several.
    */
-  recipe: z.object({
-    id: z.string().min(1).max(200),
-    /** Compared with the agreed phrases as written, which are trimmed too. */
-    phrases: z.array(z.string().trim().min(1).max(500)).min(1).max(50),
-    /** What it answers when there is nothing to show. */
-    empty: z.string().trim().min(1).max(2_000),
-  }).optional(),
+  recipe: publishedRecipe.optional(),
+  /** The recipes, when the build published several. */
+  recipes: z.array(publishedRecipe).min(2).max(20).optional(),
+}).superRefine((result, ctx) => {
+  if (result.recipe && result.recipes) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["recipes"],
+      message:
+        "give recipe for one published recipe or recipes for several, not both.",
+    });
+  }
+  const ids = new Set<string>();
+  for (const { id } of result.recipes ?? []) {
+    if (ids.has(id)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["recipes"],
+        message: `the recipe id "${id}" is listed more than once.`,
+      });
+    }
+    ids.add(id);
+  }
 });
 export type BuildResultV2 = z.infer<typeof BuildResultV2Schema>;
 
 export type BuildResult = BuildResultV1 | BuildResultV2;
+
+/**
+ * The recipes a build result says were published: its `recipes`, or its one
+ * `recipe`. None for v1, which doesn't carry them.
+ */
+export function publishedRecipes(result: BuildResult): PublishedRecipe[] {
+  if (result.apiVersion === BUILD_RESULT_V1) return [];
+  return result.recipes ?? (result.recipe ? [result.recipe] : []);
+}
 
 const BuildResultSchema = z.discriminatedUnion("apiVersion", [
   BuildResultV1Schema,
