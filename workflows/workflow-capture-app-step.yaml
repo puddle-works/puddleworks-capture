@@ -6,8 +6,8 @@ description: >-
   list by add_person or update_person principal=user:…; no input names
   who acts, and anyone not on the list is refused. The Capture app may run
   only this workflow. When one person holds both roles, a stand-in agent's
-  turn follows, as in the Slack app (app_stand_in decides; set standInAgent
-  on the behavior). Needs a @puddleworks/capture/requests behavior named
+  turn follows, as in the Slack app (app_stand_in decides; set standInAgent,
+  builderAgentAs and requesterAgentAs on the behavior). Needs a @puddleworks/capture/requests behavior named
   capture.
 version: 1
 tags:
@@ -32,7 +32,11 @@ inputs:
         - editSpecification
         - recordBuildResult
         - resolveQuestion
-      description: The step to take; whoami only says who the login is.
+        - catchUp
+      description: >-
+        The step to take; whoami only says who the login is, and catchUp
+        takes none, so app_stand_in looks for a revision or failed router
+        test recorded elsewhere since the app last looked.
     id:
       type: string
       description: The request's id; blank for whoami and raise.

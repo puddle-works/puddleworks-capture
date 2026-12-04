@@ -20,6 +20,8 @@
  *   (`signed-in-<nonce>`), kept a day.
  * - `standInNext`: whether a stand-in's turn follows a step taken in the
  *   Capture app (`stand-in-next-<id>`), kept a day.
+ * - `standInSeen`: how far the Capture app has followed a request for
+ *   changes made elsewhere (`stand-in-seen-<id>`).
  * - `standInLock`: whether such a turn holds its request
  *   (`stand-in-lock-<id>`), so only one runs at a time.
  * - `view`: one request as the person asking sees it (`view-<id>`).
@@ -39,8 +41,10 @@ import {
   ACCEPTANCE_TEST_OUTCOMES,
   currentBuild,
   DISCUSSION_POINTS,
+  type DiscussionPoint,
   DomainError,
   EXPORT_FORMATS,
+  isClosed,
   possibleDuplicates,
   PRINCIPAL_PATTERN,
   releaseProblems,
@@ -58,9 +62,11 @@ import {
   APP_STEPS,
   appStepCall,
   type AppStepInput,
+  changedSince,
   lockHeld,
   lockUntil,
   STAND_IN_AFTER,
+  type StandInSeen,
 } from "./_lib/capture/app_steps.ts";
 import { readJsonInput } from "./_lib/capture/build_result_input.ts";
 import { askSearch, searchCli } from "./_lib/capture/search_client.ts";
@@ -88,6 +94,12 @@ export const GlobalArgsSchema = z.object({
   ),
   standInTurnMinutes: z.number().int().min(1).max(55).default(25).describe(
     "How long a stand-in's turn the Capture app brings in may run, 1 to 55 minutes. The agent is stopped then (its wallTimeoutMs), and the turn holds its request 5 minutes longer, so two turns never overlap.",
+  ),
+  builderAgentAs: z.string().trim().max(200).default("").describe(
+    "The builder agent's email in the people list (add_person standIn=builder), as on the Slack behavior. Blank: the app brings in no builder agent.",
+  ),
+  requesterAgentAs: z.string().trim().max(200).default("").describe(
+    "The requester agent's email in the people list (add_person standIn=requester), as on the Slack behavior. Blank: the app brings in no requester agent.",
   ),
 });
 /** The settings, as the methods see them. */
@@ -435,7 +447,7 @@ export const model = {
     {
       toVersion: "2026.12.04.2",
       description:
-        "standInTurnMinutes: a stand-in's turn from the Capture app has its own timeout, 25 minutes unless set, and holds its request 5 minutes longer; set values are kept",
+        "standInTurnMinutes: a stand-in's turn from the Capture app has its own timeout, 25 minutes unless set, and holds its request 5 minutes longer; set values are kept. Also releases builderAgentAs and requesterAgentAs: an existing Capture with standInAgent set brings in no stand-in until they are named",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -498,6 +510,17 @@ export const model = {
       }),
       lifetime: "1d",
       garbageCollection: 5,
+    },
+    standInSeen: {
+      description:
+        "How far the Capture app has followed a request, as the Slack app's thread record does: its status and router test count when last looked at, so a revision or failed router test recorded elsewhere brings in one stand-in turn (stand-in-seen-<id>).",
+      schema: z.object({
+        requestId: z.string(),
+        status: z.string(),
+        routerTests: z.number().int(),
+      }),
+      lifetime: "infinite" as const,
+      garbageCollection: 2,
     },
     standInLock: {
       description:
@@ -1418,6 +1441,11 @@ export const model = {
         let call = null as ReturnType<typeof appStepCall> | null;
         const found = await run(context, async (services, store) => {
           const person = await services.signedIn(args.principal);
+          // catchUp takes no step: app_stand_in looks for changes made elsewhere.
+          if (args.step === "catchUp") {
+            await services.get(person.email, args.id);
+            return;
+          }
           if (args.step !== "whoami") {
             call = appStepCall(args, person.email);
             return;
@@ -1457,7 +1485,7 @@ export const model = {
 
     app_stand_in: {
       description:
-        "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, with standInAgent set and a stand-in for the role in the people list. Writes stand-in-next-<id>; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. principal must be someone in the people list.",
+        "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. principal must be someone in the people list.",
       arguments: z.object({
         principal: z.string().max(300).describe(
           "The swamp serve login that took the step. The workflow passes run.initiatedBy.",
@@ -1471,19 +1499,51 @@ export const model = {
       ): Output =>
         run(context, async (services, store) => {
           const person = await services.signedIn(args.principal);
-          const agent = context.globalArgs.standInAgent;
-          const after = STAND_IN_AFTER[args.step];
+          const { standInAgent: agent, builderAgentAs, requesterAgentAs } =
+            context.globalArgs;
+          const agents = {
+            builderAs: builderAgentAs,
+            requesterAs: requesterAgentAs,
+          };
+          // As Slack's sync, after every step: a revision or failed router
+          // test since the last look comes first, then the step's own point.
+          let changed: DiscussionPoint | null = null;
+          if (agent && args.id) {
+            const stored = await services.get(person.email, args.id);
+            const { request } = stored;
+            const name = `stand-in-seen-${request.id}`;
+            const seen = await context.readResource(name) as
+              | StandInSeen
+              | null;
+            if (seen || (request.status !== "draft" && !isClosed(request))) {
+              changed = changedSince(seen, request);
+              const now = {
+                requestId: request.id,
+                status: request.status,
+                routerTests: (request.routerTests ?? []).length,
+              };
+              if (
+                seen?.status !== now.status ||
+                seen.routerTests !== now.routerTests
+              ) {
+                store.add(
+                  await context.writeResource("standInSeen", name, now),
+                );
+              }
+            }
+          }
+          const after = changed ?? STAND_IN_AFTER[args.step];
           let next = null;
           if (agent && args.id && after !== undefined) {
             let point = after ?? undefined;
-            if (args.step === "submit") {
+            if (args.step === "submit" && !changed) {
               const stored = await services.get(person.email, args.id);
               const all = await store.allRequests();
               if (possibleDuplicates(stored.request, all).length > 0) {
                 point = "duplicates";
               }
             }
-            next = await services.standInAfter(person, args.id, point);
+            next = await services.standInAfter(person, args.id, agents, point);
           }
           let id = next?.stored.request.id ?? args.id;
           // One turn per request at a time, as in Slack. Swamp holds this

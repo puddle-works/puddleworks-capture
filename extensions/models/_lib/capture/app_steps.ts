@@ -3,7 +3,12 @@
 // through the @puddleworks/capture-app-step workflow, which names that person
 // by the run's own login (run.initiatedBy), so nothing the app sends can say
 // who acts. These are the steps the Slack app offers, with its guards.
-import { type DiscussionPoint, DomainError } from "../domain/index.ts";
+import {
+  type DiscussionPoint,
+  DomainError,
+  latestSpecification,
+  type Request,
+} from "../domain/index.ts";
 import { appBuildResultProblem } from "./build_result_input.ts";
 
 export const APP_STEPS = [
@@ -19,6 +24,7 @@ export const APP_STEPS = [
   "editSpecification",
   "recordBuildResult",
   "resolveQuestion",
+  "catchUp",
 ] as const;
 export type AppStep = (typeof APP_STEPS)[number];
 
@@ -76,6 +82,47 @@ export function lockHeld(
   return Number.isFinite(until) && now.getTime() < until;
 }
 
+/**
+ * How far the Capture app has followed a request, as the Slack app's thread
+ * record does (stand-in-seen-<id>): its status and how many router tests
+ * it had when last looked at.
+ */
+export interface StandInSeen {
+  status: string;
+  routerTests: number;
+}
+
+/**
+ * What changed on a request since `seen` that a stand-in answers, as the
+ * Slack app's sync finds it: a new router test that didn't answer every
+ * phrase, or else the request moving to waiting for agreement on a revision
+ * of an agreed spec. Null for a first look, which only notes where the
+ * request is, and when nothing such changed.
+ */
+export function changedSince(
+  seen: StandInSeen | null,
+  request: Request,
+): DiscussionPoint | null {
+  if (!seen) return null;
+  const tests = request.routerTests ?? [];
+  if (
+    tests.slice(seen.routerTests).some((t) =>
+      t.results.some((r) => r.outcome === "not-answered")
+    )
+  ) {
+    return "router_test";
+  }
+  if (
+    request.status !== seen.status && seen.status !== "draft" &&
+    request.status === "ready_for_agreement" &&
+    latestSpecification(request)?.changeSummary &&
+    request.agreements.length > 0
+  ) {
+    return "revision";
+  }
+  return null;
+}
+
 /** What the app sends with a step; a workflow passes "" for what it leaves out. */
 export interface AppStepInput {
   step: AppStep;
@@ -104,7 +151,9 @@ export function appStepCall(
   as: string,
 ): { method: string; args: Record<string, unknown> } {
   const { step } = input;
-  if (step === "whoami") refuse("whoami runs no method.");
+  if (step === "whoami" || step === "catchUp") {
+    refuse(`${step} runs no method.`);
+  }
   if (step === "raise") {
     return {
       method: "create_request",
