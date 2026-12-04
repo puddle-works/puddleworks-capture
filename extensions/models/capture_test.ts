@@ -1693,7 +1693,8 @@ describe("stand-in turns after the Capture app's steps", () => {
       searchLicensed: true,
       standInAgent: "agent",
     };
-    expect(model.upgrades.at(-1)!.upgradeAttributes(old)).toEqual({
+    const upgrade = model.upgrades.find((u) => u.toVersion === "2026.12.01.1")!;
+    expect(upgrade.upgradeAttributes(old)).toEqual({
       appUrl: "http://127.0.0.1:3002",
       searchRegistry: false,
       standInAgent: "agent",

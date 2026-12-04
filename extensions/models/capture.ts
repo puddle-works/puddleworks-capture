@@ -265,7 +265,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.01.1",
+  version: "2026.12.04.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -414,6 +414,12 @@ export const model = {
         } = old;
         return rest;
       },
+    },
+    {
+      toVersion: "2026.12.04.1",
+      description:
+        "Reads a build result that published several recipes; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
   resources: {
