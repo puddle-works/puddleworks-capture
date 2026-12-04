@@ -4,8 +4,11 @@
 // Factory out into factory/; a checkout beside this one works too. With
 // neither, or before the Factory has an example of a version, its test is
 // skipped.
-import { assertEquals } from "@std/assert";
-import { parseBuildResult } from "../extensions/models/_lib/domain/index.ts";
+import { assert, assertEquals } from "@std/assert";
+import {
+  parseBuildResult,
+  publishedRecipes,
+} from "../extensions/models/_lib/domain/index.ts";
 
 function factoryExample(name: string): URL | undefined {
   for (const dir of ["../factory/", "../../puddleworks-factory/"]) {
@@ -19,10 +22,17 @@ function factoryExample(name: string): URL | undefined {
   }
 }
 
-for (const version of ["v1", "v2"] as const) {
-  const example = factoryExample(`build-result.${version}.example.json`);
+// v2.recipes is v2 with several published recipes in place of one.
+for (
+  const [file, version] of [
+    ["v1", "v1"],
+    ["v2", "v2"],
+    ["v2.recipes", "v2"],
+  ] as const
+) {
+  const example = factoryExample(`build-result.${file}.example.json`);
   Deno.test({
-    name: `reads the Factory's build-result/${version} example`,
+    name: `reads the Factory's build-result.${file} example`,
     ignore: example === undefined,
     fn: async () => {
       const parsed = parseBuildResult(
@@ -33,6 +43,13 @@ for (const version of ["v1", "v2"] as const) {
         parsed.ok && parsed.result.apiVersion,
         `puddleworks.dev/build-result/${version}`,
       );
+      if (file === "v2.recipes") {
+        // A reader that dropped recipes would still parse it, finding none.
+        assert(
+          parsed.ok && publishedRecipes(parsed.result).length >= 2,
+          "the example's recipes weren't read",
+        );
+      }
     },
   });
 }

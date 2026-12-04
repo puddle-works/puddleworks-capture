@@ -679,6 +679,10 @@ function BuildView({ build, released }: {
   released: boolean;
 }) {
   const { result } = build;
+  // What was published: several recipes, or one. A v1 carries neither.
+  const recipes = result.apiVersion === "puddleworks.dev/build-result/v1"
+    ? []
+    : result.recipes ?? (result.recipe ? [result.recipe] : []);
   return h(
     "div",
     { class: "spec" },
@@ -765,15 +769,17 @@ function BuildView({ build, released }: {
       h(
         "div",
         null,
-        h("dt", null, "Recipe"),
-        "recipe" in result && result.recipe
-          ? h(
-            "dd",
-            null,
-            h("code", null, result.recipe.id),
-            " · when there is nothing to show: “",
-            result.recipe.empty,
-            "”",
+        h("dt", null, recipes.length > 1 ? "Recipes" : "Recipe"),
+        recipes.length > 0
+          ? recipes.map((recipe) =>
+            h(
+              "dd",
+              { key: recipe.id },
+              h("code", null, recipe.id),
+              " · when there is nothing to show: “",
+              recipe.empty,
+              "”",
+            )
           )
           : h(
             "dd",

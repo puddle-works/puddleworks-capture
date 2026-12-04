@@ -35,6 +35,14 @@ build-result/v2. This replaces the 2026-11-09 amendment:
   such, but a v1 result can't release a request, as it carries no recipe.
   Requests already Released stay as they are.
 
+Amended (2026-12-04, factory bead szj): a build can publish several recipes, as
+@puddleworks/agent-exchange does with one workflow per phrase. build-result/v2
+gains an optional `recipes`, 2 to 20 recipes shaped like `recipe` with unique
+ids, never with `recipe`; a writer still uses `recipe` for one. Released needs
+every agreed phrase in some listed recipe's `phrases`, as written, and every
+listed recipe's `empty` equal to the agreed `whenEmpty`. A reader older than
+`recipes` drops it and finds no recipe, as before; there is no new apiVersion.
+
 Changes one line of [ADR-002](ADR-002-capture-standalone.md), which put build
 results out of Capture. Agreeing is still the hand-off; this adds what comes
 back.
