@@ -737,11 +737,13 @@ question, and when a revision or a failed router test arrives. The Capture app
 runs it after the same steps, once `standInAgent` is set on the requests
 behavior: `@puddleworks/capture-app-step` asks `app_stand_in` whether a turn
 follows and, if one does, runs the stand-in workflow nested, with the stand-in
-for that role from the people list. The app shows the step as done at once; the
-agent's messages appear when its turn ends. The person needs no grant beyond
-`run` on `@puddleworks/capture-app-step`, and whatever the agent behavior itself
-reads, such as a vault, since a run's vault use is checked against who started
-it. Serve's `--max-run-duration`, if set, also bounds the agent's turn.
+for that role. As in Slack, the stand-in is the one named by `builderAgentAs` or
+`requesterAgentAs` on the requests behavior; with none named for a role, or one
+who isn't a stand-in for it, no turn follows. The app shows the step as done at
+once; the agent's messages appear when its turn ends. The person needs no grant
+beyond `run` on `@puddleworks/capture-app-step`, and whatever the agent behavior
+itself reads, such as a vault, since a run's vault use is checked against who
+started it. Serve's `--max-run-duration`, if set, also bounds the agent's turn.
 
 As in Slack, one turn the app brings in runs on a request at a time: a step
 taken while one is running brings in none. The turn holds the request in
@@ -750,18 +752,26 @@ run that never finishes, such as one serve stopped, holds it until the claim
 lapses after 30 minutes; swamp doesn't stop a turn then, so set serve's
 `--max-run-duration` to 30 minutes or less to keep a long turn from overlapping
 the next. The lock is the app's own: it doesn't hold back the Slack app's turns,
-or a `@puddleworks/capture-stand-in` run started by hand. It differs from Slack
-in two ways. A revision or a failed router test recorded elsewhere doesn't bring
-in a turn; run `@puddleworks/capture-stand-in` for those. With more than one
-stand-in for a role in the people list, the app takes the first by email, where
-Slack takes `builderAgentAs` and `requesterAgentAs`.
+or a `@puddleworks/capture-stand-in` run started by hand.
+
+A revision or a failed router test recorded elsewhere, such as from Slack or the
+command line, also brings in a turn, as in Slack. Capture notes how far it has
+followed each request in `stand-in-seen-<id>`: its status and how many router
+tests it has. It notes a request the first time someone takes a step on it in
+the app while `standInAgent` is set, and what happened before that brings in
+nothing. When one of your own one-person requests moves on from what Capture
+noted, your Capture app runs the step workflow's `catchUp` step, which takes no
+step itself; Capture brings in the requester agent for a new router test that
+didn't answer every phrase, or for a revision waiting for agreement, once. The
+app has to be open for this: Slack polls on its own, while the app runs only as
+the person viewing it, so it catches up when you next open it.
 
 ```bash
 swamp extension pull @mgreten/cli-agent
 swamp behavior create @mgreten/cli-agent stand-in-agent \
   --global-arg defaultProvider=claude --global-arg defaultModel=sonnet
 swamp behavior edit slack   # set agent: stand-in-agent, builderAgentAs, requesterAgentAs
-swamp behavior edit capture # for the Capture app, set standInAgent: stand-in-agent
+swamp behavior edit capture # for the Capture app, set standInAgent, builderAgentAs, requesterAgentAs
 swamp workflow run @puddleworks/capture-stand-in --input id=12 \
   --input agent=stand-in-agent --input standInAs=builder-agent@example.com
 ```

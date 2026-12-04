@@ -10,7 +10,8 @@ import type { PageData } from "../../../models/_lib/web/page/view.ts";
 import { pageView } from "../../../models/_lib/web/page/view.ts";
 import "../../../../web/src/web.css";
 import "./app.css";
-import { openCapture, REQUESTS_TYPE } from "./capture_data.ts";
+import { openCapture, readSeen, REQUESTS_TYPE } from "./capture_data.ts";
+import { catchUpsDue } from "./catch_up.ts";
 import { type Acting, type PanelState, StepsPanel } from "./steps.ts";
 import { takeStep, whoAmI } from "./act.ts";
 
@@ -273,6 +274,38 @@ async function main() {
     show();
   }
 
+  // A revision or failed router test recorded elsewhere on the person's own
+  // one-person requests: the catch-up step lets Capture bring in a stand-in,
+  // as the Slack app's poll does. Each state is tried once while the app is
+  // open, one run at a time.
+  const tried = new Set<string>();
+  let catchingUp = false;
+  const catchUp = async () => {
+    if (acting.kind !== "signedIn" || catchingUp) return;
+    catchingUp = true;
+    try {
+      const { requests, people } = source.records();
+      const due = catchUpsDue(
+        requests,
+        people,
+        await readSeen(client, behavior),
+        acting.person,
+      );
+      for (const id of due) {
+        const r = requests.find((s) => s.request.id === id)!.request;
+        const key = `${id}|${r.status}|${(r.routerTests ?? []).length}`;
+        if (tried.has(key)) continue;
+        tried.add(key);
+        await takeStep(client, { step: "catchUp", id });
+      }
+    } catch {
+      // The next change looks again.
+    } finally {
+      catchingUp = false;
+    }
+  };
+  catchUp();
+
   // One read at a time; a change during a read reads again after it.
   let reading: Promise<void> | null = null;
   let again = false;
@@ -282,7 +315,10 @@ async function main() {
       return;
     }
     reading = source.refresh().then((fresh) => {
-      if (fresh) show();
+      if (fresh) {
+        show();
+        catchUp();
+      }
     }).catch(() => {
       // Data mid-write; the next change reads it whole.
     }).finally(() => {

@@ -7,6 +7,8 @@ import {
   captureSource,
   REQUESTS_TYPE,
 } from "../../../models/_lib/web/source.ts";
+import type { StandInSeen } from "./catch_up.ts";
+import { recordObject } from "../../../models/_lib/capture/swamp_store.ts";
 
 export { REQUESTS_TYPE };
 
@@ -61,4 +63,27 @@ export async function openCapture(
   );
   await source.refresh();
   return { behavior, source };
+}
+
+/** What Capture last noted of each request, by id. */
+export async function readSeen(
+  client: SwampClient,
+  behavior: string,
+): Promise<Map<string, StandInSeen>> {
+  const seen = new Map<string, StandInSeen>();
+  for (
+    const record of await queryAll(
+      client,
+      `modelType == "${REQUESTS_TYPE}" && modelName == "${behavior}" && specName == "standInSeen"`,
+    )
+  ) {
+    const d = recordObject(record as never);
+    if (
+      d && typeof d.requestId === "string" && typeof d.status === "string" &&
+      typeof d.routerTests === "number"
+    ) {
+      seen.set(d.requestId, { status: d.status, routerTests: d.routerTests });
+    }
+  }
+  return seen;
 }
