@@ -1509,6 +1509,28 @@ describe("arguments given as JSON text", () => {
     expect(JSON.stringify(swamp.written).includes(MARKER)).toBe(false);
   });
 
+  it("describes the specification argument in exactly these words", () => {
+    // Pins the text so wrapping the source literal can't change a character.
+    const args = model.methods.edit_specification.arguments as unknown as {
+      shape: { specification: { description?: string } };
+    };
+    expect(args.shape.specification.description).toBe(
+      "problemStatement, desiredOutcome, scope {in, out}, constraints, " +
+        "assumptions, acceptanceCriteria [{id, text}] and recipe {examples " +
+        "[{phrase, answer}], pieces [{name, shape: int, repo or word}], " +
+        "whenEmpty, candidateExtensions} and effects {kind: read or write, " +
+        "changes: what it changes, needed for write}, kind: recipe (the " +
+        "default) or app, and risk (low, medium or high) with complexity " +
+        "(small or large); medium or high risk also needs security [..], " +
+        "approvers [..], environment and operationalExpectations [..]. As an " +
+        "object or JSON text. An app spec needs no recipe and is released on " +
+        "the outcome owner's acceptance test (record_acceptance_test) instead " +
+        "of a router test. Leave kind, recipe, effects, risk, complexity or " +
+        "those four out to keep the ones there; a spec with no effects counts " +
+        "as write. A requested phrase must stay a recipe spec's first example.",
+    );
+  });
+
   it("refuses JSON of the wrong shape", () => {
     for (const [m, key, , rest] of cases) {
       for (const wrong of ['"just text"', "42", '{"x":1}', "[1,2]"]) {
