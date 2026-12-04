@@ -44,7 +44,9 @@ in to swamp serve.
   app runs it when one of the viewer's own one-person requests has moved on from
   what Capture noted. It tries each state once while the app is open, one run at
   a time.
-- The stand-in lock and its 30-minute claim are unchanged.
+- The stand-in lock and its 30-minute claim are unchanged. (Since changed by
+  [ADR-0026](0026-stand-in-turn-timeout.md): each turn has its own timeout, and
+  its claim lasts 5 minutes longer.)
 
 ## Consequences
 
