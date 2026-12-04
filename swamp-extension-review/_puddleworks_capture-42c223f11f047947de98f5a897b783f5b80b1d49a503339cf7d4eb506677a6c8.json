@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.04.2",
+  "reviewedAt": "2026-12-04T20:31:47Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). No secret, token or vault read is added. The three new settings (standInTurnMinutes, builderAgentAs, requesterAgentAs; capture.ts:95-103) are a number and two emails. builderAgentAs and requesterAgentAs are trimmed and lower-cased before they are matched to the people list (services.ts:341-345); on real swamp, 'Builder-Agent@example.com' brought in builder-agent@example.com. The app's new readSeen (capture_data.ts:69) puts only the behavior's own name in its query. nit, by reading: ADR-0024 says only the person who holds both roles runs a request's catch-up. The app keeps to that (catch_up.ts:31), but Capture doesn't: app_step's catchUp and app_stand_in check only that the signed-in person can see the request (capture.ts:1444-1448; services.ts:335). Anyone on the people list who can see it can run the catchUp step by hand. It can only start, once, the turn the owner's app would start, and it runs under their own grants. No change needed before publishing."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). app_stand_in still logs one line with structured placeholders saying whether a turn follows, and names the step (catchUp included). Nothing sensitive is logged. nits: (1) app_step logs nothing for catchUp (capture.ts:1444-1448), where every other step logs who takes it. (2) app_stand_in's line doesn't say which change brought the turn in (revision or router_test); it is in stand-in-next-<id>. (3) The app ignores the catchUp step's outcome and swallows its errors (main.ts:299-303), so a catch-up that fails shows only in serve's run history."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). Refusals are DomainErrors in Capture's words. On real swamp, catchUp with a blank or unknown id failed at the step with 'There is no such request, or it isn't shared with you. (not_found)', and next, stand_in and release were skipped. A turn that fails still frees its request: with the agent behavior busy, answer failed, release ran and stand-in-lock-<id> went to held: false. nits: (1) app_stand_in writes stand-in-seen-<id> (capture.ts:1534) before stand-in-next-<id> and the claim, so a throw between them would use up the change without a turn. Nothing between them is likely to throw. (2) lockHeld treats an unreadable until as not held (app_steps.ts:79-82; probe: until 'soon' is free). That is the safer way to fail."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). CI's four steps on a clean worktree of 1d927be, with Factory 153a61c in factory/ and Search 0633bf9 in search/, deno 2.9.7: fmt --check clean (122 files), check --frozen exit 0, lint clean (78 files), test --frozen 101 passed (377 steps), 0 failed, 0 ignored. The app's tsc --noEmit passes, and swamp extension fmt manifest.yaml --check and swamp workflow validate pass for both changed workflows. New tests cover the claim's until and the legacy 30 minutes, the stand-in named by builderAgentAs and requesterAgentAs, none when the one named isn't a stand-in for the role, one turn for a revision or failed router test recorded elsewhere, standInTurnMinutes' bounds, and catchUpsDue. My probes of lockHeld, changedSince and the settings' bounds all passed. Gaps: (1) the workflows are checked only as text (app_test.ts). I ran both on real swamp 20261124.144210.0 with an agent that takes wallTimeoutMs as strictly as @mgreten/cli-agent 2026.10.30.1 does (integer, 1,000 to 3,600,000, no unknown arguments): by hand the agent got the number 1500000, and from the app step with standInTurnMinutes=2 it got 120000, with until = since + 7 minutes. (2) The app's catch-up loop (main.ts:277-307) has no test. (3) No test has two requests due a catch-up at once; see idempotency-resilience."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "issue",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). LOW, a follow-up, not a reason to hold the publish. When two or more of a person's one-person requests have a revision or failed router test recorded elsewhere, only the first gets its stand-in turn. The app runs their catchUp steps one after another without waiting for a turn to end (main.ts:294-300; takeStep returns once next has run). Both turns use the one standInAgent behavior, and swamp gives up waiting for a behavior's lock after 60 seconds. Measured on real swamp 20261124.144210.0 through swamp serve, with an agent that takes 75 seconds: catchUp on request 1 brought in the requester agent (point revision); catchUp on request 2, four seconds later, wrote stand-in-seen and claimed the request, then its answer step failed with 'Lock … held by … timed out after 60001ms'. release freed the request, but stand-in-seen-<id> had already moved on (capture.ts:1534), so a later catchUp said due: false and the revision on request 2 was never answered. The app shows nothing: the step counts as taken. A real agent's turn takes minutes, so this happens whenever two catch-ups are due together. The same lock timeout loses the second of two turns due on different requests after ordinary steps too (measured with submit while another request's turn ran). That path is unchanged from the published version and, by reading, Slack's turns meet the same lock. Catch-up makes it regular, and README.md:765-775 says a change brings in a turn once. Why it needn't block: stand-ins are off unless standInAgent is set, the request and the person's step are untouched, and running @puddleworks/capture-stand-in by hand gives the missing turn. A fix could note the change as seen only once its turn has ended, or queue turns per agent. Otherwise sound: the claim is still made last and under the behavior's lock; a step taken while a turn runs brings in none (measured); a second catchUp for the same change brings in none (measured, and tested); app_stand_in_done frees only its own claim. As in Slack (app.ts:272), a change found while a turn holds the request is dropped."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). The new call is invokeAndParse's wallTimeoutMs. I pulled @mgreten/cli-agent 2026.10.30.1: wallTimeoutMs is an integer from 1,000 to 3,600,000, the arguments allow no unknown keys, and at the limit it stops the agent with SIGTERM, then SIGKILL after 5 seconds. Capture sends standInTurnMinutes x 60,000, so 60,000 to 3,300,000, and 1,500,000 by default; both arrived as numbers on real swamp. The claim's 5-minute margin holds: a step waits at most 60 seconds for a behavior's lock (measured 60,001 ms on answer), so with prompt and answer each waiting once the agent starts within about 2 minutes of the claim. nits: (1) The workflow's turnTimeoutMs input has no bounds, so a value run by hand outside cli-agent's range fails at answer with cli-agent's validation error. (2) The per-call wallTimeoutMs overrides the agent behavior's own wallTimeoutMs setting. Turns from Slack or by hand used to stop at that setting (60 minutes unless changed) and now stop at 25, even if the operator had set it lower. README.md:752-754 says they get 25 minutes, but not that their own setting no longer counts. (3) An agent behavior whose invokeAndParse refuses unknown arguments and has no wallTimeoutMs now fails every turn; ADR-0026 records this. (4) If an operator raises SWAMP_LOCK_TIMEOUT_MS well above its 60 seconds, a turn could wait longer than the margin, and README.md:759-761's 'the agent has always been stopped before another turn can start' would no longer hold."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). No connection, file or process is added. A catch-up is one run of the step workflow, and the app tries each state once while it is open, one at a time (main.ts:281-307). nits, by reading: (1) When the owner's own step changes a request's status, the data change can reach the app before app_stand_in notes it, so the app may run one extra catchUp that finds nothing. (2) If standInAgent is set and later cleared, the seen records stay and are no longer updated (capture.ts:1515), so each opening of the app runs one catchUp that does nothing for every request that has since moved on. ADR-0024's 'with stand-ins off, the app … runs no catch-up steps' is true only if they were never on. (3) app_stand_in notes every request a step is taken on, including ones two people hold, which never get a catch-up."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). 1d927be only splits app_stand_in's description into five joined pieces. I loaded capture.ts at 09aac09 and at 1d927be and compared: the description is the same 671 characters, and all 36 method descriptions are equal. The dry run's long-line warning is gone. The README and ADRs 0024 and 0026 use example.com addresses and no real host, address or account id. The README's stand-in section matches the code on the named stand-ins, the 25-minute default, the 55-minute limit, the claim's 5 extra minutes and catch-up. It doesn't mention the lost turn recorded under idempotency-resilience. nits: manifest.yaml:13 is 128 characters and manifest.yaml:33 is 135 (carried from 2026.12.04.1); workflow-capture-latest-requests.yaml:15 is one 555-character line, unchanged, which the dry run doesn't flag."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). Mechanical checks first, for the three specs this diff writes. standInNext: seven fields in the schema, seven written (capture.ts:1569-1582). standInSeen: requestId, status and routerTests, all three written (1524-1535). standInLock: five fields, all written at the claim (1586-1598), and app_stand_in_done writes back what it read with held: false, so until is kept (measured). No schema uses passthrough. standInTurnMinutes is an integer from 1 to 55: 0, 56, 1.5 and the string '25' are refused, and --global-arg standInTurnMinutes=2 is saved as the number 2. standInNext.turnTimeoutMs and standInLock.until have a default or are optional, so records written by 2026.12.04.1 still read. nits: standInSeen.status is any string, not a request status, and until is any string, not a date-time. Carried from 2026.12.04.1: edit_specification can't set kind, risk, complexity or the assurance fields back to null."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). The new standInSeen spec has lifetime infinite and keeps 2 versions (capture.ts:514-524): one small record for each request noted. standInLock and standInNext keep their 1 day, longer than the longest claim (55 + 5 minutes). nit: a seen record is never removed, not when its request is withdrawn or closed and not when stand-ins are turned off. It is a few dozen bytes per request, and requests themselves are kept for ever."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). No new kind of thing to create or delete. catchUp is a step that takes no step, and standInSeen is written only by app_stand_in. As 2026.12.04.1."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). Nothing runs before the checks: app_step's catchUp finds the signed-in person and that they can see the request before anything else (capture.ts:1443-1448), and app_stand_in does the same before it reads or writes (1505, 1516). The stand-in workflow's prompt step still checks the rule before the agent is asked. Rest as 2026.12.04.1."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). The new data is stand-in-seen-<request id>, one per request and not shared with any other spec; app_stand_in names it from the request's id, not from the number it was given (capture.ts:1518). stand-in-next-<id> and stand-in-lock-<id> are unchanged; a step with no request still writes stand-in-next-none. Seen on real swamp for two requests."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). app_stand_in reads the seen record and the lock with context.readResource (capture.ts:1519, 1561), and the request through services. The app reads seen records through data.query, page by page until there are no more (capture_data.ts:19-38, 69-89), and keeps only records with the three fields it expects."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.04.2, reviewed at 1d927be2ab0b02d4eee01776096bdb50de11b75c (diff 2fb3dc9..1d927be: 18 files, +809 -51, from #62, #66, #69 and 1d927be). All three behaviors and the manifest are 2026.12.04.2, each with an upgrade entry that keeps the settings. On real swamp, a requests behavior saved at typeVersion 2026.12.04.1 with standInAgent set ran add_person, moved to 2026.12.04.2 and kept its settings; the new settings took their defaults. The requests entry says an existing Capture with standInAgent set brings in no stand-in until builderAgentAs and requesterAgentAs are named, which is what the code does. nit: the Slack entry says 'no settings changed', which is true, but Slack's turns now stop at 25 minutes (see api-contracts). Dry run on a clean checkout of 1d927be after a fresh swamp app build (bun 1.4.4; dist/assets/index-CXrWE_NA.js and index-C1q6JJ_b.css): status dry_run, content hash 42c223f11f047947de98f5a897b783f5b80b1d49a503339cf7d4eb506677a6c8, all four registry checks passed, and before this report the only warning was adversarial-review-report."
+    }
+  ]
+}
