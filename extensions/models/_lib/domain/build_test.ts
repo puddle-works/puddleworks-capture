@@ -177,6 +177,24 @@ describe("reading a build result", () => {
         'recipes: the recipe id "agent-exchange-pick-up" is listed more than once.',
       ],
     });
+    // Each repeated id once, however often it repeats.
+    expect(
+      refused({
+        recipes: [
+          twoRecipes[0],
+          twoRecipes[1],
+          twoRecipes[0],
+          twoRecipes[0],
+          twoRecipes[1],
+        ],
+      }),
+    ).toEqual({
+      ok: false,
+      problems: [
+        'recipes: the recipe id "agent-exchange-pick-up" is listed more than once.',
+        'recipes: the recipe id "agent-exchange-hand" is listed more than once.',
+      ],
+    });
   });
 
   it("takes only https links, since the page links to them", () => {

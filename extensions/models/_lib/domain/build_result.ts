@@ -118,16 +118,15 @@ export const BuildResultV2Schema = z.object({
         "give recipe for one published recipe or recipes for several, not both.",
     });
   }
-  const ids = new Set<string>();
-  for (const { id } of result.recipes ?? []) {
-    if (ids.has(id)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["recipes"],
-        message: `the recipe id "${id}" is listed more than once.`,
-      });
-    }
-    ids.add(id);
+  // Each repeated id is named once, however often it repeats.
+  const ids = (result.recipes ?? []).map((r) => r.id);
+  const repeated = new Set(ids.filter((id, i) => ids.indexOf(id) !== i));
+  for (const id of repeated) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["recipes"],
+      message: `the recipe id "${id}" is listed more than once.`,
+    });
   }
 });
 export type BuildResultV2 = z.infer<typeof BuildResultV2Schema>;
