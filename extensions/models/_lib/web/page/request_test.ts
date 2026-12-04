@@ -84,6 +84,33 @@ describe("the request page's registry section", () => {
     expect(html).toContain("@pub/branches");
   });
 
+  it("says Search couldn't be asked when it didn't run, rather than that it found nothing", () => {
+    const html = page({
+      format: "puddleworks.dev/search-result/v1",
+      ref: "capture:r-1",
+      query: "stale branches",
+      filters: { label: "", contentType: "", licensed: false },
+      searchedAt: AT,
+      ok: false,
+      found: [],
+      hint: null,
+    });
+    expect(html).toContain("Search couldn't be asked");
+    expect(html.includes("found nothing")).toBe(false);
+  });
+
+  it("says Search found nothing to go on when it ran and gave no hint", () => {
+    const html = page({
+      query: "",
+      filters: { label: "", contentType: "", licensed: false },
+      searchedAt: AT,
+      ok: true,
+      found: [],
+      hint: null,
+    });
+    expect(html).toContain("Search found nothing to go on");
+  });
+
   it("still shows a search saved before Search was its own component", () => {
     const html = page({
       query: "stale branches",

@@ -540,11 +540,22 @@ and `create_request` logs the hint. A retry that gives back the same request
 doesn't ask again. Requests logged before this change keep the search they had
 and show it as before.
 
-Capture runs Search as its own swamp run
-(`swamp behavior run search find --input '{…}' --json`) and waits at most 20
+Capture runs Search as its own swamp run, in the repository Capture runs in
+(`swamp behavior run search find --input '{…}' --json`), and waits at most 20
 seconds. If Search isn't installed, fails or takes too long, the request is
-logged anyway, without candidates, and the page says the search found nothing to
-go on. To install Search beside Capture:
+logged anyway, without candidates: it records `registrySearch` with `ok: false`,
+and the page says Search couldn't be asked.
+
+`@puddleworks/search` isn't in the swamp registry yet. Until a behavior named
+`search` (or the name in the `search` setting) exists in the repository, every
+new request records `registrySearch` with `ok: false`. To stop asking, set
+`searchRegistry` to `false`:
+
+```bash
+swamp behavior edit capture # set searchRegistry: false
+```
+
+Once Search is published, install it beside Capture:
 
 ```bash
 swamp extension pull @puddleworks/search

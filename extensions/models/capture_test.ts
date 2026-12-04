@@ -170,9 +170,11 @@ describe("@puddleworks/capture/requests", () => {
     const { swamp, run } = setup({ searchRegistry: true, search: "finder" });
     await people(run);
     const calls: string[][] = [];
+    const cwds: string[] = [];
     const real = searchCli.exec;
-    searchCli.exec = (args) => {
+    searchCli.exec = (args, cwd) => {
       calls.push(args);
+      cwds.push(cwd);
       return Promise.resolve({
         code: 0,
         stdout: JSON.stringify({
@@ -235,6 +237,8 @@ describe("@puddleworks/capture/requests", () => {
         "--literal-inputs",
         "--json",
       ]]);
+      // In the repository Capture runs in, where its Search behavior is.
+      expect(cwds).toEqual(["/repo"]);
       expect(request.specifications[0].content.recipe.candidateExtensions)
         .toEqual(["@webframp/github"]);
       expect(swamp.logs.at(-1)).toBe(

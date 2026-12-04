@@ -1,5 +1,6 @@
 // Asking Search about every new request: the swamp run it makes, reading its
 // search-result/v1, carrying on when it fails, and what the request keeps.
+import type { RegistrySearch } from "../domain/index.ts";
 import { describe, expect, it } from "../domain/test_bdd.ts";
 import { MemoryStore } from "./memory_store.ts";
 import { askSearch, type Exec, parseSearchResult } from "./search_client.ts";
@@ -7,6 +8,7 @@ import { createServices } from "./services.ts";
 
 const AT = "2026-12-01T09:00:00.000Z";
 const FORMAT = "puddleworks.dev/search-result/v1";
+const REPO = "/work/capture-repo";
 
 function candidate(name: string, over: Record<string, unknown> = {}) {
   return {
@@ -41,8 +43,10 @@ function result(found: unknown[], over: Record<string, unknown> = {}) {
 /** A fake swamp that answers `behavior run` as swamp does, and says what it was asked. */
 function searchWith(attributes: unknown, code = 0) {
   const calls: string[][] = [];
-  const exec: Exec = (args) => {
+  const cwds: string[] = [];
+  const exec: Exec = (args, cwd) => {
     calls.push(args);
+    cwds.push(cwd);
     return Promise.resolve({
       code,
       stdout: JSON.stringify({
@@ -55,13 +59,20 @@ function searchWith(attributes: unknown, code = 0) {
       stderr: "",
     });
   };
-  return { exec, calls };
+  return { exec, calls, cwds };
 }
 
 describe("asking Search", () => {
   it("runs the Search behavior's find with what was asked, as literal JSON", async () => {
     const { exec, calls } = searchWith(result([]));
-    await askSearch("list 'stale' branches", "capture:r-1", exec, "search", AT);
+    await askSearch(
+      "list 'stale' branches",
+      "capture:r-1",
+      exec,
+      "search",
+      AT,
+      REPO,
+    );
     expect(calls).toEqual([[
       "behavior",
       "run",
@@ -79,12 +90,25 @@ describe("asking Search", () => {
     ]]);
   });
 
+  it("runs it in the repository Capture runs in, not wherever swamp was started", async () => {
+    const { exec, cwds } = searchWith(result([]));
+    await askSearch("stale branches", "r", exec, "search", AT, REPO);
+    expect(cwds).toEqual([REPO]);
+  });
+
   it("keeps Search's result, with each candidate's barriers", async () => {
     const barriers = [{ key: "licence", text: "No licence." }];
     const { exec } = searchWith(
       result([candidate("@acme/stale", { fromCollective: true, barriers })]),
     );
-    const search = await askSearch("stale branches", "r", exec, "search", AT);
+    const search = await askSearch(
+      "stale branches",
+      "r",
+      exec,
+      "search",
+      AT,
+      REPO,
+    );
     expect(search).toMatchObject({
       format: FORMAT,
       ok: true,
@@ -114,7 +138,14 @@ describe("asking Search", () => {
       searchWith({ ...result([]), found: undefined }).exec,
     ];
     for (const exec of failures) {
-      const search = await askSearch("stale branches", "r", exec, "search", AT);
+      const search = await askSearch(
+        "stale branches",
+        "r",
+        exec,
+        "search",
+        AT,
+        REPO,
+      );
       expect(search).toMatchObject({
         ok: false,
         found: [],
@@ -127,9 +158,91 @@ describe("asking Search", () => {
 
   it("never passes a behavior name that isn't one as an argument", async () => {
     const { exec, calls } = searchWith(result([]));
-    const search = await askSearch("x", "r", exec, "--repo-dir=/", AT);
+    const search = await askSearch("x", "r", exec, "--repo-dir=/", AT, REPO);
     expect(search.ok).toBe(false);
     expect(calls).toEqual([]);
+  });
+
+  it("keeps a result at every size limit", async () => {
+    const big = candidate("@a/" + "n".repeat(197), {
+      description: "d".repeat(2_000),
+      labels: Array(50).fill("l".repeat(100)),
+      version: "v".repeat(100),
+      facts: Object.fromEntries(
+        Array.from({ length: 50 }, (_, i) => [`k${i}`, "f".repeat(150)]),
+      ),
+      barriers: Array.from({ length: 20 }, (_, i) => ({
+        key: `${i}`.padEnd(100, "k"),
+        text: "t".repeat(1_000),
+      })),
+    });
+    const { exec } = searchWith(result(Array(20).fill(big)));
+    const search = await askSearch(
+      "stale branches",
+      "r",
+      exec,
+      "search",
+      AT,
+      REPO,
+    );
+    expect(search.ok).toBe(true);
+    expect(search.found.length).toBe(20);
+  });
+
+  it("records ok: false rather than store an answer too big to keep", async () => {
+    const oversized = [
+      result([candidate("@a/" + "n".repeat(198))]),
+      result([candidate("@a/x", { description: "d".repeat(2_001) })]),
+      result([candidate("@a/x", { labels: Array(51).fill("l") })]),
+      result([candidate("@a/x", { labels: ["l".repeat(101)] })]),
+      result([candidate("@a/x", { version: "v".repeat(101) })]),
+      result([candidate("@a/x", { facts: { big: "f".repeat(10_001) } })]),
+      result([candidate("@a/x", {
+        facts: Object.fromEntries(
+          Array.from({ length: 51 }, (_, i) => [`k${i}`, 1]),
+        ),
+      })]),
+      result([candidate("@a/x", {
+        barriers: Array.from({ length: 21 }, (_, i) => ({
+          key: `k${i}`,
+          text: "t",
+        })),
+      })]),
+      result([candidate("@a/x", {
+        barriers: [{ key: "k".repeat(101), text: "t" }],
+      })]),
+      result([candidate("@a/x", {
+        barriers: [{ key: "k", text: "t".repeat(1_001) }],
+      })]),
+      result(Array(21).fill(candidate("@a/x"))),
+      result([], { query: "q".repeat(2_001) }),
+      result([], { ref: "r".repeat(201) }),
+      result([], {
+        scope: { collectives: Array(51).fill("c"), registry: true },
+      }),
+      result([], {
+        hint: { suggestion: "create", verdicts: [], reason: "r".repeat(2_001) },
+      }),
+      result([], {
+        hint: {
+          suggestion: "create",
+          verdicts: Array(21).fill("v"),
+          reason: "",
+        },
+      }),
+    ];
+    for (const attributes of oversized) {
+      const { exec } = searchWith(attributes);
+      const search = await askSearch(
+        "stale branches",
+        "r",
+        exec,
+        "search",
+        AT,
+        REPO,
+      );
+      expect(search).toMatchObject({ ok: false, found: [], hint: null });
+    }
   });
 
   it("ignores fields it doesn't know, and refuses a result without a format", () => {
@@ -159,6 +272,7 @@ describe("logging a request asks Search", () => {
             .exec,
           "search",
           at,
+          REPO,
         );
       },
     });
@@ -201,6 +315,38 @@ describe("logging a request asks Search", () => {
     expect(asked.map((a) => a.text)).toEqual(["Weekly stock counts"]);
     expect(stored.request.specifications[0].content.recipe?.candidateExtensions)
       .toEqual(["@b/stock", "@a/given"]);
+  });
+
+  it("leaves out a found name that can't be a candidate, and logs the request anyway", async () => {
+    const store = new MemoryStore();
+    const services = createServices({
+      store,
+      clock: () => AT,
+      newId: () => "r-1",
+      appUrl: "http://127.0.0.1:3002",
+      // Not read through parseSearchResult: whatever the search gives back.
+      search: () =>
+        Promise.resolve({
+          ...result([
+            candidate(""),
+            candidate("   "),
+            candidate("@a/" + "n".repeat(198)),
+            candidate("@b/stock"),
+          ]),
+          hint: null,
+        } as RegistrySearch),
+    });
+    await services.addPerson({
+      email: "olive@example.com",
+      name: "Olive Owner",
+      builder: false,
+    });
+    const { stored } = await services.create("olive@example.com", {
+      title: "Stock counts",
+      initialDescription: "",
+    });
+    expect(stored.request.specifications[0].content.recipe?.candidateExtensions)
+      .toEqual(["@b/stock"]);
   });
 
   it("doesn't ask again when a retry gives back the same request", async () => {

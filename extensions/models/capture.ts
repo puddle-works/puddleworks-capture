@@ -178,7 +178,14 @@ async function run(
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
     ...(globalArgs.searchRegistry && {
       search: (text: string, ref: string, at: string) =>
-        askSearch(text, ref, searchCli.exec, globalArgs.search, at),
+        askSearch(
+          text,
+          ref,
+          searchCli.exec,
+          globalArgs.search,
+          at,
+          context.repoDir,
+        ),
     }),
   });
   try {
