@@ -169,24 +169,27 @@ describe("requests", () => {
       name: "Olive Owner",
       builder: false,
     });
-    const older = await services.create(OLIVE, draft);
-    now = "2026-10-22T10:00:00.000Z";
-    const newer = await services.create(OLIVE, { ...draft, title: "Rota" });
-    now = "2026-10-22T11:00:00.000Z";
-    await services.submit(OLIVE, newer.stored.request.id);
-    now = "2026-10-22T12:00:00.000Z";
-    await services.submit(OLIVE, older.stored.request.id);
+    // Made A, B, C, in that order; then changed C, A, B. Newest change
+    // first is B, A, C: neither the order they were made or stored in, nor
+    // its reverse, nor any order of their ids.
+    const made = [];
+    for (const [i, title] of ["A", "B", "C"].entries()) {
+      now = `2026-10-22T0${i + 1}:00:00.000Z`;
+      made.push((await services.create(OLIVE, { ...draft, title })).stored);
+    }
+    const [a, b, c] = made.map((s) => s.request.id);
+    for (const [i, id] of [c, a, b].entries()) {
+      now = `2026-10-22T1${i + 1}:00:00.000Z`;
+      await services.submit(OLIVE, id);
+    }
     const listed = await services.list(OLIVE, {
       scope: "mine",
       status: "discussing",
       max: 10,
     });
-    // Made first, with the lower id, but changed last: so it comes first.
-    expect(listed.items.map((s) => s.request.id)).toEqual([
-      older.stored.request.id,
-      newer.stored.request.id,
-    ]);
+    expect(listed.items.map((s) => s.request.id)).toEqual([b, a, c]);
     expect(listed.items.map((s) => s.request.updatedAt)).toEqual([
+      "2026-10-22T13:00:00.000Z",
       "2026-10-22T12:00:00.000Z",
       "2026-10-22T11:00:00.000Z",
     ]);
