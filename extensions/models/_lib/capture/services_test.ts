@@ -153,6 +153,45 @@ describe("requests", () => {
     ]);
   });
 
+  it("lists the most recently updated first, whenever each was made", async () => {
+    // The status recipes show "the latest N" by this order alone.
+    const store = new MemoryStore();
+    let n = 0;
+    let now = "2026-10-22T09:00:00.000Z";
+    const services = createServices({
+      store,
+      clock: () => now,
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+    });
+    await services.addPerson({
+      email: OLIVE,
+      name: "Olive Owner",
+      builder: false,
+    });
+    const older = await services.create(OLIVE, draft);
+    now = "2026-10-22T10:00:00.000Z";
+    const newer = await services.create(OLIVE, { ...draft, title: "Rota" });
+    now = "2026-10-22T11:00:00.000Z";
+    await services.submit(OLIVE, newer.stored.request.id);
+    now = "2026-10-22T12:00:00.000Z";
+    await services.submit(OLIVE, older.stored.request.id);
+    const listed = await services.list(OLIVE, {
+      scope: "mine",
+      status: "discussing",
+      max: 10,
+    });
+    // Made first, with the lower id, but changed last: so it comes first.
+    expect(listed.items.map((s) => s.request.id)).toEqual([
+      older.stored.request.id,
+      newer.stored.request.id,
+    ]);
+    expect(listed.items.map((s) => s.request.updatedAt)).toEqual([
+      "2026-10-22T12:00:00.000Z",
+      "2026-10-22T11:00:00.000Z",
+    ]);
+  });
+
   it("goes from draft to agreed, and agreeing gives the outcome spec export gives", async () => {
     const { services } = await setup();
     const { stored } = await services.create(OLIVE, draft);

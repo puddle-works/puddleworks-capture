@@ -488,8 +488,8 @@ requests in Agreed in capture" gets:
 
 ```text
 Latest 2 Agreed in Capture:
-#179 Recipe wanted: show me the latest 5 requests in Agreed in capture (updated 2026-12-04T16:57:21.275Z)
-#168 Deno and swamp permission and offline audit (updated 2026-12-04T16:20:37.246Z)
+#14 Weekly stock counts (updated 2026-11-12T16:57:21.275Z)
+#9 Holiday rota (updated 2026-11-10T08:20:37.246Z)
 ```
 
 They list the requests you are on in that status, most recently updated first,
