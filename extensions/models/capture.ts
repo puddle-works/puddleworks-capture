@@ -288,7 +288,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.04.2",
+  version: "2026.12.06.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -448,6 +448,12 @@ export const model = {
       toVersion: "2026.12.04.2",
       description:
         "standInTurnMinutes: a stand-in's turn from the Capture app has its own timeout, 25 minutes unless set, and holds its request 5 minutes longer; set values are kept. Also releases builderAgentAs and requesterAgentAs: an existing Capture with standInAgent set brings in no stand-in until they are named",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.06.1",
+      description:
+        "Released with the status recipe workflows (capture-latest-draft-requests, capture-latest-discussing-requests, capture-latest-agreed-requests); no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

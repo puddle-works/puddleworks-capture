@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@puddleworks/capture"
-version: "2026.12.04.2"
+version: "2026.12.06.1"
 description: |
   Capture turns what someone asks for into an agreed outcome spec. A request
   is raised as a draft, discussed by its outcome owner and builders, given a
@@ -71,6 +71,14 @@ description: |
     5 things in capture" is answered without a model, as the requester in
     the desk's puddlerouter.yaml. This is why the extension is labelled
     puddlerouter-recipe.
+  - `@puddleworks/capture-latest-draft-requests`,
+    `@puddleworks/capture-latest-discussing-requests` and
+    `@puddleworks/capture-latest-agreed-requests`: the requests you are on in
+    one status, most recently updated first, each with its number, title and
+    when it was last updated. Each is a puddlerouter recipe too, so "show me
+    the latest 5 requests in Agreed in capture" is answered without a model.
+    The status is fixed in each recipe and matched in any case; the count is 1
+    to 20. Another status is left to the model.
 repository: "https://github.com/puddle-works/puddleworks-capture"
 visibility: public
 license: MIT
@@ -90,6 +98,9 @@ workflows:
   - workflow-capture-stand-in.yaml
   - workflow-capture-app-step.yaml
   - workflow-capture-latest-requests.yaml
+  - workflow-capture-latest-draft-requests.yaml
+  - workflow-capture-latest-discussing-requests.yaml
+  - workflow-capture-latest-agreed-requests.yaml
 additionalFiles:
   - README.md
   - docs/slack/capture-app-manifest.yaml

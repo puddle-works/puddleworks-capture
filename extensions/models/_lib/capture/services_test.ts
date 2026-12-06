@@ -153,6 +153,48 @@ describe("requests", () => {
     ]);
   });
 
+  it("lists the most recently updated first, whenever each was made", async () => {
+    // The status recipes show "the latest N" by this order alone.
+    const store = new MemoryStore();
+    let n = 0;
+    let now = "2026-10-22T09:00:00.000Z";
+    const services = createServices({
+      store,
+      clock: () => now,
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+    });
+    await services.addPerson({
+      email: OLIVE,
+      name: "Olive Owner",
+      builder: false,
+    });
+    // Made A, B, C, in that order; then changed C, A, B. Newest change
+    // first is B, A, C: neither the order they were made or stored in, nor
+    // its reverse, nor any order of their ids.
+    const made = [];
+    for (const [i, title] of ["A", "B", "C"].entries()) {
+      now = `2026-10-22T0${i + 1}:00:00.000Z`;
+      made.push((await services.create(OLIVE, { ...draft, title })).stored);
+    }
+    const [a, b, c] = made.map((s) => s.request.id);
+    for (const [i, id] of [c, a, b].entries()) {
+      now = `2026-10-22T1${i + 1}:00:00.000Z`;
+      await services.submit(OLIVE, id);
+    }
+    const listed = await services.list(OLIVE, {
+      scope: "mine",
+      status: "discussing",
+      max: 10,
+    });
+    expect(listed.items.map((s) => s.request.id)).toEqual([b, a, c]);
+    expect(listed.items.map((s) => s.request.updatedAt)).toEqual([
+      "2026-10-22T13:00:00.000Z",
+      "2026-10-22T12:00:00.000Z",
+      "2026-10-22T11:00:00.000Z",
+    ]);
+  });
+
   it("goes from draft to agreed, and agreeing gives the outcome spec export gives", async () => {
     const { services } = await setup();
     const { stored } = await services.create(OLIVE, draft);

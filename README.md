@@ -481,6 +481,36 @@ reads:
   - "@puddleworks/capture/requests list_requests"
 ```
 
+#### The latest requests in one status
+
+Three more recipes answer for one status at a time, so "show me the latest 5
+requests in Agreed in capture" gets:
+
+```text
+Latest 2 Agreed in Capture:
+#14 Weekly stock counts (updated 2026-11-12T16:57:21.275Z)
+#9 Holiday rota (updated 2026-11-10T08:20:37.246Z)
+```
+
+They list the requests you are on in that status, most recently updated first,
+up to the number you asked for (1 to 20), each with its number, title and when
+it was last updated, as Capture stores it (UTC). With none, the answer is "No
+requests are in that status." The statuses are Draft, Discussing and Agreed, in
+any case ("in agreed in capture" works too), and phrasings like "list the last 3
+requests in Discussing in capture" or "latest 10 items in draft in capture?"
+work as well. Any other status, such as Building, matches none of them, so the
+turn goes to the model as usual.
+
+They are `@puddleworks/capture-latest-draft-requests`,
+`@puddleworks/capture-latest-discussing-requests` and
+`@puddleworks/capture-latest-agreed-requests`. Each runs `list_requests` with
+its status fixed: `list_requests` takes only its lower-case status values, and a
+recipe passes what it captures unchanged, so the status can't be a captured
+word. They need what the recipe above needs: the requester in
+`puddlerouter.yaml`, a `capture` behavior, and `list_requests` under `reads` to
+answer without asking first. Like it, they only read: `list_requests` rewrites
+nothing but its own stored list (`requests-mine-<status>`).
+
 ### Log requests from a program
 
 `workflows/workflow-capture-log-request.yaml` is the workflow puddlerouter runs.
