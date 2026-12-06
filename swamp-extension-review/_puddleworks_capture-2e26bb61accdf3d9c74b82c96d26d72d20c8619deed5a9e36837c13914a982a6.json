@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.06.1",
+  "reviewedAt": "2026-12-06T14:07:28Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Round 3, 2026.12.06.1, reviewed at 93f5a99c6161da6b7cf6e74204c1c907c4b502bc (diff 34b5bef..93f5a99: services_test.ts only). Carried from round 1: no secret, token, vault reference or credential added; the workflows take only max and as, as filled by the engine from puddlerouter.yaml. The changed test uses a made-up person and a local appUrl."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 1: no logging changed; list_requests already logs 'Found {count} {scope} requests' with a truncation hint."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Carried from round 1: no new code paths; out-of-range counts and other statuses never match, so list_requests is not run; the workflow max input bounds 1..20."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "F1 (round 2) fixed: the order test makes A, B, C, changes C, A, B and expects B, A, C with updatedAt 13:00, 12:00, 11:00. On an export of 93f5a99 it fails with the sort removed, oldestFirst, id ascending, id descending, createdAt descending, updatedAt ascending and the store order reversed, and passes only with newestFirst. Full suite 106 passed (378 steps), 0 failed, 4 ignored on the export (example tests needing untracked sibling folders); tests/status_recipes_test.ts 9 passed; check, lint and fmt clean."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 1: read-only; each run rewrites only requests-mine-<status>; maxReruns 3 and maxWallClock 1m as the existing recipe."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Carried from round 1: list_requests unchanged; steps pass scope mine, a lower-case status, max as a string and as; dataName requests-mine-<status> matches the method. Its newest-first order is now pinned by a test."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 1: no resources opened or held; one method call per turn, at most 20 items."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Carried from round 2 (README unchanged since 34b5bef): the example shows made-up titles, newest first, in the format the recipe renders. Carried from round 1: manifest lists and describes the three workflows, labels unchanged; the checks record says the dry run's only warning is the missing review report."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Carried from round 1: inputs max integer 1..20 and as string, both required; the recipe captures max as int; the status is a fixed word."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 1: no new data names beyond list_requests' existing requests-mine-<status>."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Carried from round 1: read-only recipes over an existing list method; changing, agreeing or withdrawing requests is out of scope."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Carried from round 1: the router checks the requester and the reads list; the workflows need a capture behavior named capture, as documented."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 1: modelIdOrName capture, as capture-last-requests and the spec's assumption."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Carried from round 1: scope mine only; the requester comes only from puddlerouter.yaml."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Carried from round 1: manifest 2026.12.04.2 to 2026.12.06.1; capture.ts, capture_web.ts and capture_slack.ts at 2026.12.06.1 with no-op upgrades; the checks record says 2026.12.06.1 is free."
+    }
+  ]
+}
