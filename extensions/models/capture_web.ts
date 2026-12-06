@@ -26,7 +26,7 @@ export type GlobalArgs = z.infer<typeof GlobalArgsSchema>;
 /** The behavior type: serves the read-only Capture page. */
 export const model = {
   type: "@puddleworks/capture/web",
-  version: "2026.12.06.1",
+  version: "2026.12.06.2",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -176,6 +176,12 @@ export const model = {
       toVersion: "2026.12.06.1",
       description:
         "Released with the status recipe workflows (capture-latest-draft-requests, capture-latest-discussing-requests, capture-latest-agreed-requests); no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.06.2",
+      description:
+        "The page shows each request's model tokens and the last 7 days' totals; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

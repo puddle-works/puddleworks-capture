@@ -67,3 +67,24 @@ jobs:
           - step: review
             condition:
               type: succeeded
+      - name: record_usage
+        description: >-
+          Put the tokens the review spent on the request, beside it. Its own
+          step, so a failure here leaves the review recorded.
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: record_usage
+          inputs:
+            as: ${{ inputs.reviewerAs }}
+            id: ${{ steps.read_spec.outputs.requestId }}
+            source: cli-agent
+            ref: ${{ steps.review.outputs.invocationId }}
+            purpose: spec review
+            model: ${{ steps.review.outputs.model }}
+            tokens: ${{ steps.review.outputs.tokens }}
+            startedAt: ${{ steps.review.outputs.invokedAt }}
+        dependsOn:
+          - step: review
+            condition:
+              type: succeeded

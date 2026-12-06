@@ -35,6 +35,7 @@ function deps(extra: Partial<ViewerDeps> = {}): ViewerDeps {
     overview: () => ({
       requests: [toWebSummary(stored)],
       people: [],
+      usageDays: [],
       readAt: "2026-10-27T09:00:00.000Z",
     }),
     request: (id) => (id === "r-1" ? toWebRequest(stored) : undefined),

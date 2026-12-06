@@ -165,6 +165,13 @@ export function formatTime(iso: string): string {
   return when.format(new Date(iso));
 }
 
+const count = new Intl.NumberFormat("en-GB");
+
+/** 3901697 as "3,901,697". */
+export function formatCount(n: number): string {
+  return count.format(n);
+}
+
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }

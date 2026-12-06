@@ -397,6 +397,101 @@ describe("@puddleworks/capture/requests", () => {
     expect(request.specifications).toEqual([]);
   });
 
+  it("records what each run spent on a request beside it, once per source and ref, without changing the request", async () => {
+    const { swamp, run } = setup();
+    await people(run);
+    await run("add_person", {
+      email: "builder-agent@example.com",
+      name: "Builder agent",
+      standIn: "builder",
+    });
+    await run("create_request", {
+      as: "olive@example.com",
+      title: "Stock counts",
+      description: "We count every Friday.",
+    });
+    const request = () =>
+      swamp.latest().find((r) => r.specName === "request")!.attributes;
+    const before = request();
+    const usage = () => swamp.latest().filter((r) => r.specName === "usage");
+
+    const amp = (output: string) =>
+      [
+        "# Thread Usage",
+        "",
+        "Scope: 2026-12-06T09:00:00.000Z to 2026-12-06T09:40:00.000Z (end exclusive).",
+        "",
+        "Input tokens: 3,883,849 (3,578,707 cache reads)",
+        "",
+        "## Models",
+        "",
+        "| Model | Requests | Input | Output | Cost |",
+        "| --- | ---: | ---: | ---: | ---: |",
+        `| Opus 5.5 | 47 | 3,883,849 | ${output} | $0.00 |`,
+      ].join("\n");
+    const ampRun = {
+      as: "olive@example.com",
+      id: "#1",
+      source: "amp",
+      ref: "T-batch@2026-12-06T09:00:00Z",
+      purpose: "worked in the batch thread",
+    };
+    await run("record_usage", { ...ampRun, ampUsage: amp("17,848") });
+    // Measured again with a longer window: it replaces, not adds.
+    await run("record_usage", { ...ampRun, ampUsage: amp("20,000") });
+    // A stand-in reports its own turn, though it isn't on the request.
+    await run("record_usage", {
+      as: "builder-agent@example.com",
+      id: "1",
+      source: "cli-agent",
+      ref: "inv-7",
+      purpose: "builder stand-in turn",
+      model: "sonnet",
+      tokens: '{"input":1200,"output":300,"cacheRead":1000,"cacheWrite":50}',
+    });
+
+    expect(usage().map((r) => [r.attributes.source, r.version])).toEqual([
+      ["amp", 2],
+      ["cli-agent", 1],
+    ]);
+    expect(usage()[0].name).toMatch(
+      new RegExp(`^usage-${before.id}-[0-9a-f]{16}$`),
+    );
+    expect(usage()[0].attributes).toMatchObject({
+      requestId: before.id,
+      startedAt: "2026-12-06T09:00:00.000Z",
+      spentAt: "2026-12-06T09:40:00.000Z",
+      models: [{
+        model: "Opus 5.5",
+        input: 3_883_849,
+        output: 20_000,
+        cacheRead: 3_578_707,
+        cacheWrite: null,
+      }],
+    });
+    expect(swamp.logs.at(-1)).toBe(
+      `Recorded 1550 tokens from cli-agent inv-7 on request #1 (${before.id})`,
+    );
+    // Named as it was, as a stand-in isn't on the request.
+    expect(usage()[1].attributes.recordedByName).toBe("Builder agent");
+    expect(request()).toEqual(before);
+
+    // A builder can't see Olive's draft, so can't record on it either.
+    await expect.rejects(
+      run("record_usage", {
+        as: "bea@example.com",
+        id: "1",
+        source: "amp",
+        ref: "T-other",
+        models: '[{"model":"Opus 5.5","input":1,"output":1}]',
+      }),
+      expect.objectContaining({
+        message: expect.stringContaining("isn't shared with you"),
+      }),
+    );
+    expect(usage()).toHaveLength(2);
+  });
+
   it("refuses to act without knowing who for", async () => {
     const { run } = setup();
     await people(run);

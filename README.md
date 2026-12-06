@@ -815,6 +815,52 @@ swamp workflow run @puddleworks/capture-stand-in --input id=12 \
   --input agent=stand-in-agent --input standInAs=builder-agent@example.com
 ```
 
+### Model tokens spent on a request
+
+To fit as many requests as a weekly Claude subscription allows, each request
+records the model tokens spent on it, by run, and the page shows them under
+"Model tokens". The list shows the last 7 days, today first: each day's tokens,
+how many were cache reads, and the requests and runs they went on, with the 7
+days' total. Days are counted in the page's own time zone.
+
+Every caller reports with `record_usage`. Recording one changes nothing on the
+request, not even when it was last updated. Anyone who can read the request may
+record, and a stand-in agent may record its own turn.
+
+```bash
+# An Amp thread, for the time it spent on #12
+swamp behavior run capture record_usage --input id=12 --input source=amp \
+  --input ref=T-…@2026-12-06T09:00:00Z --input purpose="worked in the batch thread" \
+  --input ampUsage="$(amp threads usage T-… --details \
+    --start 2026-12-06T09:00:00Z --end 2026-12-06T09:40:00Z)"
+# Any other run, with its own counts
+swamp behavior run capture record_usage --input id=12 --input source=dredge \
+  --input ref=desk-timer-0612 --input purpose="intake scoring" \
+  --input 'models=[{"model":"sonnet","input":52000,"output":1800,"cacheRead":40000}]'
+```
+
+Give the tokens one way: `model` and `tokens` (a cli-agent invocation's),
+`models`, or `ampUsage`. `input` counts cache reads, as Claude Code and Amp
+report it, and a run's total is input, output and cache writes. `ampUsage` is
+the text `amp threads usage --details` prints, read for its window, which
+becomes when the run started and ended, and each model in its Models table. Amp
+gives cache reads for the whole window, so they are kept only when one model
+ran. Text it can't read is refused, never recorded as zero. `spentAt` is the day
+the run counts on, and defaults to the window's end, or now.
+
+Each run is one `usage` record (`usage-<id>-<key>`) for its `source` and `ref`,
+and recording the same pair again replaces it. So when one Amp thread works
+through several requests, use the thread and the window's start as `ref`, and
+measure each request's own window; the time between requests counts for none.
+
+`@puddleworks/capture-stand-in` and `@puddleworks/capture-review-spec` record
+their agent's run themselves, as `cli-agent`, after it answers: its
+`invocationId`, `model`, `tokens` and `invokedAt`, as `@mgreten/cli-agent`
+writes them. That step is separate, so if it fails, the turn or review is still
+recorded. A provider that reports no tokens, such as Grok, fails it. Usage isn't
+carried in a `capture-snapshot/v1`. See
+[ADR-0027](docs/adr/0027-request-usage.md).
+
 ### Develop
 
 ```bash

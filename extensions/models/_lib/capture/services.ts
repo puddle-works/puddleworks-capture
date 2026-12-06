@@ -63,6 +63,10 @@ import {
   toOutcomeSpecV1,
   transferOwnership,
   upgradeRequest,
+  type UsageRecord,
+  usageRecord,
+  type UsageReport,
+  UsageReportSchema,
   withdraw,
 } from "../domain/index.ts";
 import type { CaptureStore, Stored } from "./ports.ts";
@@ -257,6 +261,43 @@ export function createServices(
   }
 
   return {
+    /**
+     * The usage record for a run that spent tokens on a request, checked: the
+     * person reporting must be able to read it. A stand-in agent reports its
+     * own turn's usage, which decides nothing, so it may report on any
+     * request. Nothing on the request changes; the caller keeps the record.
+     */
+    async usage(
+      as: string,
+      id: string,
+      report: UsageReport,
+    ): Promise<{ stored: Stored; record: UsageRecord }> {
+      const person = await actor(as, true);
+      const stored = person.standIn ? await find(id) : await load(person, id);
+      if (!stored) {
+        throw new DomainError("not_found", "There is no such request.");
+      }
+      const parsed = UsageReportSchema.safeParse(report);
+      if (!parsed.success) {
+        throw new DomainError(
+          "invalid_input",
+          `The usage report isn't valid: ${
+            parsed.error.issues.map((i) => `${i.path.join(".")} ${i.message}`)
+              .join("; ")
+          }`,
+        );
+      }
+      return {
+        stored,
+        record: usageRecord(
+          parsed.data,
+          stored.request.id,
+          person,
+          clock(),
+        ),
+      };
+    },
+
     async addPerson(
       input: {
         email: string;

@@ -4,7 +4,7 @@ import type { ViewerAsset } from "./server.ts";
 
 /** A digest of the build's inputs; web/assets_test checks it is current. */
 export const VIEWER_SOURCE_DIGEST =
-  "sha256:8078900460ca4c3e9290addb6161a5627bf18fc7cff13b902d6a1d33e1ea6b6b";
+  "sha256:61fa1a351f53f2263fe892aa80f62a48d5aab675a8f1efc12da53841f247b826";
 
 /** The viewer page's files by served name. */
 export const VIEWER_ASSETS: Readonly<Record<string, ViewerAsset>> = {
@@ -73,7 +73,9 @@ export const VIEWER_ASSETS: Readonly<Record<string, ViewerAsset>> = {
       "r(--color-border);\n}\n.person-name {\n  color: var(--color-text);\n  font-weight: 500;\n}\n.link-button {\n  background: none;\n  border: none;\n  padding: 0;\n  font: inherit;\n  font-size: 13px;\n  color: var(--color-accent);\n  cursor: pointer;\n  text-align: left;\n}\n.link-button:hover {\n  text-decoration: un",
       "derline;\n}\n\n.flash-alert {\n  background: rgba(252, 165, 165, 0.1);\n  color: var(--color-danger);\n  border: 1px solid rgba(252, 165, 165, 0.25);\n  border-radius: 8px;\n  padding: 10px 14px;\n  margin-bottom: 16px;\n  font-size: 13px;\n}\nmain p.flash-alert {\n  color: var(--color-danger);\n  font-size: 13px",
       ";\n}\n\nmain .request-id {\n  margin: 8px 0 0;\n}\nmain .read-at {\n  margin-top: 32px;\n}\n\ncode {\n  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\n  font-size: 12px;\n}\ncode {\n  background: var(--color-bg-secondary);\n  border: 1px solid var(--color-border);\n  border-radius: 4px;\n  padding: 1px",
-      " 5px;\n}\n\n@media (max-width: 600px) {\n  header {\n    padding: 10px 16px;\n  }\n  main {\n    padding: 28px 16px 48px;\n  }\n  .card {\n    flex-wrap: wrap;\n  }\n}\n",
+      " 5px;\n}\n\n@media (max-width: 600px) {\n  header {\n    padding: 10px 16px;\n  }\n  main {\n    padding: 28px 16px 48px;\n  }\n  .card {\n    flex-wrap: wrap;\n  }\n}\n\n/* Model tokens: the request's runs and the list's days. */\ntable.usage {\n  border-collapse: collapse;\n  font-size: 13px;\n  margin-bottom: 8px;\n",
+      "}\ntable.usage th,\ntable.usage td {\n  text-align: left;\n  padding: 4px 12px 4px 0;\n  border-bottom: 1px solid var(--color-border);\n  vertical-align: top;\n}\ntable.usage thead th {\n  font-weight: 500;\n  color: var(--color-text-secondary);\n  font-size: 12px;\n}\ntable.usage tfoot th,\ntable.usage tfoot td ",
+      "{\n  border-bottom: none;\n  font-weight: 500;\n}\n/* Only a run's name and where it came from wrap. */\ntable.usage th,\ntable.usage td:not(.run) {\n  white-space: nowrap;\n}\ntable.usage .num {\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n",
     ].join(""),
   },
 };

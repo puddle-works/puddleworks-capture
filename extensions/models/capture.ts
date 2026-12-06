@@ -24,6 +24,8 @@
  *   changes made elsewhere (`stand-in-seen-<id>`).
  * - `standInLock`: whether such a turn holds its request
  *   (`stand-in-lock-<id>`), so only one runs at a time.
+ * - `usage`: the model tokens one run spent on a request, as its source
+ *   reported them (`usage-<id>-<key>`, one for each source and ref).
  * - `view`: one request as the person asking sees it (`view-<id>`).
  * - `requestList`: the requests in one scope and status (`requests-<scope>-<status>`).
  * - `reviewPrompt`: what a reviewer of the frozen spec is asked (`review-prompt-<id>`).
@@ -55,8 +57,13 @@ import {
   SpecificationContentSchema,
   STAND_IN_ROLES,
   StandInTurnSchema,
+  usageTokens,
 } from "./_lib/domain/index.ts";
-import { createServices, type Services } from "./_lib/capture/services.ts";
+import {
+  createServices,
+  type Services,
+  sha256,
+} from "./_lib/capture/services.ts";
 import type { Snapshot } from "./_lib/capture/snapshot.ts";
 import {
   APP_STEPS,
@@ -288,7 +295,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.06.1",
+  version: "2026.12.06.2",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -456,6 +463,12 @@ export const model = {
         "Released with the status recipe workflows (capture-latest-draft-requests, capture-latest-discussing-requests, capture-latest-agreed-requests); no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
+    {
+      toVersion: "2026.12.06.2",
+      description:
+        "record_usage and usage data: the model tokens each run spent on a request; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
   ],
   resources: {
     request: {
@@ -539,6 +552,30 @@ export const model = {
         until: z.string().optional(),
       }),
       lifetime: "1d",
+      garbageCollection: 2,
+    },
+    usage: {
+      description:
+        "The model tokens one run spent on a request, by model, as what ran it reported them: an Amp thread, a cli-agent invocation or another source (usage-<id>-<key>). Recording the same source and ref again replaces it.",
+      schema: z.looseObject({
+        requestId: z.string(),
+        source: z.string(),
+        ref: z.string(),
+        purpose: z.string(),
+        models: z.array(z.looseObject({
+          model: z.string(),
+          input: z.number().int(),
+          output: z.number().int(),
+          cacheRead: z.number().int().nullable(),
+          cacheWrite: z.number().int().nullable(),
+        })),
+        startedAt: z.string().nullable(),
+        spentAt: z.string(),
+        recordedBy: z.string(),
+        recordedByName: z.string(),
+        recordedAt: z.string(),
+      }),
+      lifetime: "infinite" as const,
       garbageCollection: 2,
     },
     view: {
@@ -1203,6 +1240,70 @@ export const model = {
         }),
     ),
 
+    record_usage: {
+      description:
+        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
+      arguments: withId.extend({
+        source: z.string().describe(
+          "What ran the model, in lower case: amp, cli-agent, or another such as dredge.",
+        ),
+        ref: z.string().describe(
+          "The run, unique within the source: a cli-agent invocationId, or for Amp the thread and the start of the window, such as T-…@2026-12-06T09:00:00Z.",
+        ),
+        purpose: z.string().optional().describe(
+          "What the run was for, such as builder stand-in turn or spec review.",
+        ),
+        model: z.string().optional().describe(
+          "The model, with tokens: as a cli-agent invocation names it.",
+        ),
+        tokens: jsonOr(z.unknown()).optional().describe(
+          "A cli-agent invocation's tokens: { input, output, cacheRead, cacheWrite }, input counting cache reads.",
+        ),
+        models: jsonOr(z.unknown()).optional().describe(
+          "Each model's tokens: [{ model, input, output, cacheRead, cacheWrite }], input counting cache reads.",
+        ),
+        ampUsage: z.string().optional().describe(
+          "The text amp threads usage <thread> --details --start … --end … printed for the time spent on this request.",
+        ),
+        startedAt: z.string().optional().describe(
+          "When the run began (ISO 8601). Taken from ampUsage's scope when left out.",
+        ),
+        spentAt: z.string().optional().describe(
+          "When it ended (ISO 8601); the day it counts on. Taken from ampUsage's scope, else now.",
+        ),
+      }),
+      execute: (
+        args: { as?: string; id: string } & Record<string, unknown>,
+        context: CaptureContext,
+      ) =>
+        run(context, async (services, store) => {
+          const { as: _, id: ref, ...report } = args;
+          const { stored, record } = await services.usage(
+            actingAs(args, context),
+            ref,
+            report as never,
+          );
+          const key = (await sha256(`${record.source}\n${record.ref}`))
+            .slice(0, 16);
+          store.add(
+            await context.writeResource(
+              "usage",
+              `usage-${record.requestId}-${key}`,
+              { ...record },
+            ),
+          );
+          context.logger.info(
+            "Recorded {tokens} tokens from {source} {ref} on request #{number} ({id})",
+            {
+              tokens: usageTokens(record.models),
+              source: record.source,
+              ref: record.ref,
+              number: stored.number,
+              id: record.requestId,
+            },
+          );
+        }),
+    },
     review_prompt: {
       description:
         "Write what a reviewer is asked about the specification up for agreement. Only a reviewer on the request can.",

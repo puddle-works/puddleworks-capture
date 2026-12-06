@@ -88,3 +88,24 @@ jobs:
           - step: answer
             condition:
               type: succeeded
+      - name: record_usage
+        description: >-
+          Put the tokens the agent's run spent on the request, beside it. Its
+          own step, so a failure here leaves the turn recorded.
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: record_usage
+          inputs:
+            as: ${{ inputs.standInAs }}
+            id: ${{ steps.prompt.outputs.requestId }}
+            source: cli-agent
+            ref: ${{ steps.answer.outputs.invocationId }}
+            purpose: stand-in turn
+            model: ${{ steps.answer.outputs.model }}
+            tokens: ${{ steps.answer.outputs.tokens }}
+            startedAt: ${{ steps.answer.outputs.invokedAt }}
+        dependsOn:
+          - step: answer
+            condition:
+              type: succeeded
