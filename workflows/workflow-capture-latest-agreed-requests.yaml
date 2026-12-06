@@ -1,0 +1,43 @@
+id: 12394b30-e2a0-4b35-b342-e4ba132db6db
+name: "@puddleworks/capture-latest-agreed-requests"
+description: >-
+  List the requests you are on in Capture that are in Agreed, most recently
+  updated first: each one's number, title and when it was last updated. The
+  puddlerouterRecipe tag is the recipe puddlerouter reads (through
+  @puddleworks/recipes), so "show me the latest 5 requests in Agreed in capture"
+  is answered without calling a model. It runs the same method as this
+  workflow's one step, with the status fixed to agreed, as the requester set in
+  the desk's puddlerouter.yaml. Needs a @puddleworks/capture/requests behavior
+  named capture.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"capture-latest-agreed-requests","extension":"@puddleworks/capture/requests","pattern":"(?:(?:(?:show|list|give)(?: me)?|what are) )?(?:the )?(?:last|latest|recent|most recent) ([1-9]|1\\d|20) (?:requests|things|items) in agreed in capture[?.!]?","dataName":"requests-mine-agreed","inputs":{"max":{"capture":1,"as":"int"}},"requester":"as","each":{"path":"items","line":"#{number} {title} (updated {updatedAt})"},"template":"Latest {count} Agreed in Capture:\n{lines}","empty":"No requests are in that status.","source":{"url":"http://127.0.0.1:3002/requests/de60361e-01c4-4311-b62b-9bad20a660be","version":2}}'
+inputs:
+  type: object
+  properties:
+    max:
+      type: integer
+      minimum: 1
+      maximum: 20
+      description: How many requests to list.
+    as:
+      type: string
+      description: The email of the person whose requests are listed.
+  required:
+    - max
+    - as
+jobs:
+  - name: main
+    steps:
+      - name: list
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: list_requests
+          inputs:
+            scope: mine
+            status: agreed
+            max: ${{ inputs.max }}
+            as: ${{ inputs.as }}
