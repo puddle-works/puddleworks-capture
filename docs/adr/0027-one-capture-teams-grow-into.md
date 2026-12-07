@@ -155,21 +155,21 @@ as `write`).
 | CX11     | PASS/FAIL review files                  | (a) stop writing them | Decided      |
 | CX12     | Which agent runs reviews and stand-ins  | (a) herdr-agent       | Decided      |
 
-### CX1. A request picks its kind, and every surface can change it
+### CX1. Every surface can switch a spec to an app, and release one
 
-- A request raised with a `phrase` starts as `kind: recipe`. Any other request
-  starts as `kind: app`, with no recipe block. Both have `kind` written
-  explicitly.
-- A stored spec with no `kind` still reads as `recipe`, so nothing already
-  saved, hashed or agreed changes. `outcome-spec/v1` doesn't change.
-- The shared spec form in Slack and the Capture app gains a Kind choice and
-  hides the recipe fields for an app.
+- Every request still starts as a recipe. Mark said on 5 Dec, in the Capture
+  product scope thread: "1 They all start as recipes". A stored spec with no
+  `kind` still reads as `recipe`, so nothing already saved, hashed or agreed
+  changes, and `outcome-spec/v1` doesn't change.
+- The shared spec form in Slack and the Capture app gains a Kind choice, so
+  someone can switch a request to an app later, and it hides the recipe fields
+  for an app.
 - Slack and the Capture app gain a "Record acceptance test" step for the outcome
   owner, so an app is released without the CLI.
 
 Rule: Capture. Any Capture uses it.
 
-Not chosen: (b) only a Kind field, keeping recipe as the default; (c) read a
+Not chosen: (b) only a Kind field, with no acceptance test step; (c) read a
 missing `kind` as `app`, which would break stored recipe requests and their
 hashes.
 
@@ -338,7 +338,7 @@ never by reading Capture's stored data.
 **Good:**
 
 - A requester and a builder can take a request from raised to Released in Slack
-  or the Capture app, without a recipe, puddlerouter or the CLI.
+  or the Capture app, switching it to an app, without puddlerouter or the CLI.
 - Nothing is split or forked: the loop's features stay in one Capture, and the
   wiring between Capture and Factory lives in loop-exchange, through contracts
   only.
@@ -351,6 +351,7 @@ never by reading Capture's stored data.
 - Recipe sync still installs and upgrades Capture on every syncing desk (CX3).
 - A new read contract to keep, with tests in Capture and loop-exchange.
 - Spec-form and step changes in both Slack and the Capture app.
-- Hand-raised recipe requests without a phrase need their kind set to recipe.
+- A request for an app starts as a recipe, so someone switches it to an app in
+  the form before it can be proposed without a recipe.
 - CX2 (b) or CX4 (b), if they stand, make the largest code changes here and
   widen loop-exchange beyond CX8.
