@@ -7,6 +7,7 @@ import { RequestLinks } from "./list.ts";
 import {
   badgeClass,
   FORMAT,
+  formatCount,
   formatTime,
   historyEntries,
   noBuildYet,
@@ -109,6 +110,7 @@ function Request({ request: r }: {
     h(Specifications, { request: r }),
     (r.buildResults.length > 0 || r.status === "building") &&
       h(Builds, { request: r }),
+    h(Usage, { request: r }),
     h(History, { request: r }),
     r.before && h(Before, { before: r.before }),
   );
@@ -854,6 +856,99 @@ function BuildView({ build, released }: {
               ),
           );
         }),
+      ),
+  );
+}
+
+/** The model tokens each run spent on it, newest first, and their total. */
+function Usage({ request }: {
+  request: WebRequest;
+}) {
+  const runs = request.usage;
+  const total = runs.reduce((sum, u) => sum + u.tokens, 0);
+  return h(
+    "section",
+    { "aria-labelledby": "usage-heading" },
+    h("h2", { id: "usage-heading" }, "Model tokens"),
+    runs.length === 0
+      ? h(
+        "p",
+        { class: "empty" },
+        "None recorded. Runs report theirs with record_usage.",
+      )
+      : h(
+        Fragment,
+        null,
+        h(
+          "p",
+          { class: "prose usage-total" },
+          h("strong", null, formatCount(total)),
+          ` tokens over ${plural(runs.length, "run")}`,
+        ),
+        h(
+          "table",
+          { class: "usage" },
+          h(
+            "thead",
+            null,
+            h(
+              "tr",
+              null,
+              h("th", { scope: "col" }, "When"),
+              h("th", { scope: "col" }, "Run"),
+              h("th", { scope: "col" }, "Model"),
+              h("th", { scope: "col", class: "num" }, "Input"),
+              h("th", { scope: "col", class: "num" }, "Cache reads"),
+              h("th", { scope: "col", class: "num" }, "Output"),
+            ),
+          ),
+          h(
+            "tbody",
+            null,
+            runs.flatMap((u) =>
+              u.models.map((m, n) =>
+                h(
+                  "tr",
+                  { key: `${u.source}:${u.ref}:${m.model}` },
+                  n === 0 &&
+                    h(
+                      "td",
+                      { rowSpan: u.models.length },
+                      formatTime(u.spentAt),
+                    ),
+                  n === 0 &&
+                    h(
+                      "td",
+                      { rowSpan: u.models.length, class: "run" },
+                      u.purpose || u.source,
+                      h(
+                        "div",
+                        { class: "card-meta" },
+                        u.source,
+                        " ",
+                        h("code", null, u.ref),
+                        " · by ",
+                        u.recordedByName,
+                      ),
+                    ),
+                  h("td", null, m.model),
+                  h("td", { class: "num" }, formatCount(m.input)),
+                  h(
+                    "td",
+                    { class: "num" },
+                    m.cacheRead === null ? "–" : formatCount(m.cacheRead),
+                  ),
+                  h("td", { class: "num" }, formatCount(m.output)),
+                )
+              )
+            ),
+          ),
+        ),
+        h(
+          "p",
+          { class: "card-meta" },
+          "Input counts cache reads. Total is input, output and cache writes, as each run reported them.",
+        ),
       ),
   );
 }

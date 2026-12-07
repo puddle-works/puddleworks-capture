@@ -11,6 +11,7 @@ import type {
   SpecificationVersion,
   Transition,
 } from "../domain/model.ts";
+import type { UsageDay, UsageRecord } from "../domain/usage.ts";
 import type { OldHistory } from "./ports.ts";
 
 export type { OldHistory, RequestStatus };
@@ -87,6 +88,8 @@ export interface WebRequest extends WebSummary {
   buildResults: WebBuildResult[];
   transitions: (Transition & { byName: string })[];
   before: OldHistory | null;
+  /** Each run that spent model tokens on it, newest first. */
+  usage: (UsageRecord & { tokens: number })[];
 }
 
 /** Someone in the people list. */
@@ -100,6 +103,8 @@ export interface WebPerson {
 export interface WebOverview {
   requests: WebSummary[];
   people: WebPerson[];
+  /** The model tokens spent on requests each of the last 7 days, today first. */
+  usageDays: UsageDay[];
   /** When the viewer last read swamp data. */
   readAt: string;
 }

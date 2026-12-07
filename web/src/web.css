@@ -602,3 +602,36 @@ code {
     flex-wrap: wrap;
   }
 }
+
+/* Model tokens: the request's runs and the list's days. */
+table.usage {
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+table.usage th,
+table.usage td {
+  text-align: left;
+  padding: 4px 12px 4px 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+table.usage thead th {
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+table.usage tfoot th,
+table.usage tfoot td {
+  border-bottom: none;
+  font-weight: 500;
+}
+/* Only a run's name and where it came from wrap. */
+table.usage th,
+table.usage td:not(.run) {
+  white-space: nowrap;
+}
+table.usage .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

@@ -7,8 +7,10 @@ import type {
   WebOverview,
   WebSummary,
 } from "../../capture/view_types.ts";
+import type { UsageDay } from "../../domain/usage.ts";
 import {
   badgeClass,
+  formatCount,
   formatTime,
   type Group,
   GROUPS,
@@ -43,6 +45,7 @@ export function RequestList({ data }: {
         }
         return h(Stage, { key: group.key, group: group, items: items });
       }),
+    h(UsageDays, { days: data.usageDays }),
     h(
       "section",
       { "aria-labelledby": "people-heading" },
@@ -65,6 +68,77 @@ export function RequestList({ data }: {
         ),
     ),
     h("p", { class: "card-meta read-at" }, "Read ", formatTime(data.readAt)),
+  );
+}
+
+const dayName = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/** The model tokens spent on requests each of the last 7 days, today first. */
+function UsageDays({ days }: {
+  days: UsageDay[];
+}) {
+  const week = days.reduce((sum, d) => sum + d.tokens, 0);
+  return h(
+    "section",
+    { "aria-labelledby": "usage-heading" },
+    h("h2", { id: "usage-heading" }, "Model tokens by day"),
+    h(
+      "table",
+      { class: "usage" },
+      h(
+        "thead",
+        null,
+        h(
+          "tr",
+          null,
+          h("th", { scope: "col" }, "Day"),
+          h("th", { scope: "col", class: "num" }, "Tokens"),
+          h("th", { scope: "col", class: "num" }, "Cache reads"),
+          h("th", { scope: "col", class: "num" }, "Requests"),
+          h("th", { scope: "col", class: "num" }, "Runs"),
+        ),
+      ),
+      h(
+        "tbody",
+        null,
+        days.map((d, n) =>
+          h(
+            "tr",
+            { key: d.day },
+            h(
+              "th",
+              { scope: "row" },
+              n === 0 ? "Today" : dayName.format(new Date(`${d.day}T00:00Z`)),
+            ),
+            h("td", { class: "num" }, formatCount(d.tokens)),
+            h("td", { class: "num" }, formatCount(d.cacheRead)),
+            h("td", { class: "num" }, formatCount(d.requests)),
+            h("td", { class: "num" }, formatCount(d.runs)),
+          )
+        ),
+      ),
+      h(
+        "tfoot",
+        null,
+        h(
+          "tr",
+          null,
+          h("th", { scope: "row" }, `${days.length} days`),
+          h("td", { class: "num" }, formatCount(week)),
+          h("td", { colSpan: 3 }),
+        ),
+      ),
+    ),
+    h(
+      "p",
+      { class: "card-meta" },
+      "As each run reported them with record_usage: Amp threads, cli-agent stand-ins and reviews, and anything else that reports. Tokens include cache reads.",
+    ),
   );
 }
 

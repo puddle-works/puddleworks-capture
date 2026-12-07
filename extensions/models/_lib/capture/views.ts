@@ -15,6 +15,8 @@ import {
   type Request,
   roleOf,
   specificationProblems,
+  type UsageRecord,
+  usageTokens,
 } from "../domain/index.ts";
 import type { Stored } from "./ports.ts";
 import { specificationEtag } from "./services.ts";
@@ -131,8 +133,16 @@ function webBuildResult(
   };
 }
 
-/** Everything on the request except what the viewer has no use for: idempotency keys and the legacy record. */
-export function toWebRequest(stored: Stored, all: Stored[] = []): WebRequest {
+/**
+ * Everything on the request except what the viewer has no use for:
+ * idempotency keys and the legacy record. `usage` is every usage record; the
+ * request's own are kept.
+ */
+export function toWebRequest(
+  stored: Stored,
+  all: Stored[] = [],
+  usage: UsageRecord[] = [],
+): WebRequest {
   const { request } = stored;
   const current = currentBuild(request);
   return {
@@ -167,5 +177,9 @@ export function toWebRequest(stored: Stored, all: Stored[] = []): WebRequest {
       byName: nameOf(request, t.by),
     })),
     before: stored.before,
+    usage: usage
+      .filter((u) => u.requestId === request.id)
+      .sort((a, b) => b.spentAt.localeCompare(a.spentAt))
+      .map((u) => ({ ...u, tokens: usageTokens(u.models) })),
   };
 }

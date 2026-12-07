@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@puddleworks/capture"
-version: "2026.12.06.1"
+version: "2026.12.06.2"
 description: |
   Capture turns what someone asks for into an agreed outcome spec. A request
   is raised as a draft, discussed by its outcome owner and builders, given a
@@ -30,11 +30,13 @@ description: |
     idempotency key), submit, invite, join_request, post_message,
     edit_specification, propose, revise_specification, record_review, agree,
     export_outcome_spec, start_building, record_build_result,
-    record_router_test, record_acceptance_test, transfer_ownership and more. Each request has a number (#1, #2, …) that methods take in
+    record_router_test, record_acceptance_test, transfer_ownership,
+    record_usage (the model tokens a run spent on a request) and more. Each request has a number (#1, #2, …) that methods take in
     place of its id. Each change says who is acting with `as`, and Capture's
     rules decide what they may do.
   - `@puddleworks/capture/web`: a read-only page on 127.0.0.1 showing every
-    request and the people list, reloaded as the data changes.
+    request, the model tokens spent on each and on each of the last 7 days,
+    and the people list, reloaded as the data changes.
   - `@puddleworks/capture/slack`: each request discussed in its own Slack
     thread, with buttons for each person's steps, acting as the person whose
     Slack email is in the people list.
