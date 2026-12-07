@@ -2,15 +2,15 @@
 
 ## Status
 
-Accepted in part (2026-12-07). Mark answered the twelve scope questions
-(CX1–CX12) on 7 Dec 2026, in his portfolio manager thread. Two answers, **CX2
-and CX4, are under review**. They may not pass his own rule
-([The rule](#the-rule-capture-or-loop-exchange)), and he has been asked whether
-he wants to change them. Nothing here is implemented yet. Each decision is its
-own later change, and so is the README rewrite.
+Accepted (2026-12-07). Mark answered the twelve scope questions (CX1–CX12) on 7
+Dec 2026, in his portfolio manager thread. He then looked again at CX2 and CX4
+against his own rule ([The rule](#the-rule-capture-or-loop-exchange)) and, at
+about 11:00 UTC the same day, changed both to (a) (CX2R and CX4R). Nothing here
+is implemented yet. Each decision is its own later change, and so is the README
+rewrite.
 
-If CX4 (b) stands, this ADR supersedes the part of
-[ADR-0025](0025-capture-asks-search.md) where Capture asks Search itself.
+This ADR doesn't supersede [ADR-0025](0025-capture-asks-search.md): Capture
+still asks Search itself.
 
 ## Context
 
@@ -140,20 +140,20 @@ as `write`).
 
 ## Decisions
 
-| Question | About                                   | Mark's answer         | State        |
-| -------- | --------------------------------------- | --------------------- | ------------ |
-| CX1      | What kind a new spec is                 | (a)                   | Decided      |
-| CX2      | Router test as a recipe's release rule  | (b), read from words  | Under review |
-| CX3      | Capture's own puddlerouter recipes      | (e) keep in Capture   | Decided      |
-| CX4      | Asking Search about every new request   | (b) move to Loop      | Under review |
-| CX5      | How the README and manifest describe it | (a)                   | Decided      |
-| CX6      | A read contract for requests            | (a)                   | Decided      |
-| CX7      | Record this ADR                         | (a)                   | Decided      |
-| CX8      | What loop-exchange covers               | (a), for now          | Decided      |
-| CX9      | Dredge's release-loop workflow name     | (a) `release-gaps`    | Decided      |
-| CX10     | Names of the handoff router recipes     | (a)                   | Decided      |
-| CX11     | PASS/FAIL review files                  | (a) stop writing them | Decided      |
-| CX12     | Which agent runs reviews and stand-ins  | (a) herdr-agent       | Decided      |
+| Question | About                                   | Mark's answer         | State   |
+| -------- | --------------------------------------- | --------------------- | ------- |
+| CX1      | What kind a new spec is                 | (a)                   | Decided |
+| CX2      | Router test as a recipe's release rule  | (a) keep in Capture   | Decided |
+| CX3      | Capture's own puddlerouter recipes      | (e) keep in Capture   | Decided |
+| CX4      | Asking Search about every new request   | (a) keep in Capture   | Decided |
+| CX5      | How the README and manifest describe it | (a)                   | Decided |
+| CX6      | A read contract for requests            | (a)                   | Decided |
+| CX7      | Record this ADR                         | (a)                   | Decided |
+| CX8      | What loop-exchange covers               | (a), for now          | Decided |
+| CX9      | Dredge's release-loop workflow name     | (a) `release-gaps`    | Decided |
+| CX10     | Names of the handoff router recipes     | (a)                   | Decided |
+| CX11     | PASS/FAIL review files                  | (a) stop writing them | Decided |
+| CX12     | Which agent runs reviews and stand-ins  | (a) herdr-agent       | Decided |
 
 ### CX1. Every surface can switch a spec to an app, and release one
 
@@ -173,27 +173,23 @@ Not chosen: (b) only a Kind field, with no acceptance test step; (c) read a
 missing `kind` as `app`, which would break stored recipe requests and their
 hashes.
 
-### CX2. Router test as a recipe's release rule — under review
+### CX2. The router-test release rule stays in Capture
 
-Mark gave no letter. He wrote "CX2 belongs in loop-exchange", read as (b): the
-rule moves to loop-exchange. Capture releases every kind on the outcome owner's
-passing acceptance test, with each recipe example as a criterion, as the
-requested phrase already is (`R1`). loop-exchange sends each phrase through
-puddlerouter and records the outcome as that acceptance test. loop-exchange or
-Factory checks that the published recipe matches the agreed one. Stored router
-tests are still read, so released recipe requests keep their status.
+A recipe spec is still released on the outcome owner's router test, and on the
+check that the published recipe in the `build-result/v2` has every agreed phrase
+and the agreed `whenEmpty`. Both stay in Capture, unchanged. After CX1 they
+apply only to recipe specs.
 
-Under review because, by the rule, the router test is about puddlerouter, not
-about communication between Capture and Factory. A Capture running alone, with
-someone else's factory publishing a recipe, could still use it. The other
-options:
+Mark first wrote "CX2 belongs in loop-exchange", read as (b), moving the rule to
+loop-exchange. He changed it to (a) (CX2R) after it was checked against his
+rule: the router test is about puddlerouter, not communication between Capture
+and Factory, and the published-recipe check reads the `build-result/v2` any
+factory writes. A Capture running alone, with someone else's factory publishing
+a recipe, uses both.
 
-- (a) Keep it in Capture, unchanged. After CX1 it applies only to recipe specs.
-- (c) Move it to a separate add-on, with the same changes as (b).
+Rule: Capture.
 
-The published-recipe check is part of this decision. It reads the
-`build-result/v2` any factory writes, so under the rule it could also stay in
-Capture.
+Not chosen: (b) move to loop-exchange; (c) move to a separate add-on.
 
 ### CX3. Capture's own puddlerouter recipes stay in Capture
 
@@ -206,23 +202,28 @@ Capture with puddlerouter can use them.
 Cost, accepted: recipe sync keeps installing Capture on every desk that syncs,
 and upgrading it on each sync.
 
-### CX4. Asking Search about every new request — under review
+### CX4. Capture asks Search only when Search is installed
 
-Mark chose (b): Capture stops calling Search. loop-exchange finds new requests,
-asks Search, and records the result through a new Capture method,
-`record_registry_search(id, result)`, taking a `search-result/v1`. Capture keeps
-its copy of that contract and shows the result on the page as now. This
-supersedes ADR-0025's "Capture asks Search itself".
+`create_request` still asks Search about every new request, as
+[ADR-0025](0025-capture-asks-search.md) says, but only when a Search behavior
+exists in the repository. When none does, Capture records that Search isn't set
+up and the page shows nothing about it. "Search couldn't be asked" stays for a
+Search that is installed but fails, times out or answers in another format.
+`searchRegistry` stays on by default.
 
-Under review because, by the rule, Search isn't communication between Capture
-and Factory, and a Capture running alone could use it. Under (b), a stage-2 team
-would need loop-exchange to get Search, which the growth path puts at stage 2,
-and loop-exchange would grow beyond what CX8 gives it. The other options:
+Mark first chose (b), moving the Search call to loop-exchange. He changed it to
+(a) (CX4R) after it was checked against his rule: Search isn't communication
+between Capture and Factory, a Capture running alone can use it, and the growth
+path puts Search at stage 2, before any loop.
 
-- (a) Ask Search only when a Search behavior exists, and stay quiet when it
-  doesn't. Keep "couldn't be asked" for a Search that is set up but fails.
-- (c) Turn `searchRegistry` off by default.
-- (d) Keep it as it is.
+Rule: Capture.
+
+Still to check when this is built: how Capture tells "no such behavior" apart
+from other swamp failures. Until it can, the failed swamp run costs about a
+second per new request.
+
+Not chosen: (b) move to loop-exchange; (c) turn `searchRegistry` off by default;
+(d) keep it as it is.
 
 ### CX5. Describe Capture in stage order
 
@@ -301,6 +302,8 @@ later in the wrong place.
 | The read contract, `list_requests` and `get_request` (CX6)         | Any reader                                                        |
 | `capture-log-request`, `transfer_ownership`, `close_as_duplicate`  | Any program that logs requests                                    |
 | Capture's own puddlerouter recipes (CX3)                           | About Capture's own requests                                      |
+| The router-test release rule and published-recipe check (CX2)      | Any Capture releasing recipes, with any factory                   |
+| Asking Search about new requests, when it is installed (CX4)       | Any Capture with Search                                           |
 | Stand-ins, `capture-review-spec`, `record_review`                  | Any Capture; the agent behavior is the repository's choice (CX12) |
 | The Slack app, the Capture app and the page                        | Any Capture                                                       |
 
@@ -316,22 +319,22 @@ later in the wrong place.
 **agent-exchange keeps** only the Git handoff mechanism, which knows nothing of
 Capture.
 
-**Under review:** the router-test release rule and published-recipe check (CX2),
-and the Search call on every new request (CX4).
+Two more pieces were checked against the rule and stay in Capture: the
+router-test release rule with the published-recipe check (CX2), and asking
+Search about new requests (CX4). So loop-exchange stays handoff only, as CX8
+says.
 
 ## What Capture exposes for loop-exchange
 
 loop-exchange works from outside, through Capture's methods and file contracts,
 never by reading Capture's stored data.
 
-| loop-exchange needs to                                         | Capture has today                                             | Capture adds                                                |
-| -------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| List and read requests, notice changes                         | `list_requests`, `get_request`, with undocumented data shapes | The CX6 read contract and `changedSince`                    |
-| Hand an agreed spec on                                         | `export_outcome_spec` (`outcome-spec/v1`)                     | Nothing                                                     |
-| Record a build                                                 | `record_build_result` (`build-result/v2`)                     | Nothing                                                     |
-| Act as someone                                                 | `as` on every method                                          | Nothing; it acts as a named account or the desk's requester |
-| Record a router test as an acceptance test (CX2, under review) | `record_acceptance_test`, app specs only                      | Accept it for recipe specs                                  |
-| Give a request Search's answer (CX4, under review)             | Nothing                                                       | `record_registry_search(id, result)`                        |
+| loop-exchange needs to                 | Capture has today                                             | Capture adds                                                |
+| -------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
+| List and read requests, notice changes | `list_requests`, `get_request`, with undocumented data shapes | The CX6 read contract and `changedSince`                    |
+| Hand an agreed spec on                 | `export_outcome_spec` (`outcome-spec/v1`)                     | Nothing                                                     |
+| Record a build                         | `record_build_result` (`build-result/v2`)                     | Nothing                                                     |
+| Act as someone                         | `as` on every method                                          | Nothing; it acts as a named account or the desk's requester |
 
 ## Consequences
 
@@ -353,5 +356,3 @@ never by reading Capture's stored data.
 - Spec-form and step changes in both Slack and the Capture app.
 - A request for an app starts as a recipe, so someone switches it to an app in
   the form before it can be proposed without a recipe.
-- CX2 (b) or CX4 (b), if they stand, make the largest code changes here and
-  widen loop-exchange beyond CX8.
