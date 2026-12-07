@@ -57,9 +57,9 @@ loop-exchange, Herdr, Amp"). In this ADR, "Loop" means loop-exchange.
 
 In Mark's words:
 
-> stuff belongs in loop-exchange where it's about coms between capture and
-> factory and in capture where it could be used in stand-alone capture with an
-> external factory or even swamp start
+> A general rule is that stuff belongs in loop-exchange where it's about coms
+> between capture and factory and in capture where it coule be used in
+> stand-alone capture with an external factory or even swamp start
 
 So each feature is tested with one question: **could a Capture running alone use
 it, with someone else's factory, or with `swamp start` and no factory at all?**
@@ -143,7 +143,7 @@ as `write`).
 | Question | About                                   | Mark's answer         | State        |
 | -------- | --------------------------------------- | --------------------- | ------------ |
 | CX1      | What kind a new spec is                 | (a)                   | Decided      |
-| CX2      | Router test as a recipe's release rule  | (b) move to Loop      | Under review |
+| CX2      | Router test as a recipe's release rule  | (b), read from words  | Under review |
 | CX3      | Capture's own puddlerouter recipes      | (e) keep in Capture   | Decided      |
 | CX4      | Asking Search about every new request   | (b) move to Loop      | Under review |
 | CX5      | How the README and manifest describe it | (a)                   | Decided      |
@@ -175,13 +175,13 @@ hashes.
 
 ### CX2. Router test as a recipe's release rule — under review
 
-Mark chose (b): the rule moves to loop-exchange. Capture releases every kind on
-the outcome owner's passing acceptance test, with each recipe example as a
-criterion, as the requested phrase already is (`R1`). loop-exchange sends each
-phrase through puddlerouter and records the outcome as that acceptance test.
-loop-exchange or Factory checks that the published recipe matches the agreed
-one. Stored router tests are still read, so released recipe requests keep their
-status.
+Mark gave no letter. He wrote "CX2 belongs in loop-exchange", read as (b): the
+rule moves to loop-exchange. Capture releases every kind on the outcome owner's
+passing acceptance test, with each recipe example as a criterion, as the
+requested phrase already is (`R1`). loop-exchange sends each phrase through
+puddlerouter and records the outcome as that acceptance test. loop-exchange or
+Factory checks that the published recipe matches the agreed one. Stored router
+tests are still read, so released recipe requests keep their status.
 
 Under review because, by the rule, the router test is about puddlerouter, not
 about communication between Capture and Factory. A Capture running alone, with
