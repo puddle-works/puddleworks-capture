@@ -1,4 +1,4 @@
-# ADR-0027: Each request records the model tokens spent on it
+# ADR-0028: Each request records the model tokens spent on it
 
 ## Status
 

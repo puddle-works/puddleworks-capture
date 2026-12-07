@@ -859,7 +859,7 @@ their agent's run themselves, as `cli-agent`, after it answers: its
 writes them. That step is separate, so if it fails, the turn or review is still
 recorded. A provider that reports no tokens, such as Grok, fails it. Usage isn't
 carried in a `capture-snapshot/v1`. See
-[ADR-0027](docs/adr/0027-request-usage.md).
+[ADR-0028](docs/adr/0028-request-usage.md).
 
 ### Develop
 
