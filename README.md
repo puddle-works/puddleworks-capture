@@ -369,6 +369,11 @@ JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
 version's, so a build of something else is refused.
 
+An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
+follows up to 5 redirects itself and refuses one that leaves https before asking
+anything of it. An answer that isn't JSON is refused without quoting it. The
+same goes for the outcome spec `revise_specification` takes.
+
 Once a build is published, the outcome owner installs that version on their
 desk, sends each agreed phrase through puddlerouter, and records what came back:
 
