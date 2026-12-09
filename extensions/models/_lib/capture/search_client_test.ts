@@ -331,6 +331,17 @@ describe("logging a request asks Search", () => {
     });
   });
 
+  it("lists a given candidate once when Search finds it too, whatever spaces it was given with", async () => {
+    const { services } = await setup();
+    const { stored } = await services.create("olive@example.com", {
+      title: "Recipe wanted: stock",
+      initialDescription: "",
+      candidateExtensions: [" @a/given "],
+    });
+    expect(stored.request.specifications[0].content.recipe?.candidateExtensions)
+      .toEqual(["@a/given", "@b/stock"]);
+  });
+
   it("asks about a request with no phrase, such as a capture: turn or Dredge intake, by its title", async () => {
     const { services, asked } = await setup();
     const { stored } = await services.create("olive@example.com", {

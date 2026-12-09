@@ -438,7 +438,11 @@ export function createServices(
         `capture:${id}`,
         at,
       );
-      const given = input.candidateExtensions ?? [];
+      // Trimmed as they will be stored, so one Search finds too isn't
+      // listed twice (#75).
+      const given = (input.candidateExtensions ?? []).map((name) =>
+        name.trim()
+      );
       // A name that can't be a candidate is left out, so nothing Search
       // answers stops the request being logged.
       const found = (search?.found ?? []).map((f) => f.name.trim())
