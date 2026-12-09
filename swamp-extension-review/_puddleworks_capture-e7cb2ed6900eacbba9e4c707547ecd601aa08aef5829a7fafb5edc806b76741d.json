@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.06.2",
+  "reviewedAt": "2026-12-09T10:53:00Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402: 24 files, +1245 -101, from #79). The dry run's two credentials-sensitive-field warnings are false positives of the name rule, checked from the code rather than assumed: usage.ts:61 'tokens: z.looseObject({input, output, cacheRead, cacheWrite})' holds model token counts, each value a z.number().int().min(0).max(1e12) (usage.ts:40); capture.ts:1259 'tokens: jsonOr(z.unknown())' takes the same counts as the method's argument, re-validated through UsageReportSchema before anything is stored (services.ts:280-289). cli-agent names an invocation's counts 'tokens' — confirmed in @mgreten/cli-agent 2026.10.30.1 pulled for this review, models/cli_agent.ts:233-240: tokens: z.object({input, output, cacheRead, cacheWrite, total, reasoning}) — so the workflows pass counts, not secrets, into record_usage (workflow-capture-stand-in.yaml:106). The stored record keeps integers only (capture.ts:1289-1293), and the page prints them with formatCount (list.ts:118-132, request.ts:864-904). Marking either field .meta({sensitive: true}) would vault the counts and hide them from the page the feature exists to show; the right acceptance is the inline swamp-quality-ignore credentials-sensitive-field comment at both sites, which changes the content hash, so it belongs to a later release, not this one. No other secret is added: no vault read, no new credential or environment variable, and the one new log line prints a count (capture.ts:1295-1299). Carried from 2026.12.04.2: the app takes steps only through @puddleworks/capture-app-step and keeps data:read."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). record_usage adds one structured info line on completion — 'Recorded {tokens} tokens from {source} {ref} on request #{number} ({id})' (capture.ts:1295-1299) — a count, two names and an id, nothing sensitive; the test asserts the exact line (capture_test.ts:472-475). No entry line, keeping the repo's one-completion-line convention. The workflows' step descriptions say what record_usage does. No debug or raw-dump logging anywhere in the diff."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). services.usage validates before anything is written: not_found for a request that isn't there, invalid_input with each field's path when the report doesn't parse (services.ts:270-298), and record_usage writes only after it returns (capture.ts:1281-1294). usageRecord refuses a report whose tokens come 0 or 2+ of the three ways ('Give the tokens one way…', usage.ts:86-95) and model without tokens ('Give both model and tokens.', usage.ts:108-110). parseAmpUsage refuses text that isn't Amp's report — no Input tokens line, no Models table, a table without Model/Input/Output, a row without counts, empty text — instead of recording zero (usage.ts:143-191, tested at usage_test.ts:78-95). In both workflows record_usage is its own step after answer or review, so its failure leaves the turn or review recorded (workflow-capture-stand-in.yaml:91-111, workflow-capture-review-spec.yaml:70-90)."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). usage_test.ts covers Amp's text — its window, each model's tokens from the Models table not the routing one, cache reads unsaid across models — refuses unreadable text both as an error message and an n/a cell, lets the caller override the window, counts a cli-agent invocation's cache writes once (1550, not the invocation's own 2550), refuses the three wrong combinations, and totals days across a +1h-zone boundary with empty days at 0 (usage_test.ts:55-218). capture_test.ts runs it end to end: the same source and ref replaces (version 2, one record), a stand-in records while not on the request, the name matches usage-<id>-<16 hex>, the log line, recordedByName, request() toEqual(before) — the request untouched — and a builder who can't see the draft is refused (capture_test.ts:439-491). All of CI's commands pass in a fresh clone at 8db2402 with Factory 8edb464 and Search 0633bf9: fmt, check and lint clean, 111 tests, 386 steps, 0 failed. Two gaps, named and accepted: the workflows' record_usage steps are validated as text, their cli-agent wiring checked against the pulled package rather than a live run; and no test renders the page's new tables with data — server_test.ts's fixture has usageDays: [] — so the layout rests on the digest and type checks, not a rendered assertion."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). One usage record per request, source and ref: the name is usage-<id>-<16 hex of sha256 over source, newline, ref> (capture.ts:1286-1293), so recording the same run again replaces — version 2, still one record, tested (capture_test.ts:439-448). A workflow retry reuses the same invocationId and so replaces. An Amp re-measure with a longer window and the same ref replaces by design; the README says to key ref by the window start (README.md:851). The only write is the usage record: the request is asserted unchanged (capture_test.ts:477), and a throw before writeResource leaves nothing behind."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). No HTTP is added. Two external text contracts, both checked against their sources: the workflows pass steps.answer/review.outputs.invocationId, model, tokens and invokedAt (workflow-capture-stand-in.yaml:103-107, workflow-capture-review-spec.yaml:82-86), all present in @mgreten/cli-agent 2026.10.30.1's invocation record (pulled for this review, models/cli_agent.ts:194-240), cli-agent's extra total and reasoning keys passing through looseObject untouched. Amp's 'amp threads usage --details' text is parsed with fixed expectations and refused when the shape differs, capped at 50,000 characters (usage.ts:70, 143-191); if Amp changes its report the step fails loudly rather than recording zero."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). No new connection, file or process. The serve poll now also reads usage records — one more spec in the same 3-second data query, one poll at a time, a failed refresh swallowed until the next (source.ts:89-138, the mechanism unchanged since 2026.12.04.2). The page keeps usage records in memory; see lifetime-gc for growth."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). The README's new section shows only placeholders — T-…@2026-12-06T09:00:00Z, dredge, made-up counts (README.md:818-862) — and its record_usage examples match the method's arguments. The manifest's record_usage description likewise (capture.ts:1245). ADR-0028 quotes an aggregate from Mark's own day and no identifier, and docs/ don't ship: the archive's resolved additionalFiles are README.md, docs/slack/capture-app-manifest.yaml and LICENSE only. NOTE: ADR-0028 still carries Status Proposed while the feature ships; Mark flips it on acceptance, as ADR-0027's acceptance on main this week shows the flow."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). The usage spec has 10 fields (capture.ts:557-577) and record_usage writes exactly those 10, no placeholders (capture.ts:1289-1293); writeResource('usage', …) appears once, in record_usage. Inputs are strict: UsageReportSchema is a z.object that strips unknown keys, source a trimmed 1-300 name, ref at most 300, every count an integer 0..1e12, startedAt and spentAt ISO with offset (usage.ts:40-72). The stored spec is looseObject like the request spec itself — the house convention for stored specs, so richer records still read. NIT, LOW: the four counts in tokens are each optional (usage.ts:61-66), so model with a tokens object holding none of them records a zero-token run rather than being refused; harmless bookkeeping, worth tightening if it ever bites."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). usage records: lifetime infinite, garbageCollection 2 (capture.ts:578-579) — they live as long as the request does, and a replace keeps two versions. NOTE, LOW: the list totals only the last 7 days (usage.ts:219-244) but records are never removed, and every page refresh reads them all (source.ts:89-110); bytes per run, right for a personal tracker, worth a cap if Capture grows into the shared-team shape ADR-0027 now anticipates."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). Usage is bookkeeping written by one method; there is deliberately no delete — a wrong record is replaced by recording the same source and ref again (README.md:851), and the replace is tested. The requests' own lifecycle is unchanged since the 2026.12.06.1 review."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). record_usage checks the actor against the people list, that the request exists and is readable, and that the report parses — all before the write (services.ts:270-298). It mutates nothing that decides anything, so no live-action preflight is needed; the workflows run it only after answer or review succeeded. Labels and selective skipping don't apply to it."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). One instance per request, source and ref: usage-<id>-<16 hex of sha256 over source, newline, ref> (capture.ts:1286-1293), written only by record_usage, and no other spec's name starts usage-. The test asserts the shape (capture_test.ts:452-455). One write per run, so no collision within a run."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). Reads go through the same primitives as every method: load — canRead — for a person, find for a stand-in (services.ts:275-276); the page reads usage through the behavior-scoped data query (source.ts:89-110); the app keeps data:read only. Writes: record_usage alone. LOW, two nits of the same shape as catchUp in 2026.12.04.2: a stand-in can record on any request, not only the request its turn was on — the code and ADR-0028 scope it to its own turn's usage by intent (services.ts:264-268), and the manifest says 'for its own turn' (capture.ts:1245), but nothing enforces the tie; and anyone who can read a request can replace an existing record by reusing its source and ref. Both write only usage data, which decides nothing, so neither holds the publish."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). All three behaviors and the manifest at 2026.12.06.2 with no-op upgrade entries (capture.ts:298-301, capture_slack.ts:147-150, capture_web.ts:29-32), the same pattern as 2026.12.06.1: existing instances move their typeVersion, settings unchanged, and the new usage data needs none. The dry run's registry checks pass, including that 2026.12.06.2 is not published."
+    }
+  ]
+}
