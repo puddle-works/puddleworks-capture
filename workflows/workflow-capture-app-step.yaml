@@ -32,6 +32,8 @@ inputs:
         - startBuilding
         - editSpecification
         - recordBuildResult
+        - recordRouterTest
+        - recordAcceptanceTest
         - resolveQuestion
         - catchUp
       description: >-
@@ -85,6 +87,16 @@ inputs:
     idempotencyKey:
       type: string
       default: ""
+    testVersion:
+      type: string
+      description: recordRouterTest and recordAcceptanceTest; the version tried.
+      default: ""
+    results:
+      type: string
+      description: >-
+        recordRouterTest and recordAcceptanceTest; one entry per phrase or
+        criterion, as JSON text.
+      default: ""
   required: [step]
 jobs:
   - name: main
@@ -112,6 +124,8 @@ jobs:
             currentProcess: ${{ inputs.currentProcess }}
             phrase: ${{ inputs.phrase }}
             idempotencyKey: ${{ inputs.idempotencyKey }}
+            testVersion: ${{ inputs.testVersion }}
+            results: ${{ inputs.results }}
       - name: next
         description: Whether a stand-in agent's turn follows, as in Slack
         dependsOn:

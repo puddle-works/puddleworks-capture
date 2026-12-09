@@ -134,6 +134,10 @@ export interface AppStepInput {
   currentProcess: string;
   phrase: string;
   idempotencyKey: string;
+  /** recordRouterTest and recordAcceptanceTest: the version tried. */
+  testVersion: string;
+  /** recordRouterTest and recordAcceptanceTest: the results, as JSON text. */
+  results: string;
 }
 
 const refuse = (message: string): never => {
@@ -198,6 +202,12 @@ export function appStepCall(
         args: { as, result: input.result.trim() },
       };
     }
+    case "recordRouterTest":
+    case "recordAcceptanceTest":
+      return {
+        method: SURFACE_STEPS[step].method,
+        args: { ...on, version: input.testVersion, results: input.results },
+      };
     case "resolveQuestion":
       if (!input.questionId) refuse("Say which question is answered.");
       return {

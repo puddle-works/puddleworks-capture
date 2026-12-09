@@ -44,7 +44,7 @@ export function currentBuild(request: Request): BuildResultRecord | undefined {
 }
 
 /** The agreed spec a result was built from. */
-function builtFrom(request: Request, result: BuildResult) {
+export function builtFrom(request: Request, result: BuildResult) {
   return request.specifications.find((s) =>
     s.version === result.source?.version
   ) ?? latestAgreed(request);

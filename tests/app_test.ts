@@ -8,9 +8,11 @@ import {
   builder,
   discussingRequest,
   owner,
+  releasingResult,
   stranger,
   T2,
 } from "../extensions/models/_lib/domain/test_fixtures.ts";
+import { recordBuildResult } from "../extensions/models/_lib/domain/build.ts";
 import { renderToString } from "npm:preact-render-to-string@6.8.2";
 import {
   namedSteps,
@@ -239,6 +241,8 @@ Deno.test("the app offers or names every step Capture allows, and can run each i
           currentProcess: "",
           phrase: "",
           idempotencyKey: "",
+          testVersion: "1",
+          results: "[]",
         }, person.email);
         assertEquals(call.method, SURFACE_STEPS[step].method);
       }
@@ -416,4 +420,76 @@ Deno.test("the step workflow takes the app's catch-up step", () => {
     join(app, "../../../workflows/workflow-capture-app-step.yaml"),
   );
   assert(/^\s+- catchUp$/m.test(workflow));
+});
+
+Deno.test("the router test form has one line per agreed phrase, each needing an outcome, and the version filled in", () => {
+  const request = recordBuildResult(
+    agreedRequest(),
+    builder,
+    releasingResult(),
+    T2,
+  );
+  const stored = {
+    request,
+    version: 1,
+    idempotencyKeys: [],
+    before: null,
+    legacy: null,
+    number: 7,
+  };
+  assert(offeredButtons(stored, owner).includes("recordRouterTest"));
+  const form = renderToString(StepsPanel({
+    behavior: "capture",
+    requests: [stored],
+    people: [owner, builder],
+    current: stored,
+    acting: { kind: "signedIn", person: owner },
+    picked: null,
+    onViewer: () => {},
+    state: { open: "recordRouterTest", drafts: {}, busy: false, flash: null },
+    send: () => {},
+    onOpen: () => {},
+    redraw: () => {},
+  }));
+  // A text box, filled in with the latest published build, that can be edited.
+  assert(/<input name="test.version" value="2026.10.23.1"/.test(form), form);
+  const phrases = request.specifications[0].content.recipe!.examples;
+  phrases.forEach(({ phrase }, i) => {
+    assert(form.includes(phrase), phrase);
+    assert(
+      new RegExp(`<select name="test.outcome.${i}"[^>]*required`).test(form),
+    );
+    assert(form.includes(`name="test.note.${i}"`));
+  });
+  assert(form.includes('value="not-answered"'));
+  // The app sends the test, and the step workflow records it as the owner.
+  const call = appStepCall({
+    step: "recordRouterTest",
+    id: request.id,
+    version: 0,
+    note: "",
+    reason: "",
+    body: "",
+    questionId: "",
+    result: "",
+    specification: "",
+    title: "",
+    description: "",
+    currentProcess: "",
+    phrase: "",
+    idempotencyKey: "",
+    testVersion: "2026.10.23.1",
+    results:
+      '[{"phrase":"what should I order this week","outcome":"answered"}]',
+  }, owner.email);
+  assertEquals(call, {
+    method: "record_router_test",
+    args: {
+      as: owner.email,
+      id: request.id,
+      version: "2026.10.23.1",
+      results:
+        '[{"phrase":"what should I order this week","outcome":"answered"}]',
+    },
+  });
 });

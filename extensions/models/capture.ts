@@ -1540,6 +1540,12 @@ export const model = {
         idempotencyKey: z.string().max(200).default("").describe(
           "raise: the same key from the same person gives the same request.",
         ),
+        testVersion: z.string().max(100).default("").describe(
+          "recordRouterTest and recordAcceptanceTest: the version tried.",
+        ),
+        results: z.string().max(200_000).default("").describe(
+          "recordRouterTest and recordAcceptanceTest: one entry per line, as JSON text.",
+        ),
       }),
       execute: async (
         args: AppStepInput & { principal: string; nonce: string },
