@@ -26,7 +26,9 @@ import type { Stored } from "../capture/ports.ts";
 import type { SlackCall } from "./api.ts";
 import type { Envelope } from "./socket.ts";
 import {
+  FIELDS,
   fieldsToSpec,
+  kindOf,
   specBlocks,
   specToFields,
   tooLong,
@@ -110,6 +112,22 @@ const ANNOUNCED: Record<string, string> = {
   building: "Building",
   released: "Released",
 };
+
+/** What a modal holds when it is sent, by block, then action. */
+type ModalValues = Record<
+  string,
+  Record<
+    string,
+    {
+      value?: string | null;
+      selected_option?: { value: string } | null;
+    } | undefined
+  >
+>;
+
+/** The kind chosen in the spec modal, or blank to keep the one there. */
+const chosenKind = (values: ModalValues) =>
+  values.kind?.["capture:specKind"]?.selected_option?.value ?? "";
 
 const plain = (t: string) => ({ type: "plain_text", text: t.slice(0, 150) });
 const section = (t: string) => ({
@@ -448,6 +466,22 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     }
   }
 
+  const modal = (
+    callback: string,
+    meta: string,
+    title: string,
+    blocks: unknown[],
+    submit = "Save",
+  ) => ({
+    type: "modal",
+    callback_id: callback,
+    private_metadata: meta,
+    title: plain(title.slice(0, 24)),
+    submit: plain(submit),
+    close: plain("Cancel"),
+    blocks,
+  });
+
   function openModal(
     trigger: string,
     callback: string,
@@ -458,15 +492,38 @@ export function createApp(deps: AppDeps, config: AppConfig) {
   ) {
     return slack("views.open", {
       trigger_id: trigger,
-      view: {
-        type: "modal",
-        callback_id: callback,
-        private_metadata: JSON.stringify(meta),
-        title: plain(title.slice(0, 24)),
-        submit: plain(submit),
-        close: plain("Cancel"),
-        blocks,
-      },
+      view: modal(callback, JSON.stringify(meta), title, blocks, submit),
+    });
+  }
+
+  /**
+   * The kind chosen in the spec modal: drawn again with the fields for that
+   * kind, keeping what was typed. Nothing is saved until it is sent.
+   */
+  function kindChosen(payload: Record<string, unknown>) {
+    const view = payload.view as {
+      id: string;
+      hash: string;
+      private_metadata: string;
+      state: { values: ModalValues };
+    };
+    const values = view.state.values;
+    const typed = Object.fromEntries(
+      FIELDS.map((f) => [f.id, values[f.id]?.v?.value ?? ""]),
+    );
+    return slack("views.update", {
+      view_id: view.id,
+      hash: view.hash,
+      view: modal(
+        "capture:editSpecification",
+        view.private_metadata,
+        "Edit spec",
+        specBlocks(
+          typed,
+          values.effects?.v?.selected_option?.value,
+          chosenKind(values),
+        ),
+      ),
     });
   }
 
@@ -504,6 +561,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const [action] = payload.actions as { action_id: string; value: string }[];
     const name = action.action_id.replace(/^capture:/, "");
     const person = await whoIs(user);
+    if (name === "specKind") return kindChosen(payload);
     const [requestId, extra] = action.value.split("|");
     if (name === "resolveQuestion") {
       const questionId = extra;
@@ -567,7 +625,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         "capture:editSpecification",
         meta,
         "Edit spec",
-        specBlocks(values, content?.effects?.kind),
+        specBlocks(values, content?.effects?.kind, kindOf(content)),
       );
     }
     const method: Record<string, string> = {
@@ -607,17 +665,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
       id: string;
       callback_id: string;
       private_metadata: string;
-      state: {
-        values: Record<
-          string,
-          {
-            v: {
-              value?: string | null;
-              selected_option?: { value: string } | null;
-            };
-          }
-        >;
-      };
+      state: { values: ModalValues };
     };
     const value = (id: string) => view.state.values[id]?.v?.value ?? "";
     const person = await whoIs(user);
@@ -674,7 +722,11 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         person,
         "edit_specification",
         {
-          specification: fieldsToSpec(fields, effects),
+          specification: fieldsToSpec(
+            fields,
+            effects,
+            chosenKind(view.state.values),
+          ),
         },
         requestId,
         { standIn: true },

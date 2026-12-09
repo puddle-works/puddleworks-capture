@@ -277,6 +277,89 @@ describe("Capture in Slack", () => {
     expect(t.standIns).toEqual([]);
   });
 
+  it("switches a spec to an app in the spec form, hiding and not needing the recipe fields", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    const { id } = await raised(t, "U_OLIVE");
+    await t.press("U_BEA", "join", id);
+    await t.press("U_BEA", "editSpecification", id);
+    type Block = { block_id: string; element: { initial_option?: unknown } };
+    const opened = t.calls.findLast((c) => c.method === "views.open")!;
+    const view = opened.body.view as {
+      blocks: Block[];
+      private_metadata: string;
+    };
+    const ids = (blocks: Block[]) => blocks.map((b) => b.block_id);
+    // Every request starts as a recipe.
+    expect(view.blocks[0].block_id).toBe("kind");
+    expect(view.blocks[0].element.initial_option).toMatchObject({
+      value: "recipe",
+    });
+    expect(ids(view.blocks)).toContain("examples");
+    const state = {
+      values: {
+        kind: { "capture:specKind": { selected_option: { value: "app" } } },
+        problemStatement: { v: { value: goodSpec.problemStatement } },
+      },
+    };
+    await t.app.handle({
+      type: "interactive",
+      envelope_id: "e",
+      payload: {
+        type: "block_actions",
+        user: { id: "U_BEA" },
+        trigger_id: "t",
+        view: {
+          id: "V1",
+          hash: "h1",
+          callback_id: "capture:editSpecification",
+          private_metadata: view.private_metadata,
+          state,
+        },
+        actions: [{
+          action_id: "capture:specKind",
+          block_id: "kind",
+          selected_option: { value: "app" },
+        }],
+      },
+    });
+    const updated = t.calls.findLast((c) => c.method === "views.update")!;
+    expect(updated.body).toMatchObject({ view_id: "V1", hash: "h1" });
+    const shown = (updated.body.view as { blocks: Block[] }).blocks;
+    for (const recipe of ["examples", "whenEmpty", "pieces"]) {
+      expect(ids(shown).includes(recipe)).toBe(false);
+    }
+    expect(ids(shown)).toContain("criteria");
+    await t.app.handle({
+      type: "interactive",
+      envelope_id: "e",
+      payload: {
+        type: "view_submission",
+        user: { id: "U_BEA" },
+        view: {
+          id: "V1",
+          callback_id: "capture:editSpecification",
+          private_metadata: view.private_metadata,
+          state: {
+            values: {
+              ...state.values,
+              desiredOutcome: { v: { value: goodSpec.desiredOutcome } },
+              scopeIn: { v: { value: "Entering counts" } },
+              criteria: { v: { value: "AC1: A count takes under a minute" } },
+            },
+          },
+        },
+      },
+    });
+    const [stored] = await t.read.requests();
+    const spec = stored.request.specifications.at(-1)!.content;
+    expect(spec.kind).toBe("app");
+    expect(spec.recipe).toBe(undefined);
+    // With no recipe example, it can still be proposed.
+    expect(t.buttons("U_BEA")).toContain("Propose");
+  });
+
   it("posts a failed router test into the request's thread", async () => {
     const t = setup();
     await t.add({ email: "olive@example.com", name: "Olive Owner" });

@@ -17,7 +17,10 @@ import { can, roleOf } from "../../../models/_lib/domain/permissions.ts";
 import { latestSpecification } from "../../../models/_lib/domain/specification.ts";
 import {
   FIELDS,
+  fieldsFor,
   fieldsToSpec,
+  KIND_OPTIONS,
+  kindOf,
   specToFields,
 } from "../../../models/_lib/slack/spec_form.ts";
 import { formatTime } from "../../../models/_lib/web/page/words.ts";
@@ -233,6 +236,7 @@ function stepForm(
   state: PanelState,
   send: Send,
   onOpen: (step: string | null) => void,
+  redraw: () => void,
 ) {
   const id = stored?.request.id ?? "";
   let fields: unknown[] = [];
@@ -276,8 +280,30 @@ function stepForm(
   } else if (step === "editSpecification" && stored) {
     const content = latestSpecification(stored.request)?.content;
     const values = specToFields(content);
+    const kind = state.drafts["spec.kind"] ?? kindOf(content);
     fields = [
-      ...FIELDS.map((f) =>
+      h(
+        "label",
+        { class: "app-field", key: "spec.kind" },
+        h("span", null, "Kind"),
+        h(
+          "select",
+          {
+            name: "spec.kind",
+            value: kind,
+            // An app has no recipe fields, so the form is drawn again.
+            onChange: (e: Event) => {
+              state.drafts["spec.kind"] =
+                (e.currentTarget as HTMLSelectElement).value;
+              redraw();
+            },
+          },
+          KIND_OPTIONS.map((o) =>
+            h("option", { key: o.value, value: o.value }, o.label)
+          ),
+        ),
+      ),
+      ...fieldsFor(kind).map((f) =>
         field(state, `spec.${f.id}`, f.label, {
           initial: values[f.id],
           multiline: f.multiline ?? false,
@@ -306,6 +332,7 @@ function stepForm(
         fieldsToSpec(
           Object.fromEntries(FIELDS.map((f) => [f.id, v(`spec.${f.id}`)])),
           v("spec.effects"),
+          v("spec.kind"),
         ),
       ),
     });
@@ -346,6 +373,7 @@ function actionsFor(
   state: PanelState,
   send: Send,
   onOpen: (step: string | null) => void,
+  redraw: () => void,
 ) {
   const { request } = stored;
   const id = request.id;
@@ -391,7 +419,7 @@ function actionsFor(
       : questions.length === 0 &&
         h("p", { class: "empty" }, "Nothing for you to do on this request."),
     state.open && NEEDS_INPUT.has(state.open) && state.open !== "raise" &&
-      stepForm(state.open, stored, state, send, onOpen),
+      stepForm(state.open, stored, state, send, onOpen, redraw),
     questions.length > 0 &&
       h(
         "ul",
@@ -460,6 +488,8 @@ export function StepsPanel(props: {
   state: PanelState;
   send: Send;
   onOpen: (step: string | null) => void;
+  /** Draws the panel again, after a choice that changes a form's fields. */
+  redraw: () => void;
 }) {
   const { behavior, requests, people, current, acting, state } = props;
   const signedIn = acting.kind === "signedIn" ? acting.person : null;
@@ -536,7 +566,14 @@ export function StepsPanel(props: {
       { class: "my-steps" },
       h("h2", null, "Your steps"),
       signedIn
-        ? actionsFor(current, viewer, state, props.send, props.onOpen)
+        ? actionsFor(
+          current,
+          viewer,
+          state,
+          props.send,
+          props.onOpen,
+          props.redraw,
+        )
         : stepsFor(current, viewer).length === 0
         ? h("p", { class: "empty" }, "Nothing for you to do on this request.")
         : h(
@@ -564,7 +601,14 @@ export function StepsPanel(props: {
       "div",
       { class: "my-steps" },
       signedIn && state.open === "raise" &&
-        stepForm("raise", null, state, props.send, props.onOpen),
+        stepForm(
+          "raise",
+          null,
+          state,
+          props.send,
+          props.onOpen,
+          props.redraw,
+        ),
       h("h2", null, "Waiting on you"),
       waiting.length === 0
         ? h("p", { class: "empty" }, "Nothing is waiting on you.")

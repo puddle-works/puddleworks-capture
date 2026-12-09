@@ -6,15 +6,18 @@ import { dirname, join } from "@std/path";
 import {
   agreedRequest,
   builder,
+  discussingRequest,
   owner,
   stranger,
   T2,
 } from "../extensions/models/_lib/domain/test_fixtures.ts";
+import { renderToString } from "npm:preact-render-to-string@6.8.2";
 import {
   recentChanges,
   stepCommand,
   STEPS,
   stepsFor,
+  StepsPanel,
 } from "../extensions/apps/capture/src/steps.ts";
 import { catchUpsDue } from "../extensions/apps/capture/src/catch_up.ts";
 import { model as requestsModel } from "../extensions/models/capture.ts";
@@ -182,6 +185,42 @@ Deno.test("each step names a method of the requests behavior", () => {
   const missing = Object.values(STEPS).map(([, method]) => method)
     .filter((m) => !methods.includes(m));
   assertEquals(missing, []);
+});
+
+Deno.test("the spec form has a Kind choice, and an app hides the recipe fields", () => {
+  const request = discussingRequest();
+  const stored = {
+    request,
+    version: 1,
+    idempotencyKeys: [],
+    before: null,
+    legacy: null,
+    number: 7,
+  };
+  const form = (drafts: Record<string, string>) =>
+    renderToString(StepsPanel({
+      behavior: "capture",
+      requests: [stored],
+      people: [owner, builder],
+      current: stored,
+      acting: { kind: "signedIn", person: builder },
+      picked: null,
+      onViewer: () => {},
+      state: { open: "editSpecification", drafts, busy: false, flash: null },
+      send: () => {},
+      onOpen: () => {},
+      redraw: () => {},
+    }));
+  const recipe = form({});
+  assert(recipe.includes('name="spec.kind"'));
+  assert(/<option selected value="recipe"/.test(recipe));
+  assert(/name="spec.examples"[^>]*required/.test(recipe));
+  const app = form({ "spec.kind": "app" });
+  assert(/<option selected value="app"/.test(app));
+  for (const field of ["examples", "whenEmpty", "pieces"]) {
+    assert(!app.includes(`name="spec.${field}"`), field);
+  }
+  assert(app.includes('name="spec.criteria"'));
 });
 
 Deno.test("a step's command quotes an email the shell would break on", () => {

@@ -177,6 +177,7 @@ async function main() {
           state,
           send,
           onOpen,
+          redraw: () => show(),
         }),
     );
     // A re-read keeps what was open on the same page.
