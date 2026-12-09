@@ -164,3 +164,25 @@ export function parseBuildResult(
     }),
   };
 }
+
+/**
+ * The request a build result's `source.url` names: the id in the last
+ * `/requests/<id>` of its path, whatever comes before it. That page's
+ * address can change, or be written another way, after the outcome spec is
+ * agreed; the result's version and spec hash show what it was built from.
+ */
+export function requestIdOf(url: string): string | null {
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const id = /\/requests\/([^/]+)\/?$/.exec(path)?.[1];
+  if (!id) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return null;
+  }
+}

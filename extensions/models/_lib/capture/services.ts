@@ -40,6 +40,7 @@ import {
   type Request,
   requestChanges,
   type RequestDetails,
+  requestIdOf,
   type RequestStatus,
   requireStandInTurn,
   resolveQuestion,
@@ -878,14 +879,12 @@ export function createServices(
           "The build result has no source, so Capture can't tell which request it was built for.",
         );
       }
-      const pages = `${appUrl}/requests/`;
-      const id = result.source.url.startsWith(pages)
-        ? result.source.url.slice(pages.length)
-        : "";
-      if (!/^[^/?#]+$/.test(id)) {
+      // A request it can't find is answered as one the person can't see.
+      const id = requestIdOf(result.source.url);
+      if (id === null) {
         throw new DomainError(
           "invalid_input",
-          `The build result is for ${result.source.url}, which isn't a request here: requests here are at ${pages}<id>.`,
+          `The build result is for ${result.source.url}, which isn't a request page: requests here are at ${appUrl}/requests/<id>.`,
         );
       }
       return await mutate(
