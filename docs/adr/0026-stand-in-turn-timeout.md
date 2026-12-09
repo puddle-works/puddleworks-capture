@@ -28,7 +28,10 @@ the agent's step, and no step runs beside it to renew the claim.
 - `app_stand_in` passes it to the turn as `turnTimeoutMs`. The
   `@puddleworks/capture-stand-in` workflow passes that to the agent's
   `invokeAndParse` as `wallTimeoutMs`, so the agent is stopped then. Run by hand
-  or from Slack, the workflow uses 25 minutes.
+  or from Slack, the workflow uses 25 minutes. (Since changed by issue #73,
+  Mark's answer C73 (a), 9 Dec 2026: when the agent behavior has its own
+  `wallTimeoutMs` setting and it is lower, the workflow passes that instead, so
+  the lower of the two wins.)
 - **The claim records when it lapses** (`until`): the turn's timeout plus 5
   minutes, so the agent has been stopped, and the run has ended, before another
   turn may start. Claims saved before this have no `until` and still lapse after

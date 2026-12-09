@@ -778,10 +778,16 @@ started it.
 Each turn has its own time limit, so a slow agent can't hold a request for ever,
 and nothing has to cap every run on serve. The requests behavior's
 `standInTurnMinutes` sets it: 25 minutes unless you change it, and at most 55.
-The stand-in workflow passes it to the agent as `wallTimeoutMs`, and
-`@mgreten/cli-agent` stops the agent when it is reached. A turn run by hand or
-from Slack gets 25 minutes; pass `--input turnTimeoutMs=…` (in milliseconds) to
-change it.
+The stand-in workflow passes it to the agent as `wallTimeoutMs`, and the agent
+is stopped when it is reached. A turn run by hand or from Slack gets 25 minutes;
+pass `--input turnTimeoutMs=…` (in milliseconds) to change it.
+
+When the agent behavior has its own `wallTimeoutMs` setting, **the lower of the
+two wins**. An agent set to 10 minutes stops a 25-minute turn at 10 minutes, and
+an agent set to 60 minutes (`@mgreten/cli-agent`'s default) still stops at 25.
+An agent with no such setting, such as Herdr's agent-exchange agent, gets
+Capture's limit. Both `@mgreten/cli-agent` and the agent-exchange agent stop the
+agent at the limit they are given.
 
 As in Slack, one turn the app brings in runs on a request at a time: a step
 taken while one is running brings in none. The turn holds the request in
