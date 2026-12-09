@@ -1,7 +1,7 @@
 // The specification as a Slack modal: one field per part, lists one item a
 // line, so a spec can be written in Slack without JSON. Slack caps a text
-// field at 3000 characters.
-import type { SpecificationContent } from "../domain/index.ts";
+// field at 3000 characters. The Capture app's spec form uses the same fields.
+import { type SpecificationContent, specKind } from "../domain/index.ts";
 
 export const FIELD_MAX = 3_000;
 
@@ -11,7 +11,23 @@ export type Field = {
   hint?: string;
   multiline?: boolean;
   optional?: boolean;
+  /** Part of the recipe: shown, and needed, only for a recipe spec. */
+  recipe?: boolean;
 };
+
+/** What a spec is, as the form offers it (ADR-0027 CX1). */
+export const KIND_OPTIONS = [
+  { value: "recipe", label: "A recipe, answered through puddlerouter" },
+  { value: "app", label: "An app, released on its acceptance test" },
+] as const;
+
+/** The kind the form starts with: the spec's, or recipe for a new one. */
+export const kindOf = (c: SpecificationContent | undefined) =>
+  c ? specKind(c) : "recipe";
+
+/** The fields the form shows for a spec of this kind. */
+export const fieldsFor = (kind: string) =>
+  kind === "app" ? FIELDS.filter((f) => !f.recipe) : FIELDS;
 
 export const FIELDS: Field[] = [
   { id: "problemStatement", label: "Problem", multiline: true },
@@ -50,12 +66,14 @@ export const FIELDS: Field[] = [
     hint:
       "One a line, as phrase => what the answer shows. A requested phrase stays first, as asked.",
     multiline: true,
+    recipe: true,
   },
   {
     id: "whenEmpty",
     label: "When there is nothing to show (whenEmpty)",
     multiline: true,
     optional: true,
+    recipe: true,
   },
   {
     id: "pieces",
@@ -63,6 +81,7 @@ export const FIELDS: Field[] = [
     hint: "One a line, as name: int, repo or word.",
     multiline: true,
     optional: true,
+    recipe: true,
   },
   {
     id: "candidateExtensions",
@@ -70,6 +89,7 @@ export const FIELDS: Field[] = [
     hint: "One a line.",
     multiline: true,
     optional: true,
+    recipe: true,
   },
   {
     id: "changes",
@@ -109,11 +129,14 @@ export function specToFields(
 
 /**
  * The spec from the modal. Capture checks it when it is saved; this only
- * reads the lines. `effects` is read, write, or blank to keep the one there.
+ * reads the lines. `effects` is read, write, or blank to keep the one there,
+ * and `kind` recipe, app, or blank to keep the one there. An app has no
+ * recipe fields, so it leaves the recipe out, and an edit keeps the one there.
  */
 export function fieldsToSpec(
   f: Record<string, string>,
   effects: string,
+  kind = "",
 ): Record<string, unknown> {
   const pair = (line: string, sep: string) => {
     const at = line.indexOf(sep);
@@ -131,18 +154,21 @@ export function fieldsToSpec(
       const [id, text] = pair(l, ":");
       return text ? { id, text } : { id: `AC${i + 1}`, text: id };
     }),
-    recipe: {
-      examples: lines(f.examples ?? "").map((l) => {
-        const [phrase, answer] = pair(l, "=>");
-        return { phrase, answer };
-      }),
-      pieces: lines(f.pieces ?? "").map((l) => {
-        const [name, shape] = pair(l, ":");
-        return { name, shape };
-      }),
-      whenEmpty: (f.whenEmpty ?? "").trim(),
-      candidateExtensions: lines(f.candidateExtensions ?? ""),
-    },
+    ...((kind === "recipe" || kind === "app") && { kind }),
+    ...(kind !== "app" && {
+      recipe: {
+        examples: lines(f.examples ?? "").map((l) => {
+          const [phrase, answer] = pair(l, "=>");
+          return { phrase, answer };
+        }),
+        pieces: lines(f.pieces ?? "").map((l) => {
+          const [name, shape] = pair(l, ":");
+          return { name, shape };
+        }),
+        whenEmpty: (f.whenEmpty ?? "").trim(),
+        candidateExtensions: lines(f.candidateExtensions ?? ""),
+      },
+    }),
     ...((effects === "read" || effects === "write") && {
       effects: { kind: effects, changes: lines(f.changes ?? "") },
     }),
@@ -151,16 +177,26 @@ export function fieldsToSpec(
 
 const text = (t: string) => ({ type: "plain_text", text: t });
 
-/** The modal's input blocks, filled in from `values`. */
+/**
+ * The modal's input blocks, filled in from `values`. Choosing the kind sends
+ * an action at once (capture:specKind), so the modal is drawn again without
+ * the recipe fields for an app.
+ */
 export function specBlocks(
   values: Record<string, string>,
   effects: string | undefined,
+  kind: string,
 ): unknown[] {
+  const kindOptions = KIND_OPTIONS.map((o) => ({
+    text: text(o.label),
+    value: o.value,
+  }));
+  const fields = fieldsFor(kind);
   const effectOptions = [
     { text: text("It only reads"), value: "read" },
     { text: text("It changes things"), value: "write" },
   ];
-  const blocks: unknown[] = FIELDS.map((f) => ({
+  const blocks: unknown[] = fields.map((f) => ({
     type: "input",
     block_id: f.id,
     optional: f.optional ?? false,
@@ -174,7 +210,7 @@ export function specBlocks(
       ...(values[f.id] && { initial_value: values[f.id] }),
     },
   }));
-  blocks.splice(FIELDS.findIndex((f) => f.id === "changes"), 0, {
+  blocks.splice(fields.findIndex((f) => f.id === "changes"), 0, {
     type: "input",
     block_id: "effects",
     optional: true,
@@ -187,6 +223,19 @@ export function specBlocks(
       ...(effects && {
         initial_option: effectOptions.find((o) => o.value === effects),
       }),
+    },
+  });
+  blocks.unshift({
+    type: "input",
+    block_id: "kind",
+    dispatch_action: true,
+    label: text("Kind"),
+    element: {
+      type: "static_select",
+      action_id: "capture:specKind",
+      options: kindOptions,
+      initial_option: kindOptions.find((o) => o.value === kind) ??
+        kindOptions[0],
     },
   });
   return blocks;

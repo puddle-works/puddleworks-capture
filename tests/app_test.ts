@@ -11,6 +11,7 @@ import {
   stranger,
   T2,
 } from "../extensions/models/_lib/domain/test_fixtures.ts";
+import { renderToString } from "npm:preact-render-to-string@6.8.2";
 import {
   namedSteps,
   offeredButtons,
@@ -18,6 +19,7 @@ import {
   stepCommand,
   STEPS,
   stepsFor,
+  StepsPanel,
 } from "../extensions/apps/capture/src/steps.ts";
 import {
   APP_STEPS,
@@ -262,6 +264,42 @@ Deno.test("the app-step workflow takes exactly the app's steps", () => {
     workflow,
   )?.[1].split(/\s+/).filter((w) => w && w !== "-") ?? [];
   assertEquals([...listed].sort(), [...APP_STEPS].sort());
+});
+
+Deno.test("the spec form has a Kind choice, and an app hides the recipe fields", () => {
+  const request = discussingRequest();
+  const stored = {
+    request,
+    version: 1,
+    idempotencyKeys: [],
+    before: null,
+    legacy: null,
+    number: 7,
+  };
+  const form = (drafts: Record<string, string>) =>
+    renderToString(StepsPanel({
+      behavior: "capture",
+      requests: [stored],
+      people: [owner, builder],
+      current: stored,
+      acting: { kind: "signedIn", person: builder },
+      picked: null,
+      onViewer: () => {},
+      state: { open: "editSpecification", drafts, busy: false, flash: null },
+      send: () => {},
+      onOpen: () => {},
+      redraw: () => {},
+    }));
+  const recipe = form({});
+  assert(recipe.includes('name="spec.kind"'));
+  assert(/<option selected value="recipe"/.test(recipe));
+  assert(/name="spec.examples"[^>]*required/.test(recipe));
+  const app = form({ "spec.kind": "app" });
+  assert(/<option selected value="app"/.test(app));
+  for (const field of ["examples", "whenEmpty", "pieces"]) {
+    assert(!app.includes(`name="spec.${field}"`), field);
+  }
+  assert(app.includes('name="spec.criteria"'));
 });
 
 Deno.test("a step's command quotes an email the shell would break on", () => {
