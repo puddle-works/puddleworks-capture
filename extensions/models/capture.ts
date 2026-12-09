@@ -543,13 +543,18 @@ export const model = {
     },
     standInLock: {
       description:
-        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). The claim lapses at until: the turn's timeout plus 5 minutes. One saved without until lapses after 30 minutes.",
+        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). The claim lapses at until: the turn's timeout plus 5 minutes. One saved without until lapses after 30 minutes. seen, on a turn that answers a change recorded elsewhere, is what record_stand_in_turn notes in stand-in-seen-<id> once the turn is recorded.",
       schema: z.object({
         requestId: z.string(),
         held: z.boolean(),
         claim: z.string(),
         since: z.string(),
         until: z.string().optional(),
+        seen: z.object({
+          requestId: z.string(),
+          status: z.string(),
+          routerTests: z.number().int(),
+        }).optional(),
       }),
       lifetime: "1d",
       garbageCollection: 2,
@@ -1365,7 +1370,7 @@ export const model = {
         }),
     },
     record_stand_in_turn: change(
-      "Record a stand-in agent's turn: its comments and questions, and the builder agent's draft, proposal or revision. It joins the request first if it isn't on it. Refused unless the rule gives it the turn, as for stand_in_prompt. It can never agree, ask for changes, resolve questions, record builds or router tests, withdraw, or close a duplicate.",
+      "Record a stand-in agent's turn: its comments and questions, and the builder agent's draft, proposal or revision. It joins the request first if it isn't on it. Refused unless the rule gives it the turn, as for stand_in_prompt. It can never agree, ask for changes, resolve questions, record builds or router tests, withdraw, or close a duplicate. On a turn the Capture app brought in for a change recorded elsewhere, it also notes that change as seen (stand-in-seen-<id>).",
       "Recorded a stand-in turn on",
       withId.extend({
         point: point.describe(
@@ -1375,7 +1380,25 @@ export const model = {
           "{ messages: [{ kind: comment | question, body }], specification?, propose?, revisionReason? }, as an object or JSON text.",
         ),
       }),
-      (s, who, a) => s.recordStandInTurn(who, a.id, a.turn, a.point),
+      async (s, who, a, context, store) => {
+        const stored = await s.recordStandInTurn(who, a.id, a.turn, a.point);
+        // A turn the Capture app brought in for a change recorded elsewhere
+        // has answered it: the app notes the change as seen only now (#71).
+        const name = `stand-in-lock-${stored.request.id}`;
+        const held = await context.readResource(name);
+        if (held?.seen && lockHeld(held, new Date())) {
+          store.add(
+            await context.writeResource(
+              "standInSeen",
+              `stand-in-seen-${stored.request.id}`,
+              held.seen as Record<string, unknown>,
+            ),
+          );
+          const { seen: _seen, ...rest } = held;
+          store.add(await context.writeResource("standInLock", name, rest));
+        }
+        return stored;
+      },
     ),
     record_review: change(
       "Record a review of the specification up for agreement: each finding becomes a question, the verdict a decision, and a major revision or not_safe asks for changes. Only a reviewer on the request can.",
@@ -1595,7 +1618,7 @@ export const model = {
         "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
         "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, " +
         "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
-        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
+        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
         "principal must be someone in the people list.",
       arguments: z.object({
         principal: z.string().max(300).describe(
@@ -1619,13 +1642,17 @@ export const model = {
           // As Slack's sync, after every step: a revision or failed router
           // test since the last look comes first, then the step's own point.
           let changed: DiscussionPoint | null = null;
+          // What to note as seen: now, unless a turn answers the change,
+          // when record_stand_in_turn notes it (#71).
+          let seenNow:
+            | { requestId: string; status: string; routerTests: number }
+            | null = null;
           if (agent && args.id) {
             const stored = await services.get(person.email, args.id);
             const { request } = stored;
-            const name = `stand-in-seen-${request.id}`;
-            const seen = await context.readResource(name) as
-              | StandInSeen
-              | null;
+            const seen = await context.readResource(
+              `stand-in-seen-${request.id}`,
+            ) as StandInSeen | null;
             if (seen || (request.status !== "draft" && !isClosed(request))) {
               changed = changedSince(seen, request);
               const now = {
@@ -1637,9 +1664,7 @@ export const model = {
                 seen?.status !== now.status ||
                 seen.routerTests !== now.routerTests
               ) {
-                store.add(
-                  await context.writeResource("standInSeen", name, now),
-                );
+                seenNow = now;
               }
             }
           }
@@ -1672,6 +1697,19 @@ export const model = {
             }
           }
           const due = next !== null && !busy;
+          // A change a turn answers counts as seen once that turn is
+          // recorded, so one whose turn fails or can't start yet is still
+          // due at the next look.
+          const answersChange = changed !== null && next !== null;
+          if (seenNow && !answersChange) {
+            store.add(
+              await context.writeResource(
+                "standInSeen",
+                `stand-in-seen-${seenNow.requestId}`,
+                seenNow,
+              ),
+            );
+          }
           const turnTimeoutMs = context.globalArgs.standInTurnMinutes * 60_000;
           store.add(
             await context.writeResource(
@@ -1701,6 +1739,7 @@ export const model = {
                   claim: lock,
                   since: since.toISOString(),
                   until: lockUntil(since, turnTimeoutMs),
+                  ...(answersChange && seenNow ? { seen: seenNow } : {}),
                 },
               ),
             );
@@ -1749,9 +1788,11 @@ export const model = {
             );
             return;
           }
+          // A change its turn didn't answer stays unseen (#71).
+          const { seen: _seen, ...rest } = held;
           store.add(
             await context.writeResource("standInLock", name, {
-              ...held,
+              ...rest,
               held: false,
             }),
           );

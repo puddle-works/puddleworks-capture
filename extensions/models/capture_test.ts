@@ -1743,8 +1743,9 @@ describe("arguments given as JSON text", () => {
 
 // Olive is both requester and builder, signed in as user:alice, with both
 // stand-in agents listed and named, as the Slack app names them. `next` asks
-// app_stand_in after a step and frees the request again, so each step is
-// judged on its own.
+// app_stand_in after a step, records the stand-in's turn when one is due, as
+// the stand-in workflow does, unless `answered` is false, as when its agent
+// fails, and frees the request again, so each step is judged on its own.
 async function soloOwner(globalArgs: Record<string, unknown> = {}) {
   const { swamp, run } = setup({ ...STAND_INS, ...globalArgs });
   await run("add_person", {
@@ -1768,7 +1769,7 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     await app({ step: "submit", id });
     return id;
   };
-  const next = async (step: string, id: string) => {
+  const next = async (step: string, id: string, { answered = true } = {}) => {
     const out = await run("app_stand_in", {
       principal: "user:alice",
       step,
@@ -1777,6 +1778,14 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     const found = swamp.data(
       out.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!.name,
     )!;
+    if (found.due && answered) {
+      await run("record_stand_in_turn", {
+        as: found.standInAs,
+        id,
+        point: found.point,
+        turn: { messages: [{ kind: "comment", body: "Noted." }] },
+      });
+    }
     if (found.lock) {
       await run("app_stand_in_done", {
         principal: "user:alice",
@@ -1972,6 +1981,66 @@ describe("stand-in turns after the Capture app's steps", () => {
       point: "revision",
     });
     expect(await next("catchUp", id)).toMatchObject({ due: false });
+  });
+
+  it("brings a catch-up's stand-in in again until its turn is recorded, as when two are due at once", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    // An agreed request, first looked at by the app, then a failed router
+    // test recorded elsewhere.
+    const failedElsewhere = async (title: string) => {
+      const id = await raise(title);
+      await app({
+        step: "editSpecification",
+        id,
+        specification: JSON.stringify(goodSpec),
+      });
+      await app({ step: "propose", id });
+      await app({ step: "agree", id, version: 1 });
+      expect(await next("catchUp", id)).toMatchObject({ due: false });
+      const agreed = swamp.data(`request-${id}`)!;
+      await run("record_build_result", {
+        as: "olive@example.com",
+        result: JSON.stringify(releasingResult({
+          source: {
+            url: `http://127.0.0.1:3002/requests/${id}`,
+            version: 1,
+            specHash: (agreed.agreements as { specHash: string }[])[0]
+              .specHash,
+          },
+        })),
+      });
+      await run("record_router_test", {
+        as: "olive@example.com",
+        id,
+        version: "2026.10.23.1",
+        results: [{
+          phrase: "what should I order this week",
+          outcome: "not-answered",
+        }],
+      });
+      return id;
+    };
+    const first = await failedElsewhere("Stock counts");
+    const second = await failedElsewhere("Supplier invoices");
+    const routerTestTurn = {
+      due: true,
+      standInAs: "requester-agent@example.com",
+      point: "router_test",
+    };
+    // The app takes both catch-ups one after the other. The second turn's
+    // agent is still busy with the first, so its turn ends unrecorded.
+    expect(await next("catchUp", first)).toMatchObject(routerTestTurn);
+    expect(await next("catchUp", second, { answered: false })).toMatchObject(
+      routerTestTurn,
+    );
+    expect(await next("catchUp", first)).toMatchObject({ due: false });
+    // A later catch-up brings the second request's stand-in in again, and
+    // once its turn is recorded, not after that.
+    expect(await next("catchUp", second)).toMatchObject({
+      ...routerTestTurn,
+      id: second,
+    });
+    expect(await next("catchUp", second)).toMatchObject({ due: false });
   });
 
   it("brings in no stand-in on instances whose settings predate standInAgent", () => {
