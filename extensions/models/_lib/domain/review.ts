@@ -124,6 +124,8 @@ Do not design the solution. Do not write a plan. Review only.
 
 A good outcome specification says what is wanted, why, what done looks like and what must be respected. It does not say how to build it: no data shapes, algorithms, screens laid out field by field, libraries or file names, unless the requester truly needs one of those.
 
+Extensions to start from are listed apart from the rest: they are a hint for the builder, not a requirement, so don't flag them. Anywhere else, an extension, package, library or SDK to build on or with, or a name for what will be built, is how to build it: flag it, and say to move it to the extensions to start from. That holds except in a constraint that says why the requester must have it, such as "Must use @x/y because the platform team only supports it".
+
 Check:
 1. Altitude: does it say what, why and done, then stop? Flag design decisions that belong to the builder, and gaps where the builder would have to invent the requirement.
 2. Consistency: do the problem, outcome, scope, constraints and criteria agree with each other, using the same words for the same things?
@@ -183,6 +185,9 @@ ${bullets((c.recipe?.examples ?? []).map((e) => `${e.phrase} → ${e.answer}`))}
 
 When there is nothing to show:
 ${c.recipe?.whenEmpty || "Not said."}
+
+Extensions to start from (a hint for the builder, not a requirement):
+${bullets(c.recipe?.candidateExtensions ?? [])}
 
 Reads or writes:
 ${

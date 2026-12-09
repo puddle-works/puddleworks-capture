@@ -19,6 +19,7 @@ import {
   requireStandInTurn,
   resolveQuestion,
   reviseSpecification,
+  standInPrompt,
   startBuilding,
   submit,
   withdraw,
@@ -325,5 +326,29 @@ describe("stand-in agents", () => {
         )
       ),
     ).toBe("not_allowed");
+  });
+});
+
+describe("the builder agent's prompt", () => {
+  it("keeps an extension to build on out of the spec, in the extensions to start from", () => {
+    const prompt = standInPrompt(
+      soloDiscussing(),
+      builderAgent,
+      "clarify",
+      [],
+    );
+    expect(prompt).toMatch(
+      /Name an extension, package, library or SDK to build on only in recipe\.candidateExtensions, as a hint for the reuse check: no other field names one/,
+    );
+    expect(prompt).toMatch(
+      /When the request says to build on one \("should build on X"\), keep the need behind it in the specification and put X in candidateExtensions/,
+    );
+    expect(prompt).toMatch(
+      /Only when the requester truly must have it, such as a platform rule, does it go in constraints, with the reason/,
+    );
+    // The requester agent challenges it instead.
+    expect(
+      standInPrompt(soloDiscussing(), requesterAgent, "clarify", []),
+    ).toMatch(/an extension, package or library to build on/);
   });
 });

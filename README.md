@@ -195,6 +195,17 @@ an `int`, `repo` or `word`), and extensions to start from
 (`candidateExtensions`). It says what, not how. A spec can't be proposed until
 its recipe has at least one example and every example has an answer.
 
+`candidateExtensions` is the only place a spec names an extension, package or
+library to build on, and it is a hint for the builder's reuse check, not a
+requirement. The problem, outcome, scope, constraints and acceptance criteria
+don't name one, and nothing names what will be built: those are the builder's
+calls. When a request says "should build on @x/y", the draft keeps the need
+behind it and lists `@x/y` as an extension to start from. Only something the
+requester truly must have, such as a platform rule, goes in `constraints`, with
+the reason: "Must use @x/y because the platform team only supports it". The
+builder stand-in drafts this way, and the spec review flags anything else (see
+[ADR-0029](docs/adr/0029-specs-name-no-way-to-build.md)).
+
 A request raised with the phrase it was asked as (`create_request`'s `phrase`)
 keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
 recipe's first example and an `R1` acceptance criterion naming it. The phrase is
@@ -663,8 +674,10 @@ swamp workflow run @puddleworks/capture-review-spec --input id=12 \
 
 The workflow writes the review prompt (`review_prompt`, as `review-prompt-<id>`
 data), has the agent answer it with a verdict and findings in JSON, and records
-them (`record_review`). Each finding becomes a question on the request, and the
-verdict a decision:
+them (`record_review`). The reviewer sees the extensions to start from as a hint
+and flags an extension, package or library to build on named anywhere else,
+unless a constraint says why it is needed. Each finding becomes a question on
+the request, and the verdict a decision:
 
 | Verdict                        | What happens                                                                      |
 | ------------------------------ | --------------------------------------------------------------------------------- |
