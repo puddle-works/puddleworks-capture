@@ -30,7 +30,11 @@ const repoPath = z.string().min(1).refine(
   "must be relative to the repository root and stay inside it",
 );
 
-const packageName = z.string().regex(/^@[a-z0-9-]+\/[a-z0-9-]+$/);
+/**
+ * A registry package name: a scope, then one or more parts, such as
+ * `@puddleworks/capture` or `@swamp/aws/ec2`. No part is empty.
+ */
+const packageName = z.string().regex(/^@[a-z0-9-]+(\/[a-z0-9-]+)+$/);
 
 const example = z.object({
   phrase: z.string().trim().min(1).max(500),
