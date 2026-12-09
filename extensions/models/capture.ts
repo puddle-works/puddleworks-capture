@@ -1401,10 +1401,13 @@ export const model = {
 
     export_outcome_spec: {
       description:
-        "Export an agreed request again as outcome-spec/v1 (or Markdown). Agreeing already wrote the outcome spec; this records another export and leaves the request agreed.",
+        "Export an agreed request again as outcome-spec/v1 (or Markdown). Agreeing already wrote the outcome spec; this records another export and leaves the request agreed. With `out`, it also writes the document to that file, for a factory to read.",
       arguments: withId.extend({
         format: z.enum(EXPORT_FORMATS).default("outcome-spec/v1+json").describe(
           "The document's format.",
+        ),
+        out: z.string().min(1).optional().describe(
+          "A file to write the document to as well: a path relative to the repository, or in full. A file already there is replaced.",
         ),
       }),
       execute: (
@@ -1412,15 +1415,36 @@ export const model = {
           as?: string;
           id: string;
           format: (typeof EXPORT_FORMATS)[number];
+          out?: string;
         },
         context: CaptureContext,
       ) =>
         run(context, async (services, store) => {
+          // Checked first, so a refused path exports nothing.
+          if (
+            args.out && !args.out.startsWith("/") &&
+            args.out.split(/[\\/]/).includes("..")
+          ) {
+            throw new DomainError(
+              "invalid_input",
+              `${args.out} is outside the repository. Give a path in it, or a full path.`,
+            );
+          }
           const { stored, document } = await services.export(
             actingAs(args, context),
             args.id,
             args.format,
           );
+          if (args.out) {
+            await Deno.writeTextFile(
+              args.out.startsWith("/")
+                ? args.out
+                : `${context.repoDir}/${args.out}`,
+              typeof document === "string"
+                ? document
+                : `${JSON.stringify(document, null, 2)}\n`,
+            );
+          }
           // Named by id, as args.id may be the request's number.
           const { id, updatedAt: exportedAt } = stored.request;
           store.add(
@@ -1446,6 +1470,9 @@ export const model = {
             id,
             format: args.format,
           });
+          if (args.out) {
+            context.logger.info("Wrote it to {out}", { out: args.out });
+          }
         }),
     },
 
