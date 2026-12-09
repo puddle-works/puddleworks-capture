@@ -128,14 +128,14 @@ agents).
 
 As in the Slack app, a request shows each person the buttons for their steps:
 Submit, Propose (once the spec is ready), Agree, Ask for changes, Withdraw,
-Join, Edit spec and Record build, with Mark answered on open questions and a
-reply box. The list has **Raise a request**, which logs a draft. Agree names the
-version on screen, so a page left open can't agree to a newer one. Record build
-takes only the build result's JSON, for that request, or an https URL, never a
-path on the machine. Any other step Capture would allow is named, to take with
-`swamp behavior run`. The list shows the requests waiting on you, and **Recent
-changes** the latest Agreed, Building and Released, and failed router tests, as
-the Slack app posts them.
+Join, Edit spec, Start building and Record build, with Mark answered on open
+questions and a reply box. The list has **Raise a request**, which logs a draft.
+Agree names the version on screen, so a page left open can't agree to a newer
+one. Record build takes only the build result's JSON, for that request, or an
+https URL, never a path on the machine. Any other step Capture would allow is
+named, to take with `swamp behavior run`. The list shows the requests waiting on
+you, and **Recent changes** the latest Agreed, Building and Released, and failed
+router tests, as the Slack app posts them.
 
 On the local dashboard there is no login, so you choose who you are under
 **Viewing as**. That only shows your steps, with the `swamp behavior run`
@@ -690,8 +690,11 @@ step.
 - A reply in a request's thread is posted on the request as you.
 - Buttons are shown only to you, and only for steps Capture would let you take
   now: Submit, Propose, Agree, Ask for changes and Withdraw for the outcome
-  owner; Join, Edit spec and Record build for builders; Mark answered for open
-  questions.
+  owner; Join, Edit spec, Start building and Record build for builders; Mark
+  answered for open questions. Any other step Capture would let you take is
+  named under them, to take with `swamp behavior run`. Slack and the Capture app
+  take their buttons from one list of steps, so a step Capture gains can't be
+  left out of either.
 - Agreed, Building, Released and a failed router test are posted into the
   thread.
 - Each Slack user is matched by their Slack email to the people list, and every

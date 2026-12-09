@@ -6,16 +6,26 @@ import { dirname, join } from "@std/path";
 import {
   agreedRequest,
   builder,
+  discussingRequest,
   owner,
   stranger,
   T2,
 } from "../extensions/models/_lib/domain/test_fixtures.ts";
 import {
+  namedSteps,
+  offeredButtons,
   recentChanges,
   stepCommand,
   STEPS,
   stepsFor,
 } from "../extensions/apps/capture/src/steps.ts";
+import {
+  APP_STEPS,
+  type AppStep,
+  appStepCall,
+} from "../extensions/models/_lib/capture/app_steps.ts";
+import { SURFACE_STEPS } from "../extensions/models/_lib/capture/surface_steps.ts";
+import { readyToPropose } from "../extensions/models/_lib/domain/allowed.ts";
 import { catchUpsDue } from "../extensions/apps/capture/src/catch_up.ts";
 import { model as requestsModel } from "../extensions/models/capture.ts";
 import {
@@ -179,9 +189,79 @@ Deno.test("recent changes are announced moves and failed router tests", () => {
 
 Deno.test("each step names a method of the requests behavior", () => {
   const methods = Object.keys(requestsModel.methods);
-  const missing = Object.values(STEPS).map(([, method]) => method)
+  const missing = Object.values(STEPS).map(({ method }) => method)
     .filter((m) => !methods.includes(m));
   assertEquals(missing, []);
+});
+
+// Slack and the app take their steps from one list, so a step Capture allows
+// is offered or named on both, and each one offered is one the app can run.
+Deno.test("the app offers or names every step Capture allows, and can run each it offers", () => {
+  for (
+    const request of [discussingRequest(), agreedRequest(), {
+      ...agreedRequest(),
+      status: "building" as const,
+    }]
+  ) {
+    const stored = {
+      request,
+      version: 1,
+      idempotencyKeys: [],
+      before: null,
+      legacy: null,
+      number: 7,
+    };
+    for (const person of [owner, { ...builder, isBuilder: true }]) {
+      const offered = offeredButtons(stored, person);
+      const named = namedSteps(stored, person);
+      const left = stepsFor(stored, person).filter((a) =>
+        a !== "message" && !offered.includes(a) && !named.includes(a) &&
+        // Held back until it would be accepted.
+        (a !== "propose" || readyToPropose(request))
+      );
+      assertEquals(left, [], `${request.status}, ${person.name}`);
+      for (const step of offered) {
+        assert(APP_STEPS.includes(step as AppStep), step);
+        const call = appStepCall({
+          step: step as AppStep,
+          id: request.id,
+          version: 1,
+          note: "n",
+          reason: "r",
+          body: "b",
+          questionId: "",
+          result: `{"source":{"url":"https://c/requests/${request.id}"}}`,
+          specification: "{}",
+          title: "",
+          description: "",
+          currentProcess: "",
+          phrase: "",
+          idempotencyKey: "",
+        }, person.email);
+        assertEquals(call.method, SURFACE_STEPS[step].method);
+      }
+    }
+  }
+  assert(
+    offeredButtons({
+      request: agreedRequest(),
+      version: 1,
+      idempotencyKeys: [],
+      before: null,
+      legacy: null,
+      number: 7,
+    }, { ...builder, isBuilder: true }).includes("startBuilding"),
+  );
+});
+
+Deno.test("the app-step workflow takes exactly the app's steps", () => {
+  const workflow = Deno.readTextFileSync(
+    join(app, "../../../workflows/workflow-capture-app-step.yaml"),
+  );
+  const listed = /step:\s+type: string\s+enum:\s+((?:- \w+\s+)+)/.exec(
+    workflow,
+  )?.[1].split(/\s+/).filter((w) => w && w !== "-") ?? [];
+  assertEquals([...listed].sort(), [...APP_STEPS].sort());
 });
 
 Deno.test("a step's command quotes an email the shell would break on", () => {

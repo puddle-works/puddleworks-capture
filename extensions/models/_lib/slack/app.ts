@@ -5,6 +5,7 @@
 // would let them take. Every step runs a Capture method as the person
 // whose Slack email matches the people list, so Capture's rules decide.
 import {
+  type AllowedAction,
   allowedActions,
   can,
   canRead,
@@ -22,6 +23,12 @@ import {
   statusWords,
 } from "../domain/index.ts";
 import { appBuildResultProblem } from "../capture/build_result_input.ts";
+import {
+  BUTTON_STEPS,
+  commandOnly,
+  FORM_STEPS,
+  SURFACE_STEPS,
+} from "../capture/surface_steps.ts";
 import type { Stored } from "../capture/ports.ts";
 import type { SlackCall } from "./api.ts";
 import type { Envelope } from "./socket.ts";
@@ -83,26 +90,6 @@ export interface AppDeps {
   ) => Promise<void>;
   log: (message: string, props?: Record<string, unknown>) => void;
 }
-
-/** Buttons for Capture's steps, by allowedActions name. */
-const BUTTONS: Record<string, string> = {
-  submit: "Submit",
-  propose: "Propose",
-  agree: "Agree",
-  requestChanges: "Ask for changes",
-  withdraw: "Withdraw",
-  join: "Join",
-  editSpecification: "Edit spec",
-  recordBuildResult: "Record build",
-};
-
-/** Steps that take something typed first, so they open a modal. */
-const NEEDS_INPUT = new Set([
-  "requestChanges",
-  "withdraw",
-  "editSpecification",
-  "recordBuildResult",
-]);
 
 /** Status changes posted into the thread. */
 const ANNOUNCED: Record<string, string> = {
@@ -187,12 +174,14 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const { request } = stored;
     const latest = latestSpecification(request);
     const ready = readyToPropose(request);
-    const allowed = allowedActions(request, person).filter((a) =>
-      a in BUTTONS && (a !== "propose" || ready)
+    const steps = allowedActions(request, person);
+    const allowed = steps.filter((a) =>
+      BUTTON_STEPS.includes(a) && (a !== "propose" || ready)
     );
+    const named = steps.filter(commandOnly);
     const elements = allowed.map((a) => ({
       type: "button",
-      text: plain(BUTTONS[a]),
+      text: plain(SURFACE_STEPS[a].label),
       action_id: `capture:${a}`,
       // Agree names the version shown, so a stale button can't agree to a newer one.
       value: a === "agree" ? `${request.id}|${latest?.version}` : request.id,
@@ -209,13 +198,25 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         `${intro ? `${intro}\n` : ""}*${label(stored)}* is ${
           statusWords(request.status)
         }.${
-          elements.length === 0 && questions.length === 0
+          elements.length === 0 && questions.length === 0 &&
+            named.length === 0
             ? " There is nothing for you to do on it now."
             : ""
         }`,
       ),
     ];
     if (elements.length > 0) blocks.push({ type: "actions", elements });
+    if (named.length > 0) {
+      blocks.push({
+        type: "context",
+        elements: [{
+          type: "mrkdwn",
+          text: `Also yours, from the command line: ${
+            named.map((a) => SURFACE_STEPS[a].label).join(", ")
+          }.`,
+        }],
+      });
+    }
     for (const q of questions.slice(0, 10)) {
       blocks.push({
         type: "section",
@@ -520,7 +521,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const stored = await find(requestId);
     const { request } = stored;
     if (name === "actions") return showActions(user, stored, person);
-    if (NEEDS_INPUT.has(name)) {
+    if (FORM_STEPS.has(name)) {
       const meta = { requestId: request.id, user };
       if (name === "requestChanges") {
         return openModal(
@@ -570,16 +571,11 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         specBlocks(values, content?.effects?.kind),
       );
     }
-    const method: Record<string, string> = {
-      submit: "submit",
-      propose: "propose",
-      agree: "agree",
-      join: "join_request",
-    };
-    if (!method[name]) return;
+    const step = SURFACE_STEPS[name as AllowedAction];
+    if (step?.offer !== "button") return;
     await act(
       person,
-      method[name],
+      step.method,
       name === "agree" ? { version: Number(extra) || 0 } : {},
       request.id,
       // Agreeing, joining and proposing need no agent; submitting starts the talk.
@@ -596,7 +592,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
       user,
       await find(request.id),
       person,
-      `${BUTTONS[name]}: done.`,
+      `${step.label}: done.`,
     );
   }
 
