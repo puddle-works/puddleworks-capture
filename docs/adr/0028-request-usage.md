@@ -77,7 +77,11 @@ kind, rather than one number that hides the split.
   as the windows the thread gives. Time between requests counts for none
 - The workflows read `invocationId`, `model`, `tokens` and `invokedAt` from the
   agent behavior's output, as `@mgreten/cli-agent` writes them. A provider that
-  reports no tokens, such as Grok, fails the `record_usage` step, not the turn
+  reports no tokens records nothing for that run, so the totals undercount it.
+  Until 9 Dec 2026 (#84) it failed the `record_usage` step, and so the run;
+  since then the workflows pass what the agent left out as null, and
+  `record_usage` with no `tokens`, `models` or `ampUsage` records nothing and
+  says so
 - A failed agent run isn't recorded, though it may have spent tokens
 - Usage isn't in `capture-snapshot/v1`, so a move to another repository leaves
   it behind

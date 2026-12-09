@@ -73,6 +73,32 @@ Deno.test("a stand-in's turn passes its timeout to the agent", () => {
   );
 });
 
+// The agent contract (README, "Stand-in agents"): only parsedResponse is
+// sure to be there. swamp fails a step whose expression reads an output key
+// that isn't, so the usage step reads the rest only when the agent gave it.
+Deno.test("the stand-in and review workflows read only parsedResponse for sure", () => {
+  for (
+    const [file, step] of [["stand-in", "answer"], ["review-spec", "review"]]
+  ) {
+    const workflow = Deno.readTextFileSync(
+      join(app, `../../../workflows/workflow-capture-${file}.yaml`),
+    );
+    const outputs = [
+      ...workflow.matchAll(
+        new RegExp(`steps\\.${step}\\.outputs\\.(\\w+)(.{0,40})`, "g"),
+      ),
+    ];
+    assert(outputs.length > 0, file);
+    for (const [read, name] of outputs) {
+      if (name === "parsedResponse") continue;
+      const guarded = new RegExp(
+        `"\\$\\{\\{ has\\(steps\\.${step}\\.outputs\\.${name}\\) \\? steps\\.${step}\\.outputs\\.${name} : null \\}\\}"`,
+      );
+      assert(guarded.test(workflow), `${file}: ${read}`);
+    }
+  }
+});
+
 Deno.test("the app's page lets it connect to and load from no site", () => {
   const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/
     .exec(read("index.html"))?.[1] ?? "";

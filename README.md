@@ -637,9 +637,11 @@ saw the discussion makes a good second reader: it reads only the frozen spec and
 says what is missing, vague or can't be checked. The
 `@puddleworks/capture-review-spec` workflow runs one and puts what it found on
 the request. It is optional, and Capture doesn't depend on any agent: the
-repository brings its own agent behavior. `@mgreten/cli-agent` runs Claude Code,
-Codex, OpenCode, Gemini CLI, Amp, Grok or pi, so each repository picks its
-provider. The provider's CLI must be installed and signed in on the machine.
+repository brings its own agent behavior (see
+[What an agent behavior must do](#what-an-agent-behavior-must-do)).
+`@mgreten/cli-agent` runs Claude Code, Codex, OpenCode, Gemini CLI, Amp, Grok or
+pi, so each repository picks its provider. The provider's CLI must be installed
+and signed in on the machine.
 
 Set it up once:
 
@@ -676,6 +678,28 @@ reviewer on it, and a review of a version that is no longer up for agreement is
 refused. The review criteria follow the work-item lens of
 [`@atalanta/sdlc-review-lenses`](https://github.com/Atalanta/swamp-sdlc-review-lenses)
 (MIT), rewritten for outcome-spec fields.
+
+### What an agent behavior must do
+
+The spec review and the stand-in turns (below) work with any agent behavior that
+has an `invokeAndParse` method of this shape, such as `@mgreten/cli-agent` or
+Herdr's `@puddleworks/agent-exchange`:
+
+| `invokeAndParse`          | What Capture needs                                                                |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Takes `prompt`            | What the agent is asked                                                           |
+| Takes `tags`              | Labels for the run, such as `capture-request`                                     |
+| Takes `wallTimeoutMs`     | Stand-in turns only, and optional: stop the agent after this long                 |
+| Returns `parsedResponse`  | Required: the agent's answer as JSON, a review or a turn                          |
+| Returns `invocationId`    | Optional, with the three below: names the run, so its tokens are recorded (`ref`) |
+| Returns `model`, `tokens` | Optional: the model and its `{ input, output, cacheRead, cacheWrite }`            |
+| Returns `invokedAt`       | Optional: when the run began                                                      |
+
+An agent that returns only `parsedResponse` works: the review or turn is
+recorded, the usage step records nothing and says "The run reported no tokens",
+and the run succeeds. An agent that ignores `wallTimeoutMs` isn't stopped at the
+turn's time limit, so its turn can outlast its claim on the request (see
+Stand-in agents).
 
 ### Discuss requests in Slack
 
@@ -857,9 +881,9 @@ measure each request's own window; the time between requests counts for none.
 their agent's run themselves, as `cli-agent`, after it answers: its
 `invocationId`, `model`, `tokens` and `invokedAt`, as `@mgreten/cli-agent`
 writes them. That step is separate, so if it fails, the turn or review is still
-recorded. A provider that reports no tokens, such as Grok, fails it. Usage isn't
-carried in a `capture-snapshot/v1`. See
-[ADR-0028](docs/adr/0028-request-usage.md).
+recorded. An agent that reports no tokens, such as Herdr's or a Grok provider,
+records nothing there and the run still succeeds. Usage isn't carried in a
+`capture-snapshot/v1`. See [ADR-0028](docs/adr/0028-request-usage.md).
 
 ### Develop
 

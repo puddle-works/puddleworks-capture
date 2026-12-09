@@ -70,7 +70,8 @@ jobs:
       - name: record_usage
         description: >-
           Put the tokens the review spent on the request, beside it. Its own
-          step, so a failure here leaves the review recorded.
+          step, so a failure here leaves the review recorded. An agent that
+          reports no tokens leaves them out, and nothing is recorded.
         task:
           type: model_method
           modelIdOrName: capture
@@ -79,11 +80,11 @@ jobs:
             as: ${{ inputs.reviewerAs }}
             id: ${{ steps.read_spec.outputs.requestId }}
             source: cli-agent
-            ref: ${{ steps.review.outputs.invocationId }}
+            ref: "${{ has(steps.review.outputs.invocationId) ? steps.review.outputs.invocationId : null }}"
             purpose: spec review
-            model: ${{ steps.review.outputs.model }}
-            tokens: ${{ steps.review.outputs.tokens }}
-            startedAt: ${{ steps.review.outputs.invokedAt }}
+            model: "${{ has(steps.review.outputs.model) ? steps.review.outputs.model : null }}"
+            tokens: "${{ has(steps.review.outputs.tokens) ? steps.review.outputs.tokens : null }}"
+            startedAt: "${{ has(steps.review.outputs.invokedAt) ? steps.review.outputs.invokedAt : null }}"
         dependsOn:
           - step: review
             condition:
