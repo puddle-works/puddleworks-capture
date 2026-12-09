@@ -195,6 +195,15 @@ an `int`, `repo` or `word`), and extensions to start from
 (`candidateExtensions`). It says what, not how. A spec can't be proposed until
 its recipe has at least one example and every example has an answer.
 
+`whenEmpty` is the words the recipe shows, written exactly as they will appear:
+"Nothing needs ordering.", not "Says nothing needs ordering." It is compared
+word for word with what the published recipe shows (see the release rules under
+Record what was built), so a description of the answer can never be released.
+The spec form says so, the stand-ins are told so, and the spec review is asked
+to flag a `whenEmpty` that describes the answer. When one starts like a
+description ("Says…", "Shows…") or says "saying", Capture points that out to the
+reviewer.
+
 A request raised with the phrase it was asked as (`create_request`'s `phrase`)
 keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
 recipe's first example and an `R1` acceptance criterion naming it. The phrase is
@@ -413,10 +422,11 @@ come in. A recipe spec's is released when:
   has no examples, so it is revised first;
 - it is published, and its `recipe: { id, phrases, empty }`, copied from the
   recipe as published, has every agreed phrase exactly as written, and `empty`
-  is exactly the agreed `whenEmpty`. A build that published several recipes
-  lists them in `recipes` (2 to 20, each with its own `id`) in place of
-  `recipe`: every agreed phrase must be in some recipe's `phrases`, and every
-  recipe's `empty` must be the agreed `whenEmpty`. A spec with a blank
+  is the agreed `whenEmpty` word for word: the same characters, with no change
+  of case, spacing or punctuation. A build that published several recipes lists
+  them in `recipes` (2 to 20, each with its own `id`) in place of `recipe`:
+  every agreed phrase must be in some recipe's `phrases`, and every recipe's
+  `empty` must be the agreed `whenEmpty`, word for word. A spec with a blank
   `whenEmpty` can't be released until it says what the answer is when there is
   nothing to show;
 - the outcome owner's latest router test of the published version answered every
