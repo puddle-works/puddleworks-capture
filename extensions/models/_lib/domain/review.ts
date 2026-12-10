@@ -109,6 +109,16 @@ export function recordReview(
     : next;
 }
 
+/**
+ * Whether a whenEmpty reads as a description of the answer, such as "Says
+ * there is nothing to clean up.", rather than the words shown. A hint for
+ * the reviewer only: the release rule compares the words exactly.
+ */
+export function describesAnswer(whenEmpty: string): boolean {
+  return /^\s*(says|shows|tells|reports|explains|lists|returns|answers|replies|displays|states|lets|informs|mentions|outputs)\b/i
+    .test(whenEmpty) || /\bsaying\b/i.test(whenEmpty);
+}
+
 const bullets = (items: string[]) =>
   items.length === 0 ? "(none)" : items.map((s) => `- ${s}`).join("\n");
 
@@ -132,7 +142,7 @@ Check:
 5. Acceptance criteria: can each one be checked by someone who wasn't there, giving a yes or no? Prefer "given X, Y happens" to "works well".
 6. One reading: would ten builders understand the same outcome? Flag anything that could reasonably mean two different things.
 7. Assumptions: are they stated, and would a wrong one change what is built?
-8. Recipe: could someone who wasn't there tell, for each example phrase, whether an answer matches what the example says it shows? Does the recipe say what to answer when there is nothing to show?
+8. Recipe: could someone who wasn't there tell, for each example phrase, whether an answer matches what the example says it shows? Does the recipe say what to answer when there is nothing to show? That answer (whenEmpty) is the words the recipe shows, written exactly as they will appear: the published recipe must show them word for word, or the request is never released. Flag a whenEmpty that describes the answer, such as "Says there is nothing to clean up.", and give the words to show instead, such as "Nothing to clean up."
 9. Reads or writes: does it say whether the outcome only reads or also changes things? If it changes things, is each change named, and does anything in the spec change something it doesn't name?
 
 Answer with one JSON object and nothing else:
@@ -182,7 +192,11 @@ Recipe examples (phrase → answer):
 ${bullets((c.recipe?.examples ?? []).map((e) => `${e.phrase} → ${e.answer}`))}
 
 When there is nothing to show:
-${c.recipe?.whenEmpty || "Not said."}
+${c.recipe?.whenEmpty || "Not said."}${
+    c.recipe?.whenEmpty && describesAnswer(c.recipe.whenEmpty)
+      ? `\n\nCapture notes that whenEmpty, "${c.recipe.whenEmpty}", reads as a description of the answer, not the words shown. Raise it unless you are sure it is the exact text.`
+      : ""
+  }
 
 Reads or writes:
 ${
