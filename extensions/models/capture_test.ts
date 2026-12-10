@@ -2061,6 +2061,31 @@ describe("stand-in turns after the Capture app's steps", () => {
     expect(await next("catchUp", id)).toMatchObject({ due: false });
   });
 
+  it("runs a request's catch-up only for its owner, though others can see it", async () => {
+    const { swamp, run, raise } = await soloOwner();
+    await run("add_person", {
+      email: "bea@example.com",
+      name: "Bea Builder",
+      builder: "true",
+      principal: "user:bea",
+    });
+    const id = await raise("Stock counts");
+    const written = swamp.written.length;
+    for (const method of ["app_step", "app_stand_in"] as const) {
+      await expect.rejects(
+        run(method, { principal: "user:bea", step: "catchUp", id }),
+        expect.objectContaining({
+          message: expect.stringContaining(
+            "Only Olive Owner, the request's owner, runs its catch-up.",
+          ),
+        }),
+      );
+    }
+    expect(swamp.written.length).toBe(written);
+    // Bea can still see it, and app_stand_in still answers after her steps.
+    await run("app_stand_in", { principal: "user:bea", step: "reply", id });
+  });
+
   it("brings a catch-up's stand-in in again until its turn is recorded, as when two are due at once", async () => {
     const { swamp, run, app, raise, next } = await soloOwner();
     // An agreed request, first looked at by the app, then a failed router
