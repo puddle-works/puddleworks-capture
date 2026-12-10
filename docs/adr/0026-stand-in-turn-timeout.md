@@ -5,6 +5,13 @@
 Accepted (2026-12-03). Mark chose C1BC (c), a turn with its own timeout or a
 renewed claim, and then (b): the timeout as a Capture setting.
 
+A change is proposed (2026-12-10, issue #84), and is accepted when Mark merges
+it. Mark first chose a claim of 1 hour plus 5 minutes, held to the workflow's
+`maxWallClock` (CLM (a)). Swamp turned out not to stop a run at that tag, and
+the Capture app can't give a run a deadline through serve. Mark then chose CLM2
+(a): the claim stays the turn's own limit plus 5 minutes, and a stand-in agent
+must honour `wallTimeoutMs`. The changes are marked "Proposed change" below.
+
 ## Context
 
 When one person is both requester and builder, the Capture app brings in a
@@ -37,7 +44,13 @@ the agent's step, and no step runs beside it to renew the claim.
   turn may start. Claims saved before this have no `until` and still lapse after
   30 minutes.
 - Both workflows' `maxWallClock` tag becomes `1h`, the longest a turn and its
-  steps can take.
+  steps can take. (Proposed change: swamp 20261124.144210.0 and
+  20261209.004622.0 don't stop a run at this tag, so it only records the intent.
+  A run tagged `10s` with a 30-second step ran to the end and succeeded.)
+- (Proposed change, CLM2 (a).) The claim stays the turn's own limit plus 5
+  minutes. A stand-in agent must stop at the `wallTimeoutMs` it is given; the
+  README says so in the agent contract. `@mgreten/cli-agent` and
+  `@puddleworks/agent-exchange` both do.
 - The README no longer asks for serve's `--max-run-duration`.
 
 ## Consequences
@@ -56,3 +69,6 @@ the agent's step, and no step runs beside it to renew the claim.
   is 60 minutes and the claim needs its margin
 - Slack's turns use the workflow's 25 minutes, not `standInTurnMinutes`, since
   the Slack behavior has its own settings
+- (Proposed change.) Nothing but the agent stops a turn. An agent that ignores
+  `wallTimeoutMs` can still be running when its claim lapses, and a second turn
+  can then start on the request

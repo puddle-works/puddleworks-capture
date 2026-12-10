@@ -769,7 +769,7 @@ Herdr's `@puddleworks/agent-exchange`:
 | ------------------------- | --------------------------------------------------------------------------------- |
 | Takes `prompt`            | What the agent is asked                                                           |
 | Takes `tags`              | Labels for the run, such as `capture-request`                                     |
-| Takes `wallTimeoutMs`     | Stand-in turns only, and optional: stop the agent after this long                 |
+| Takes `wallTimeoutMs`     | Required for stand-in turns: stop the agent after this long                       |
 | Returns `parsedResponse`  | Required: the agent's answer as JSON, a review or a turn                          |
 | Returns `invocationId`    | Optional, with the three below: names the run, so its tokens are recorded (`ref`) |
 | Returns `model`, `tokens` | Optional: the model and its `{ input, output, cacheRead, cacheWrite }`            |
@@ -777,9 +777,11 @@ Herdr's `@puddleworks/agent-exchange`:
 
 An agent that returns only `parsedResponse` works: the review or turn is
 recorded, the usage step records nothing and says "The run reported no tokens",
-and the run succeeds. An agent that ignores `wallTimeoutMs` isn't stopped at the
-turn's time limit, so its turn can outlast its claim on the request (see
-Stand-in agents).
+and the run succeeds. A stand-in agent must stop at `wallTimeoutMs`, as
+`@mgreten/cli-agent` and `@puddleworks/agent-exchange` do. Capture can't stop a
+turn itself: it holds the request only for the turn's time limit plus 5 minutes,
+so an agent that ignores the limit can still be running when another turn starts
+(see Stand-in agents). The review doesn't need it.
 
 ### Discuss requests in Slack
 
@@ -901,10 +903,12 @@ As in Slack, one turn the app brings in runs on a request at a time: a step
 taken while one is running brings in none. The turn holds the request in
 `stand-in-lock-<id>` and frees it when it ends, whether or not it succeeded. A
 run that never finishes, such as one serve stopped, holds it until the claim
-lapses: the turn's own time limit plus 5 minutes, so the agent has always been
-stopped before another turn can start. The lock is the app's own: it doesn't
-hold back the Slack app's turns, or a `@puddleworks/capture-stand-in` run
-started by hand.
+lapses: the turn's own time limit plus 5 minutes, so the agent has been stopped
+before another turn can start, as long as it honours `wallTimeoutMs`. Swamp
+doesn't stop a run at the workflows' `maxWallClock` tag, and the app can't give
+a run a deadline, so nothing else ends a turn. The lock is the app's own: it
+doesn't hold back the Slack app's turns, or a `@puddleworks/capture-stand-in`
+run started by hand.
 
 A revision or a failed router test recorded elsewhere, such as from Slack or the
 command line, also brings in a turn, as in Slack. Capture notes how far it has
