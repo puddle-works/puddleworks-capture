@@ -2,7 +2,7 @@
 // outcome spec, as an object, JSON text, a file path (relative to the
 // repository) or an https URL. This reads it, without checking it is one;
 // the service does that.
-import { DomainError } from "../domain/index.ts";
+import { DomainError, requestIdOf } from "../domain/index.ts";
 
 export interface JsonInputDeps {
   /** Where a relative path is read from. */
@@ -123,7 +123,7 @@ export function appBuildResultProblem(
     } catch {
       return "That build result isn't valid JSON.";
     }
-    return url.endsWith(`/requests/${requestId}`)
+    return requestIdOf(url) === requestId
       ? null
       : "That build result is for another request; record it from that request.";
   }
