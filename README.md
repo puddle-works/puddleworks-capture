@@ -278,7 +278,11 @@ spec.
 ### A spec for an app, not a recipe
 
 Some requests aren't answered by a phrase at all: a CRM, an AMI patcher, a
-compliance evidence pack. Their spec says `kind: app`:
+compliance evidence pack. Their spec says `kind: app`. Every request starts as a
+recipe. In Slack and the Capture app, choose **An app** under Kind in the spec
+form: the recipe fields disappear and aren't needed, and choosing **A recipe**
+brings them back. A recipe already written is kept when you switch to an app.
+From the command line:
 
 ```bash
 swamp behavior run capture edit_specification --input as=bea@example.com \
