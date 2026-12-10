@@ -21,34 +21,15 @@ import {
   specToFields,
 } from "../../../models/_lib/slack/spec_form.ts";
 import { formatTime } from "../../../models/_lib/web/page/words.ts";
+import {
+  BUTTON_STEPS,
+  commandOnly,
+  FORM_STEPS,
+  SURFACE_STEPS,
+} from "../../../models/_lib/capture/surface_steps.ts";
 
 /** Each step's name, its method, and whether it takes more inputs. */
-export const STEPS: Record<AllowedAction, [string, string, boolean]> = {
-  submit: ["Submit", "submit", false],
-  propose: ["Propose", "propose", false],
-  agree: ["Agree", "agree", true],
-  requestChanges: ["Ask for changes", "request_changes", false],
-  revise: ["Revise", "revise", false],
-  withdraw: ["Withdraw", "withdraw", false],
-  decline: ["Decline", "decline", true],
-  build: ["Build", "start_building", false],
-  release: ["Release", "record_build_result", true],
-  join: ["Join", "join_request", false],
-  editDetails: ["Edit details", "edit_details", true],
-  editSpecification: ["Edit spec", "edit_specification", true],
-  startBuilding: ["Start building", "start_building", false],
-  recordBuildResult: ["Record build", "record_build_result", true],
-  recordRouterTest: ["Record router test", "record_router_test", true],
-  recordAcceptanceTest: [
-    "Record acceptance test",
-    "record_acceptance_test",
-    true,
-  ],
-  export: ["Export", "export_outcome_spec", false],
-  message: ["Reply", "post_message", true],
-  invite: ["Invite", "invite", true],
-  transferOwnership: ["Transfer ownership", "transfer_ownership", true],
-};
+export const STEPS = SURFACE_STEPS;
 
 /**
  * Steps that wait on this person, for "Waiting on you": the request goes no
@@ -94,7 +75,7 @@ export function stepCommand(
   person: Person,
   action: AllowedAction,
 ): string {
-  const [, method, more] = STEPS[action];
+  const { method, inputs: more } = STEPS[action];
   // record_build_result finds the request from the result it is given.
   const id = method === "record_build_result"
     ? ""
@@ -170,26 +151,8 @@ export interface PanelState {
   flash: { text: string; error: boolean } | null;
 }
 
-/** The steps the Slack app offers as buttons; the rest stay commands. */
-const BUTTONS: readonly AllowedAction[] = [
-  "submit",
-  "propose",
-  "agree",
-  "requestChanges",
-  "withdraw",
-  "join",
-  "editSpecification",
-  "recordBuildResult",
-];
-
 /** Steps that take something typed first, so they open a form. */
-const NEEDS_INPUT = new Set([
-  "requestChanges",
-  "withdraw",
-  "editSpecification",
-  "recordBuildResult",
-  "raise",
-]);
+const NEEDS_INPUT = new Set([...FORM_STEPS, "raise"]);
 
 /** The buttons this person gets on the request, as the Slack app gives them. */
 export function offeredButtons(
@@ -198,8 +161,13 @@ export function offeredButtons(
 ): AllowedAction[] {
   const ready = readyToPropose(stored.request);
   return stepsFor(stored, person).filter((a) =>
-    BUTTONS.includes(a) && (a !== "propose" || ready)
+    BUTTON_STEPS.includes(a) && (a !== "propose" || ready)
   );
+}
+
+/** This person's steps on the request the app only names, with their commands. */
+export function namedSteps(stored: Stored, person: Person): AllowedAction[] {
+  return stepsFor(stored, person).filter(commandOnly);
 }
 
 type Send = (inputs: Record<string, string | number>, done: string) => void;
@@ -321,7 +289,7 @@ function stepForm(
         const v = (name: string) => String(data.get(name) ?? "");
         const name = step === "raise"
           ? "Raised"
-          : STEPS[step as AllowedAction][0];
+          : STEPS[step as AllowedAction].label;
         send({ step, id, ...read(v) }, `${name}: done.`);
       },
     },
@@ -376,13 +344,13 @@ function actionsFor(
         onClick: () =>
           NEEDS_INPUT.has(a) ? onOpen(state.open === a ? null : a) : send(
             a === "agree" ? { step: a, id, version: shown } : { step: a, id },
-            `${STEPS[a][0]}: done.`,
+            `${STEPS[a].label}: done.`,
           ),
       },
-      a === "agree" ? `Agree to version ${shown}` : STEPS[a][0],
+      a === "agree" ? `Agree to version ${shown}` : STEPS[a].label,
     )
   );
-  const others = allowed.filter((a) => !BUTTONS.includes(a) && a !== "message");
+  const others = namedSteps(stored, person);
   return h(
     Fragment,
     null,
@@ -440,7 +408,7 @@ function actionsFor(
         "p",
         { class: "app-more" },
         "Also yours, from the command line: ",
-        others.map((a) => STEPS[a][0]).join(", "),
+        others.map((a) => STEPS[a].label).join(", "),
         ".",
       ),
   );
@@ -546,7 +514,7 @@ export function StepsPanel(props: {
             h(
               "li",
               { key: a },
-              h("strong", null, STEPS[a][0]),
+              h("strong", null, STEPS[a].label),
               " ",
               h("code", null, stepCommand(behavior, current, viewer, a)),
             )
@@ -577,7 +545,7 @@ export function StepsPanel(props: {
               { key: w.s.request.id },
               h("a", { href: href(w.s) }, label(w.s)),
               ": ",
-              w.moves.map((a) => STEPS[a][0]).join(", "),
+              w.moves.map((a) => STEPS[a].label).join(", "),
             )
           ),
         ),
