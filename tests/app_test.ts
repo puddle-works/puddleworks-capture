@@ -80,7 +80,15 @@ Deno.test("a stand-in's turn passes its timeout to the agent", () => {
     join(app, "../../../workflows/workflow-capture-stand-in.yaml"),
   );
   const answer = workflow.slice(workflow.indexOf("- name: answer"));
-  assert(answer.includes("wallTimeoutMs: ${{ inputs.turnTimeoutMs }}"));
+  // The lower of Capture's limit and the agent's own wallTimeoutMs setting
+  // wins (#73); an agent without that setting gets Capture's.
+  const own = "model[inputs.agent].definition.globalArguments";
+  assert(
+    answer.includes(
+      `wallTimeoutMs: '\${{ "wallTimeoutMs" in ${own} && ${own}.wallTimeoutMs < inputs.turnTimeoutMs ? ${own}.wallTimeoutMs : inputs.turnTimeoutMs }}'`,
+    ),
+    answer,
+  );
   // Run by hand or from Slack, it gets the same 25 minutes as the default.
   assert(
     /turnTimeoutMs:\s+type: integer[\s\S]*?default: 1500000/.test(workflow),

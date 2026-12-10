@@ -11,7 +11,8 @@ description: >-
   agent input.
 version: 1
 tags:
-  # The agent is stopped at turnTimeoutMs, at most 55 minutes.
+  # The agent is stopped at turnTimeoutMs, at most 55 minutes, or sooner
+  # when its own wallTimeoutMs setting is lower.
   maxWallClock: "1h"
 inputs:
   type: object
@@ -40,7 +41,8 @@ inputs:
       type: integer
       description: >-
         How long the agent may take, in milliseconds; passed to it as
-        wallTimeoutMs. The Capture app passes the requests behavior's
+        wallTimeoutMs, unless the agent's own wallTimeoutMs setting is lower,
+        which then wins. The Capture app passes the requests behavior's
         standInTurnMinutes. Run by hand or from Slack: 25 minutes.
       default: 1500000
   required: [id, agent, standInAs]
@@ -65,7 +67,9 @@ jobs:
           methodName: invokeAndParse
           inputs:
             prompt: ${{ steps.prompt.outputs.prompt }}
-            wallTimeoutMs: ${{ inputs.turnTimeoutMs }}
+            # The lower of turnTimeoutMs and the agent's own wallTimeoutMs
+            # setting wins; an agent without that setting gets turnTimeoutMs.
+            wallTimeoutMs: '${{ "wallTimeoutMs" in model[inputs.agent].definition.globalArguments && model[inputs.agent].definition.globalArguments.wallTimeoutMs < inputs.turnTimeoutMs ? model[inputs.agent].definition.globalArguments.wallTimeoutMs : inputs.turnTimeoutMs }}'
             tags:
               capture-request: ${{ steps.prompt.outputs.requestId }}
               capture-stand-in: ${{ steps.prompt.outputs.standIn }}
