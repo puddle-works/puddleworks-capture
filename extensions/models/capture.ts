@@ -295,7 +295,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.06.2",
+  version: "2026.12.10.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -467,6 +467,12 @@ export const model = {
       toVersion: "2026.12.06.2",
       description:
         "record_usage and usage data: the model tokens each run spent on a request; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "export_outcome_spec out, test forms and the app step's testVersion and results, a catch-up counted as seen once its turn is recorded (seen on standInLock), the lower of standInTurnMinutes and the agent's own wallTimeoutMs, agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.06.2",
+  version: "2026.12.10.1",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -211,6 +211,12 @@ export const model = {
       toVersion: "2026.12.06.2",
       description:
         "Released with record_usage on the requests behavior; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "Router and acceptance test forms, the Kind choice in the spec form, Start building, and the lower of the workflow's turn limit and the agent's own wallTimeoutMs; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
