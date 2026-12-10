@@ -179,6 +179,33 @@ describe("the review prompt", () => {
     expect(prompt).toMatch(/Recipe: could someone who wasn't there/);
   });
 
+  it("lists the extensions to start from as a hint, and flags one named anywhere else unless a constraint says why", () => {
+    const r = reviewing();
+    const prompt = reviewPrompt({
+      ...r,
+      specifications: r.specifications.map((s) => ({
+        ...s,
+        content: {
+          ...s.content,
+          desiredOutcome: "A behavior built on @x/y that counts stock.",
+          recipe: { ...s.content.recipe!, candidateExtensions: ["@x/y"] },
+        },
+      })),
+    });
+    expect(prompt).toContain(
+      "Extensions to start from (a hint for the builder, not a requirement):\n- @x/y",
+    );
+    expect(prompt).toMatch(
+      /Anywhere else, an extension, package, library or SDK to build on or with, or a name for what will be built, is how to build it: flag it/,
+    );
+    expect(prompt).toMatch(
+      /except in a constraint that says why the requester must have it, such as "Must use @x\/y because the platform team only supports it"/,
+    );
+    expect(reviewPrompt(reviewing())).toContain(
+      "Extensions to start from (a hint for the builder, not a requirement):\n(none)",
+    );
+  });
+
   // A published recipe's empty answer must be the agreed whenEmpty word for
   // word, so a whenEmpty that describes the answer can never be released.
   it("asks for whenEmpty as the words shown, and points out one that describes them", () => {
