@@ -6,6 +6,7 @@ import {
   OutcomeSpecV1Schema,
   postMessage,
   specHashInput,
+  SpecificationContentSchema,
   toMarkdown,
   toOutcomeSpecV1,
 } from "./index.ts";
@@ -138,6 +139,25 @@ describe("outcome-spec/v1", () => {
     );
     expect(OutcomeSpecV1Schema.parse(example)).toEqual(example);
     expect(example.format).toBe(OUTCOME_SPEC_V1);
+  });
+
+  it("gives the example the hash of its own specification", async () => {
+    const example = OutcomeSpecV1Schema.parse(JSON.parse(
+      readFileSync(
+        new URL("./examples/outcome-spec-v1.example.json", import.meta.url),
+        "utf8",
+      ),
+    ));
+    // Only the content is hashed: not its version or change summary.
+    const content = SpecificationContentSchema.parse(example.specification);
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(specHashInput(content)),
+    );
+    expect(example.agreement.specHash).toBe(
+      [...new Uint8Array(digest)]
+        .map((b) => b.toString(16).padStart(2, "0")).join(""),
+    );
   });
 
   it("rejects a request link that isn't a URL", () => {
