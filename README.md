@@ -419,6 +419,12 @@ JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
 version's, so a build of something else is refused.
 
+Capture finds the request from the last `/requests/<id>` in `source.url`,
+whatever comes before it. So a result is still recorded after `appUrl` changes,
+say from the local viewer to a served address, and when a factory writes the
+host in lower case or leaves out the default port. A result for a request id
+that isn't here is refused in the same words as one you can't see.
+
 Once a build is published, the outcome owner installs that version on their
 desk, sends each agreed phrase through puddlerouter, and records what came back:
 
