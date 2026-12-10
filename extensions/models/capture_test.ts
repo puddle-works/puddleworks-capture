@@ -491,6 +491,27 @@ describe("@puddleworks/capture/requests", () => {
       }),
     );
     expect(usage()).toHaveLength(2);
+
+    // An agent that reports no tokens: Herdr's, whose output has none of
+    // them, so the workflows pass null, or a cli-agent provider that names
+    // its model but no tokens. Nothing is recorded, and the log says so.
+    const written = swamp.written.length;
+    for (const [ref, model] of [[null, null], ["inv-8", "grok-4"]]) {
+      await run("record_usage", {
+        as: "builder-agent@example.com",
+        id: "1",
+        source: "cli-agent",
+        ref,
+        purpose: "builder stand-in turn",
+        model,
+        tokens: null,
+        startedAt: null,
+      });
+      expect(swamp.written.length).toBe(written);
+      expect(swamp.logs.at(-1)).toBe(
+        `The run reported no tokens, so nothing was recorded on request #1 (${before.id})`,
+      );
+    }
   });
 
   it("refuses to act without knowing who for", async () => {

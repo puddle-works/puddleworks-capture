@@ -267,16 +267,23 @@ export function createServices(
      * person reporting must be able to read it. A stand-in agent reports its
      * own turn's usage, which decides nothing, so it may report on any
      * request. Nothing on the request changes; the caller keeps the record.
+     * A report with no tokens, from an agent that reports none, has no
+     * record.
      */
     async usage(
       as: string,
       id: string,
       report: UsageReport,
-    ): Promise<{ stored: Stored; record: UsageRecord }> {
+    ): Promise<{ stored: Stored; record: UsageRecord | null }> {
       const person = await actor(as, true);
       const stored = person.standIn ? await find(id) : await load(person, id);
       if (!stored) {
         throw new DomainError("not_found", "There is no such request.");
+      }
+      // A model with no tokens counts too, as cli-agent reports some providers.
+      const { tokens, models, ampUsage } = report;
+      if ([tokens, models, ampUsage].every((v) => v === undefined)) {
+        return { stored, record: null };
       }
       const parsed = UsageReportSchema.safeParse(report);
       if (!parsed.success) {

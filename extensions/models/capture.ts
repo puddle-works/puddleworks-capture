@@ -1242,21 +1242,21 @@ export const model = {
 
     record_usage: {
       description:
-        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
+        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). With none of them, as from an agent that reports no tokens, it records nothing and says so. The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
       arguments: withId.extend({
         source: z.string().describe(
           "What ran the model, in lower case: amp, cli-agent, or another such as dredge.",
         ),
-        ref: z.string().describe(
-          "The run, unique within the source: a cli-agent invocationId, or for Amp the thread and the start of the window, such as T-…@2026-12-06T09:00:00Z.",
+        ref: z.string().nullable().optional().describe(
+          "The run, unique within the source: a cli-agent invocationId, or for Amp the thread and the start of the window, such as T-…@2026-12-06T09:00:00Z. Needed with tokens; a workflow passes null when its agent reported none.",
         ),
         purpose: z.string().optional().describe(
           "What the run was for, such as builder stand-in turn or spec review.",
         ),
-        model: z.string().optional().describe(
+        model: z.string().nullable().optional().describe(
           "The model, with tokens: as a cli-agent invocation names it.",
         ),
-        tokens: jsonOr(z.unknown()).optional().describe(
+        tokens: jsonOr(z.unknown()).nullable().optional().describe(
           "A cli-agent invocation's tokens: { input, output, cacheRead, cacheWrite }, input counting cache reads.",
         ),
         models: jsonOr(z.unknown()).optional().describe(
@@ -1265,7 +1265,7 @@ export const model = {
         ampUsage: z.string().optional().describe(
           "The text amp threads usage <thread> --details --start … --end … printed for the time spent on this request.",
         ),
-        startedAt: z.string().optional().describe(
+        startedAt: z.string().nullable().optional().describe(
           "When the run began (ISO 8601). Taken from ampUsage's scope when left out.",
         ),
         spentAt: z.string().optional().describe(
@@ -1277,12 +1277,26 @@ export const model = {
         context: CaptureContext,
       ) =>
         run(context, async (services, store) => {
-          const { as: _, id: ref, ...report } = args;
+          // A workflow passes null for what its agent's output leaves out.
+          const { as: _, id: ref, ...given } = args;
+          const report = Object.fromEntries(
+            Object.entries(given).filter(([, v]) => v !== null),
+          );
           const { stored, record } = await services.usage(
             actingAs(args, context),
             ref,
             report as never,
           );
+          if (record === null) {
+            context.logger.info(
+              "The run reported no tokens, so nothing was recorded on request #{number} ({id})",
+              {
+                number: stored.number,
+                id: stored.request.id,
+              },
+            );
+            return;
+          }
           const key = (await sha256(`${record.source}\n${record.ref}`))
             .slice(0, 16);
           store.add(
