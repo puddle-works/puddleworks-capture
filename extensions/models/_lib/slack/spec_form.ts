@@ -71,6 +71,8 @@ export const FIELDS: Field[] = [
   {
     id: "whenEmpty",
     label: "When there is nothing to show (whenEmpty)",
+    hint:
+      "The words shown, exactly as they will appear, such as Nothing needs ordering. The published recipe must match them word for word.",
     multiline: true,
     optional: true,
     recipe: true,

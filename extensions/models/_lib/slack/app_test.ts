@@ -5,6 +5,8 @@ import { goodSpec } from "../domain/test_fixtures.ts";
 import { FakeSwamp } from "../capture/fake_swamp.ts";
 import { fromResource, toPerson } from "../capture/swamp_store.ts";
 import { model } from "../../capture.ts";
+import { allowedActions, readyToPropose } from "../domain/allowed.ts";
+import { SURFACE_STEPS } from "../capture/surface_steps.ts";
 import { CaptureRefusal, createApp, type ThreadRecord } from "./app.ts";
 
 const SLACK_EMAILS: Record<string, string> = {
@@ -272,7 +274,7 @@ describe("Capture in Slack", () => {
     await t.press("U_OLIVE", "agree", `${id}|1`);
     expect(t.threadPosts()).toContain("*Agreed* (version 1)");
     await t.press("U_BEA", "actions", id);
-    expect(t.buttons("U_BEA")).toEqual(["Record build"]);
+    expect(t.buttons("U_BEA")).toEqual(["Start building", "Record build"]);
     // A different builder means no stand-in joins.
     expect(t.standIns).toEqual([]);
   });
@@ -358,6 +360,51 @@ describe("Capture in Slack", () => {
     expect(spec.recipe).toBe(undefined);
     // With no recipe example, it can still be proposed.
     expect(t.buttons("U_BEA")).toContain("Propose");
+  });
+
+  it("offers or names every step Capture allows, at each point of a request", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    /** Steps Capture allows `user` that their last message neither offered nor named. */
+    const left = async (user: string, id: string) => {
+      await t.press(user, "actions", id);
+      const people = await t.read.people();
+      const person = people.find((p) => p.email === SLACK_EMAILS[user])!;
+      const stored = (await t.read.requests()).find((s) =>
+        s.request.id === id
+      )!;
+      const last = t.calls.findLast((c) =>
+        c.method === "chat.postEphemeral" && c.body.user === user
+      )!;
+      const shown = JSON.stringify(last.body.blocks);
+      return allowedActions(stored.request, person).filter((a) =>
+        // A reply in the thread is how Slack posts a message.
+        a !== "message" && !shown.includes(`"capture:${a}"`) &&
+        !shown.includes(SURFACE_STEPS[a].label) &&
+        // Held back until it would be accepted.
+        (a !== "propose" || readyToPropose(stored.request))
+      );
+    };
+    const { id } = await raised(t, "U_OLIVE");
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    await t.press("U_BEA", "join", id);
+    await t.send("U_BEA", "editSpecification", {
+      problemStatement: goodSpec.problemStatement,
+      desiredOutcome: goodSpec.desiredOutcome,
+      scopeIn: "Entering counts",
+      criteria: "AC1: A count takes under a minute",
+      examples: "what should I order this week => Each item to order",
+      whenEmpty: "Nothing needs ordering.",
+    }, { requestId: id });
+    await t.press("U_BEA", "propose", id);
+    await t.press("U_OLIVE", "agree", `${id}|1`);
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    expect(await left("U_BEA", id)).toEqual([]);
+    expect(t.buttons("U_BEA")).toContain("Start building");
+    await t.press("U_BEA", "startBuilding", id);
+    expect(t.threadPosts()).toContain("*Building*");
+    expect(await left("U_BEA", id)).toEqual([]);
   });
 
   it("posts a failed router test into the request's thread", async () => {

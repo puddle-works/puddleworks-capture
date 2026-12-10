@@ -13,12 +13,21 @@ import {
 } from "../extensions/models/_lib/domain/test_fixtures.ts";
 import { renderToString } from "npm:preact-render-to-string@6.8.2";
 import {
+  namedSteps,
+  offeredButtons,
   recentChanges,
   stepCommand,
   STEPS,
   stepsFor,
   StepsPanel,
 } from "../extensions/apps/capture/src/steps.ts";
+import {
+  APP_STEPS,
+  type AppStep,
+  appStepCall,
+} from "../extensions/models/_lib/capture/app_steps.ts";
+import { SURFACE_STEPS } from "../extensions/models/_lib/capture/surface_steps.ts";
+import { readyToPropose } from "../extensions/models/_lib/domain/allowed.ts";
 import { catchUpsDue } from "../extensions/apps/capture/src/catch_up.ts";
 import { model as requestsModel } from "../extensions/models/capture.ts";
 import {
@@ -74,6 +83,32 @@ Deno.test("a stand-in's turn passes its timeout to the agent", () => {
   assert(
     /turnTimeoutMs:\s+type: integer[\s\S]*?default: 1500000/.test(workflow),
   );
+});
+
+// The agent contract (README, "Stand-in agents"): only parsedResponse is
+// sure to be there. swamp fails a step whose expression reads an output key
+// that isn't, so the usage step reads the rest only when the agent gave it.
+Deno.test("the stand-in and review workflows read only parsedResponse for sure", () => {
+  for (
+    const [file, step] of [["stand-in", "answer"], ["review-spec", "review"]]
+  ) {
+    const workflow = Deno.readTextFileSync(
+      join(app, `../../../workflows/workflow-capture-${file}.yaml`),
+    );
+    const outputs = [
+      ...workflow.matchAll(
+        new RegExp(`steps\\.${step}\\.outputs\\.(\\w+)(.{0,40})`, "g"),
+      ),
+    ];
+    assert(outputs.length > 0, file);
+    for (const [read, name] of outputs) {
+      if (name === "parsedResponse") continue;
+      const guarded = new RegExp(
+        `"\\$\\{\\{ has\\(steps\\.${step}\\.outputs\\.${name}\\) \\? steps\\.${step}\\.outputs\\.${name} : null \\}\\}"`,
+      );
+      assert(guarded.test(workflow), `${file}: ${read}`);
+    }
+  }
 });
 
 Deno.test("the app's page lets it connect to and load from no site", () => {
@@ -182,7 +217,7 @@ Deno.test("recent changes are announced moves and failed router tests", () => {
 
 Deno.test("each step names a method of the requests behavior", () => {
   const methods = Object.keys(requestsModel.methods);
-  const missing = Object.values(STEPS).map(([, method]) => method)
+  const missing = Object.values(STEPS).map(({ method }) => method)
     .filter((m) => !methods.includes(m));
   assertEquals(missing, []);
 });
@@ -221,6 +256,76 @@ Deno.test("the spec form has a Kind choice, and an app hides the recipe fields",
     assert(!app.includes(`name="spec.${field}"`), field);
   }
   assert(app.includes('name="spec.criteria"'));
+});
+
+// Slack and the app take their steps from one list, so a step Capture allows
+// is offered or named on both, and each one offered is one the app can run.
+Deno.test("the app offers or names every step Capture allows, and can run each it offers", () => {
+  for (
+    const request of [discussingRequest(), agreedRequest(), {
+      ...agreedRequest(),
+      status: "building" as const,
+    }]
+  ) {
+    const stored = {
+      request,
+      version: 1,
+      idempotencyKeys: [],
+      before: null,
+      legacy: null,
+      number: 7,
+    };
+    for (const person of [owner, { ...builder, isBuilder: true }]) {
+      const offered = offeredButtons(stored, person);
+      const named = namedSteps(stored, person);
+      const left = stepsFor(stored, person).filter((a) =>
+        a !== "message" && !offered.includes(a) && !named.includes(a) &&
+        // Held back until it would be accepted.
+        (a !== "propose" || readyToPropose(request))
+      );
+      assertEquals(left, [], `${request.status}, ${person.name}`);
+      for (const step of offered) {
+        assert(APP_STEPS.includes(step as AppStep), step);
+        const call = appStepCall({
+          step: step as AppStep,
+          id: request.id,
+          version: 1,
+          note: "n",
+          reason: "r",
+          body: "b",
+          questionId: "",
+          result: `{"source":{"url":"https://c/requests/${request.id}"}}`,
+          specification: "{}",
+          title: "",
+          description: "",
+          currentProcess: "",
+          phrase: "",
+          idempotencyKey: "",
+        }, person.email);
+        assertEquals(call.method, SURFACE_STEPS[step].method);
+      }
+    }
+  }
+  assert(
+    offeredButtons({
+      request: agreedRequest(),
+      version: 1,
+      idempotencyKeys: [],
+      before: null,
+      legacy: null,
+      number: 7,
+    }, { ...builder, isBuilder: true }).includes("startBuilding"),
+  );
+});
+
+Deno.test("the app-step workflow takes exactly the app's steps", () => {
+  const workflow = Deno.readTextFileSync(
+    join(app, "../../../workflows/workflow-capture-app-step.yaml"),
+  );
+  const listed = /step:\s+type: string\s+enum:\s+((?:- \w+\s+)+)/.exec(
+    workflow,
+  )?.[1].split(/\s+/).filter((w) => w && w !== "-") ?? [];
+  assertEquals([...listed].sort(), [...APP_STEPS].sort());
 });
 
 Deno.test("a step's command quotes an email the shell would break on", () => {

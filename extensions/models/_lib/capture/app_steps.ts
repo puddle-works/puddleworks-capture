@@ -2,7 +2,8 @@
 // methods run as the person signed in to swamp serve. The app runs them
 // through the @puddleworks/capture-app-step workflow, which names that person
 // by the run's own login (run.initiatedBy), so nothing the app sends can say
-// who acts. These are the steps the Slack app offers, with its guards.
+// who acts. These are the steps the Slack app offers (SURFACE_STEPS), with
+// its guards.
 import {
   type DiscussionPoint,
   DomainError,
@@ -10,19 +11,13 @@ import {
   type Request,
 } from "../domain/index.ts";
 import { appBuildResultProblem } from "./build_result_input.ts";
+import { BUTTON_STEPS, SURFACE_STEPS } from "./surface_steps.ts";
 
 export const APP_STEPS = [
   "whoami",
   "raise",
   "reply",
-  "submit",
-  "propose",
-  "agree",
-  "requestChanges",
-  "withdraw",
-  "join",
-  "editSpecification",
-  "recordBuildResult",
+  ...BUTTON_STEPS,
   "resolveQuestion",
   "catchUp",
 ] as const;
@@ -176,10 +171,6 @@ export function appStepCall(
         method: "post_message",
         args: { ...on, kind: "comment", body: input.body },
       };
-    case "submit":
-      return { method: "submit", args: on };
-    case "propose":
-      return { method: "propose", args: on };
     case "agree":
       // The version on screen, so a page left open can't agree to a newer one.
       if (!(input.version >= 1)) {
@@ -193,8 +184,6 @@ export function appStepCall(
       };
     case "withdraw":
       return { method: "withdraw", args: { ...on, reason: input.reason } };
-    case "join":
-      return { method: "join_request", args: on };
     case "editSpecification":
       return {
         method: "edit_specification",
@@ -215,6 +204,11 @@ export function appStepCall(
         method: "resolve_question",
         args: { ...on, questionId: input.questionId },
       };
+  }
+  // A button that takes the step at once needs only the request.
+  const listed = SURFACE_STEPS[step as keyof typeof SURFACE_STEPS];
+  if (listed?.offer === "button" && !listed.inputs) {
+    return { method: listed.method, args: on };
   }
   return refuse(`${step} isn't a step the app takes.`);
 }

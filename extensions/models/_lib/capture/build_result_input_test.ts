@@ -2,9 +2,53 @@
 // or JSON given inline.
 import { describe, expect, it } from "../domain/test_bdd.ts";
 import { buildResult } from "../domain/test_fixtures.ts";
-import { readJsonInput } from "./build_result_input.ts";
+import { requestIdOf } from "../domain/index.ts";
+import { appBuildResultProblem, readJsonInput } from "./build_result_input.ts";
 
 const noFetch = () => Promise.reject(new Error("no network in this test"));
+
+describe("which request a build result is for", () => {
+  it("is the last /requests/<id> of its page, whatever comes before it", () => {
+    for (
+      const url of [
+        "http://127.0.0.1:3002/requests/r-1",
+        "https://capture.example.com/requests/r-1",
+        "https://Capture.example.com:443/requests/r-1/",
+        "https://capture.example.com/team/requests/r-1?tab=build#latest",
+      ]
+    ) {
+      expect(requestIdOf(url)).toBe("r-1");
+    }
+    for (
+      const url of [
+        "https://elsewhere.example/r/1",
+        "https://capture.example.com/requests/",
+        "https://capture.example.com/requests/r-1/edit",
+        "not a url",
+      ]
+    ) {
+      expect(requestIdOf(url)).toBe(null);
+    }
+  });
+
+  it("is the same for the app's check as for recording it", () => {
+    const typed = (url: string) => JSON.stringify({ source: { url } });
+    expect(
+      appBuildResultProblem(
+        typed("https://capture.example.com/requests/r-1?tab=build"),
+        "r-1",
+      ),
+    ).toBe(null);
+    expect(
+      appBuildResultProblem(
+        typed("https://capture.example.com/requests/r-1/edit"),
+        "r-1",
+      ),
+    ).toBe(
+      "That build result is for another request; record it from that request.",
+    );
+  });
+});
 
 describe("reading a build result to record", () => {
   it("takes an object as it is, and JSON text given inline", async () => {

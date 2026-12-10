@@ -8,11 +8,12 @@ import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
 
-function setup(globalArgs: Record<string, unknown> = {}) {
+function setup(globalArgs: Record<string, unknown> = {}, repoDir?: string) {
   const swamp = new FakeSwamp();
   // No registry search unless a test asks for one, so none runs swamp.
   const context = swamp.context(
     model.globalArguments.parse({ searchRegistry: false, ...globalArgs }),
+    repoDir,
   );
   async function run(method: MethodName, input: Record<string, unknown> = {}) {
     const m = model.methods[method];
@@ -490,6 +491,27 @@ describe("@puddleworks/capture/requests", () => {
       }),
     );
     expect(usage()).toHaveLength(2);
+
+    // An agent that reports no tokens: Herdr's, whose output has none of
+    // them, so the workflows pass null, or a cli-agent provider that names
+    // its model but no tokens. Nothing is recorded, and the log says so.
+    const written = swamp.written.length;
+    for (const [ref, model] of [[null, null], ["inv-8", "grok-4"]]) {
+      await run("record_usage", {
+        as: "builder-agent@example.com",
+        id: "1",
+        source: "cli-agent",
+        ref,
+        purpose: "builder stand-in turn",
+        model,
+        tokens: null,
+        startedAt: null,
+      });
+      expect(swamp.written.length).toBe(written);
+      expect(swamp.logs.at(-1)).toBe(
+        `The run reported no tokens, so nothing was recorded on request #1 (${before.id})`,
+      );
+    }
   });
 
   it("refuses to act without knowing who for", async () => {
@@ -548,6 +570,62 @@ describe("@puddleworks/capture/requests", () => {
       requestId: id,
       format: "markdown",
     });
+  });
+
+  it("writes the outcome spec to a file for a factory, inside the repository or by full path", async () => {
+    const root = await Deno.makeTempDir();
+    const repo = `${root}/repo`;
+    await Deno.mkdir(`${repo}/handoff`, { recursive: true });
+    try {
+      const { swamp, run } = setup({}, repo);
+      await people(run);
+      const created = await run("create_request", {
+        as: "olive@example.com",
+        title: "Stock counts",
+        description: "",
+      });
+      const id = String(swamp.data(created.dataHandles[0].name)!.id);
+      const olive = { as: "olive@example.com", id };
+      const bea = { as: "bea@example.com", id };
+      await run("submit", olive);
+      await run("join_request", bea);
+      await run("edit_specification", {
+        ...bea,
+        specification: JSON.stringify(goodSpec),
+      });
+      await run("propose", bea);
+      await run("agree", { ...olive, version: "1" });
+      const agreed = swamp.data(`request-${id}`)!.agreements as {
+        specHash: string;
+      }[];
+
+      await run("export_outcome_spec", { ...bea, out: "handoff/spec.json" });
+      const doc = JSON.parse(
+        await Deno.readTextFile(`${repo}/handoff/spec.json`),
+      );
+      expect(doc.format).toBe("puddleworks.dev/outcome-spec/v1");
+      expect(doc.agreement.specHash).toBe(agreed[0].specHash);
+      expect(doc).toEqual(swamp.data(`outcome-spec-${id}`));
+
+      await run("export_outcome_spec", {
+        ...bea,
+        format: "markdown",
+        out: `${root}/spec.md`,
+      });
+      expect(await Deno.readTextFile(`${root}/spec.md`)).toBe(
+        swamp.data(`outcome-spec-md-${id}`)!.markdown,
+      );
+
+      await expect.rejects(
+        run("export_outcome_spec", { ...bea, out: "../outside.json" }),
+        expect.objectContaining({
+          message: expect.stringContaining("outside the repository"),
+        }),
+      );
+      await expect.rejects(Deno.stat(`${root}/outside.json`));
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
   });
 
   it("takes the app's steps as the person a swamp login is, and no one else", async () => {
@@ -1743,8 +1821,9 @@ describe("arguments given as JSON text", () => {
 
 // Olive is both requester and builder, signed in as user:alice, with both
 // stand-in agents listed and named, as the Slack app names them. `next` asks
-// app_stand_in after a step and frees the request again, so each step is
-// judged on its own.
+// app_stand_in after a step, records the stand-in's turn when one is due, as
+// the stand-in workflow does, unless `answered` is false, as when its agent
+// fails, and frees the request again, so each step is judged on its own.
 async function soloOwner(globalArgs: Record<string, unknown> = {}) {
   const { swamp, run } = setup({ ...STAND_INS, ...globalArgs });
   await run("add_person", {
@@ -1768,7 +1847,7 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     await app({ step: "submit", id });
     return id;
   };
-  const next = async (step: string, id: string) => {
+  const next = async (step: string, id: string, { answered = true } = {}) => {
     const out = await run("app_stand_in", {
       principal: "user:alice",
       step,
@@ -1777,6 +1856,14 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     const found = swamp.data(
       out.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!.name,
     )!;
+    if (found.due && answered) {
+      await run("record_stand_in_turn", {
+        as: found.standInAs,
+        id,
+        point: found.point,
+        turn: { messages: [{ kind: "comment", body: "Noted." }] },
+      });
+    }
     if (found.lock) {
       await run("app_stand_in_done", {
         principal: "user:alice",
@@ -1972,6 +2059,66 @@ describe("stand-in turns after the Capture app's steps", () => {
       point: "revision",
     });
     expect(await next("catchUp", id)).toMatchObject({ due: false });
+  });
+
+  it("brings a catch-up's stand-in in again until its turn is recorded, as when two are due at once", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    // An agreed request, first looked at by the app, then a failed router
+    // test recorded elsewhere.
+    const failedElsewhere = async (title: string) => {
+      const id = await raise(title);
+      await app({
+        step: "editSpecification",
+        id,
+        specification: JSON.stringify(goodSpec),
+      });
+      await app({ step: "propose", id });
+      await app({ step: "agree", id, version: 1 });
+      expect(await next("catchUp", id)).toMatchObject({ due: false });
+      const agreed = swamp.data(`request-${id}`)!;
+      await run("record_build_result", {
+        as: "olive@example.com",
+        result: JSON.stringify(releasingResult({
+          source: {
+            url: `http://127.0.0.1:3002/requests/${id}`,
+            version: 1,
+            specHash: (agreed.agreements as { specHash: string }[])[0]
+              .specHash,
+          },
+        })),
+      });
+      await run("record_router_test", {
+        as: "olive@example.com",
+        id,
+        version: "2026.10.23.1",
+        results: [{
+          phrase: "what should I order this week",
+          outcome: "not-answered",
+        }],
+      });
+      return id;
+    };
+    const first = await failedElsewhere("Stock counts");
+    const second = await failedElsewhere("Supplier invoices");
+    const routerTestTurn = {
+      due: true,
+      standInAs: "requester-agent@example.com",
+      point: "router_test",
+    };
+    // The app takes both catch-ups one after the other. The second turn's
+    // agent is still busy with the first, so its turn ends unrecorded.
+    expect(await next("catchUp", first)).toMatchObject(routerTestTurn);
+    expect(await next("catchUp", second, { answered: false })).toMatchObject(
+      routerTestTurn,
+    );
+    expect(await next("catchUp", first)).toMatchObject({ due: false });
+    // A later catch-up brings the second request's stand-in in again, and
+    // once its turn is recorded, not after that.
+    expect(await next("catchUp", second)).toMatchObject({
+      ...routerTestTurn,
+      id: second,
+    });
+    expect(await next("catchUp", second)).toMatchObject({ due: false });
   });
 
   it("brings in no stand-in on instances whose settings predate standInAgent", () => {
