@@ -2061,6 +2061,21 @@ describe("stand-in turns after the Capture app's steps", () => {
     expect(await next("catchUp", id)).toMatchObject({ due: false });
   });
 
+  it("forgets how far it followed a request once the request closes", async () => {
+    const { swamp, app, raise, next } = await soloOwner();
+    const kept = await raise("Supplier invoices");
+    const id = await raise("Stock counts");
+    for (const r of [kept, id]) await next("catchUp", r);
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({ requestId: id });
+    await app({ step: "withdraw", id, reason: "Not needed." });
+    expect(swamp.data(`request-${id}`)).toMatchObject({ status: "withdrawn" });
+    expect(swamp.data(`stand-in-seen-${id}`)).toBe(undefined);
+    // Another request's record stays.
+    expect(swamp.data(`stand-in-seen-${kept}`)).toMatchObject({
+      requestId: kept,
+    });
+  });
+
   it("brings a catch-up's stand-in in again until its turn is recorded, as when two are due at once", async () => {
     const { swamp, run, app, raise, next } = await soloOwner();
     // An agreed request, first looked at by the app, then a failed router
