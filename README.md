@@ -128,14 +128,24 @@ agents).
 
 As in the Slack app, a request shows each person the buttons for their steps:
 Submit, Propose (once the spec is ready), Agree, Ask for changes, Withdraw,
-Join, Edit spec, Start building and Record build, with Mark answered on open
-questions and a reply box. The list has **Raise a request**, which logs a draft.
-Agree names the version on screen, so a page left open can't agree to a newer
-one. Record build takes only the build result's JSON, for that request, or an
-https URL, never a path on the machine. Any other step Capture would allow is
-named, to take with `swamp behavior run`. The list shows the requests waiting on
-you, and **Recent changes** the latest Agreed, Building and Released, and failed
-router tests, as the Slack app posts them.
+Join, Edit spec, Start building, Record build, and Record router test or Record
+acceptance test, with Mark answered on open questions and a reply box. The list
+has **Raise a request**, which logs a draft. Agree names the version on screen,
+so a page left open can't agree to a newer one. Record build takes only the
+build result's JSON, for that request, or an https URL, never a path on the
+machine. Any other step Capture would allow is named, to take with
+`swamp behavior run`. The list shows the requests waiting on you, and **Recent
+changes** the latest Agreed, Building and Released, and failed router tests, as
+the Slack app posts them.
+
+The outcome owner's test of a published build is a form, the same in Slack and
+the app. It has one line for each agreed example phrase (a recipe's router test)
+or acceptance criterion (an app's acceptance test). Each line needs an outcome
+before the test can be saved: answered, answered after a yes or not answered for
+a phrase, passed or failed for a criterion. A note is optional. The version
+tried starts as the one the build published, and you can change it. In Slack a
+form holds at most 49 lines; a longer test is recorded with `record_router_test`
+or `record_acceptance_test`.
 
 On the local dashboard there is no login, so you choose who you are under
 **Viewing as**. That only shows your steps, with the `swamp behavior run`
@@ -784,7 +794,8 @@ step.
 - A reply in a request's thread is posted on the request as you.
 - Buttons are shown only to you, and only for steps Capture would let you take
   now: Submit, Propose, Agree, Ask for changes and Withdraw for the outcome
-  owner; Join, Edit spec, Start building and Record build for builders; Mark
+  owner, and Record router test or Record acceptance test once a build is
+  published; Join, Edit spec, Start building and Record build for builders; Mark
   answered for open questions. Any other step Capture would let you take is
   named under them, to take with `swamp behavior run`. Slack and the Capture app
   take their buttons from one list of steps, so a step Capture gains can't be

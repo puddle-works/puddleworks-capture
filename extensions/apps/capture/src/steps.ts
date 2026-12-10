@@ -25,6 +25,10 @@ import {
 } from "../../../models/_lib/slack/spec_form.ts";
 import { formatTime } from "../../../models/_lib/web/page/words.ts";
 import {
+  ownerTestForm,
+  ownerTestResults,
+} from "../../../models/_lib/capture/test_form.ts";
+import {
   BUTTON_STEPS,
   commandOnly,
   FORM_STEPS,
@@ -245,6 +249,57 @@ function stepForm(
       }),
     ];
     read = (v) => ({ result: v("result") });
+  } else if (
+    (step === "recordRouterTest" || step === "recordAcceptanceTest") && stored
+  ) {
+    // One line per agreed phrase or criterion, as in Slack.
+    const form = ownerTestForm(stored.request);
+    label = "Record";
+    if (form) {
+      fields = [
+        field(state, "test.version", "Version tried", {
+          initial: form.version,
+          multiline: false,
+          required: true,
+        }),
+        ...form.lines.map((line, i) =>
+          h(
+            "fieldset",
+            { class: "app-test-line", key: `test.${i}` },
+            h("legend", null, line.text),
+            h(
+              "select",
+              {
+                name: `test.outcome.${i}`,
+                value: state.drafts[`test.outcome.${i}`] ?? "",
+                required: true,
+                "aria-label": `Outcome: ${line.text}`,
+              },
+              h("option", { value: "" }, "Choose an outcome"),
+              form.outcomes.map((o) =>
+                h("option", { key: o.value, value: o.value }, o.label)
+              ),
+            ),
+            h("input", {
+              name: `test.note.${i}`,
+              value: state.drafts[`test.note.${i}`] ?? "",
+              placeholder: "Note, if any",
+              "aria-label": `Note: ${line.text}`,
+            }),
+          )
+        ),
+      ];
+      read = (v) => ({
+        testVersion: v("test.version").trim(),
+        results: JSON.stringify(ownerTestResults(
+          form,
+          form.lines.map((_, i) => ({
+            outcome: v(`test.outcome.${i}`),
+            note: v(`test.note.${i}`),
+          })),
+        )),
+      });
+    }
   } else if (step === "editSpecification" && stored) {
     const content = latestSpecification(stored.request)?.content;
     const values = specToFields(content);
