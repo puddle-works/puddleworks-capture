@@ -8,11 +8,12 @@ import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
 
-function setup(globalArgs: Record<string, unknown> = {}) {
+function setup(globalArgs: Record<string, unknown> = {}, repoDir?: string) {
   const swamp = new FakeSwamp();
   // No registry search unless a test asks for one, so none runs swamp.
   const context = swamp.context(
     model.globalArguments.parse({ searchRegistry: false, ...globalArgs }),
+    repoDir,
   );
   async function run(method: MethodName, input: Record<string, unknown> = {}) {
     const m = model.methods[method];
@@ -548,6 +549,62 @@ describe("@puddleworks/capture/requests", () => {
       requestId: id,
       format: "markdown",
     });
+  });
+
+  it("writes the outcome spec to a file for a factory, inside the repository or by full path", async () => {
+    const root = await Deno.makeTempDir();
+    const repo = `${root}/repo`;
+    await Deno.mkdir(`${repo}/handoff`, { recursive: true });
+    try {
+      const { swamp, run } = setup({}, repo);
+      await people(run);
+      const created = await run("create_request", {
+        as: "olive@example.com",
+        title: "Stock counts",
+        description: "",
+      });
+      const id = String(swamp.data(created.dataHandles[0].name)!.id);
+      const olive = { as: "olive@example.com", id };
+      const bea = { as: "bea@example.com", id };
+      await run("submit", olive);
+      await run("join_request", bea);
+      await run("edit_specification", {
+        ...bea,
+        specification: JSON.stringify(goodSpec),
+      });
+      await run("propose", bea);
+      await run("agree", { ...olive, version: "1" });
+      const agreed = swamp.data(`request-${id}`)!.agreements as {
+        specHash: string;
+      }[];
+
+      await run("export_outcome_spec", { ...bea, out: "handoff/spec.json" });
+      const doc = JSON.parse(
+        await Deno.readTextFile(`${repo}/handoff/spec.json`),
+      );
+      expect(doc.format).toBe("puddleworks.dev/outcome-spec/v1");
+      expect(doc.agreement.specHash).toBe(agreed[0].specHash);
+      expect(doc).toEqual(swamp.data(`outcome-spec-${id}`));
+
+      await run("export_outcome_spec", {
+        ...bea,
+        format: "markdown",
+        out: `${root}/spec.md`,
+      });
+      expect(await Deno.readTextFile(`${root}/spec.md`)).toBe(
+        swamp.data(`outcome-spec-md-${id}`)!.markdown,
+      );
+
+      await expect.rejects(
+        run("export_outcome_spec", { ...bea, out: "../outside.json" }),
+        expect.objectContaining({
+          message: expect.stringContaining("outside the repository"),
+        }),
+      );
+      await expect.rejects(Deno.stat(`${root}/outside.json`));
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
   });
 
   it("takes the app's steps as the person a swamp login is, and no one else", async () => {

@@ -351,6 +351,56 @@ fields. The Markdown has a "Risk and size" section and one for each of the four
 that is set, and the page shows them with the spec. See
 [ADR-0023](docs/adr/0023-proportionate-define.md).
 
+### Hand an agreed spec to a factory
+
+Once a request is Agreed, a builder takes the agreed spec to whichever factory
+they use, and brings the result back. Any factory that reads
+[`outcome-spec/v1`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/outcome-spec.md)
+and writes
+[`build-result/v2`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/build-result-v2.md)
+works; the factory's own README says how to run it. In order:
+
+1. Join the request as a builder, if you haven't yet:
+
+   ```bash
+   swamp behavior run capture join_request --input id=12 --input as=bea@example.com
+   ```
+
+2. Write the agreed outcome spec to a file the factory can read. `out` is a path
+   relative to the repository, or a full path; a path that climbs out of the
+   repository with `..` is refused. Its folder must already exist, and a file
+   already there is replaced.
+
+   ```bash
+   swamp behavior run capture export_outcome_spec --input id=12 \
+     --input as=bea@example.com --input out=stock-counts.outcome-spec.json
+   ```
+
+   The file's `agreement.specHash` is the agreed version's hash. The factory
+   checks it against the spec and refuses a file where they differ, so hand it
+   the file as written.
+
+3. Mark the request Building as you start:
+
+   ```bash
+   swamp behavior run capture start_building --input id=12 --input as=bea@example.com
+   ```
+
+4. Build with the factory, giving it the file from step 2. It writes a build
+   result file.
+
+5. Record the result, with the full path of the file the factory wrote (see
+   [Record what was built](#record-what-was-built)):
+
+   ```bash
+   swamp behavior run capture record_build_result --input as=bea@example.com \
+     --input result=/full/path/to/stock-counts.build-result.json
+   ```
+
+The same steps written for a new team using Capture with a factory are tracked
+in
+[agent-exchange#13](https://github.com/puddle-works/agent-exchange/issues/13).
+
 ### Record what was built
 
 Agreed means ready to build. A factory builds from the outcome spec and writes a
