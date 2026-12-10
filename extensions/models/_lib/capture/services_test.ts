@@ -779,7 +779,49 @@ describe("build results", () => {
       expect.objectContaining({
         code: "invalid_input",
         message:
-          "The build result is for https://elsewhere.example/r/1, which isn't a request here: requests here are at http://127.0.0.1:3002/requests/<id>.",
+          "The build result is for https://elsewhere.example/r/1, which isn't a request page: requests here are at http://127.0.0.1:3002/requests/<id>.",
+      }),
+    );
+  });
+
+  it("finds the request from its page's last segment, whatever appUrl was or how the host is written", async () => {
+    const { store, services, id, result } = await agreed();
+    // The outcome spec was agreed at 127.0.0.1:3002; appUrl has moved since.
+    const moved = (appUrl: string) =>
+      createServices({
+        store,
+        clock: () => "2026-10-23T09:00:00.000Z",
+        newId: () => "new",
+        appUrl,
+      });
+    const served = moved("https://Capture.example.com:443");
+    expect((await served.recordBuildResult(BEA, result)).request.buildResults)
+      .toHaveLength(1);
+    // As a factory's new URL().href writes it: host lower-cased, no :443.
+    const rewritten = releasingResult({
+      ...result,
+      builtAt: "2026-10-23T10:00:00.000Z",
+      source: {
+        ...result.source,
+        url: `https://capture.example.com/requests/${id}`,
+      },
+    });
+    expect(
+      (await served.recordBuildResult(BEA, rewritten)).request.buildResults,
+    ).toHaveLength(2);
+    await expect.rejects(
+      services.recordBuildResult(BEA, {
+        ...result,
+        source: {
+          ...result.source,
+          url: "https://capture.example.com/requests/no-such-id",
+        },
+      }),
+      expect.objectContaining({
+        code: "not_found",
+        message: (await services.recordBuildResult(CAL, result).catch((e) =>
+          e
+        )).message,
       }),
     );
   });

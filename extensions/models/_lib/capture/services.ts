@@ -40,6 +40,7 @@ import {
   type Request,
   requestChanges,
   type RequestDetails,
+  requestIdOf,
   type RequestStatus,
   requireStandInTurn,
   resolveQuestion,
@@ -266,16 +267,23 @@ export function createServices(
      * person reporting must be able to read it. A stand-in agent reports its
      * own turn's usage, which decides nothing, so it may report on any
      * request. Nothing on the request changes; the caller keeps the record.
+     * A report with no tokens, from an agent that reports none, has no
+     * record.
      */
     async usage(
       as: string,
       id: string,
       report: UsageReport,
-    ): Promise<{ stored: Stored; record: UsageRecord }> {
+    ): Promise<{ stored: Stored; record: UsageRecord | null }> {
       const person = await actor(as, true);
       const stored = person.standIn ? await find(id) : await load(person, id);
       if (!stored) {
         throw new DomainError("not_found", "There is no such request.");
+      }
+      // A model with no tokens counts too, as cli-agent reports some providers.
+      const { tokens, models, ampUsage } = report;
+      if ([tokens, models, ampUsage].every((v) => v === undefined)) {
+        return { stored, record: null };
       }
       const parsed = UsageReportSchema.safeParse(report);
       if (!parsed.success) {
@@ -438,7 +446,11 @@ export function createServices(
         `capture:${id}`,
         at,
       );
-      const given = input.candidateExtensions ?? [];
+      // Trimmed as they will be stored, so one Search finds too isn't
+      // listed twice (#75).
+      const given = (input.candidateExtensions ?? []).map((name) =>
+        name.trim()
+      );
       // A name that can't be a candidate is left out, so nothing Search
       // answers stops the request being logged.
       const found = (search?.found ?? []).map((f) => f.name.trim())
@@ -878,14 +890,12 @@ export function createServices(
           "The build result has no source, so Capture can't tell which request it was built for.",
         );
       }
-      const pages = `${appUrl}/requests/`;
-      const id = result.source.url.startsWith(pages)
-        ? result.source.url.slice(pages.length)
-        : "";
-      if (!/^[^/?#]+$/.test(id)) {
+      // A request it can't find is answered as one the person can't see.
+      const id = requestIdOf(result.source.url);
+      if (id === null) {
         throw new DomainError(
           "invalid_input",
-          `The build result is for ${result.source.url}, which isn't a request here: requests here are at ${pages}<id>.`,
+          `The build result is for ${result.source.url}, which isn't a request page: requests here are at ${appUrl}/requests/<id>.`,
         );
       }
       return await mutate(

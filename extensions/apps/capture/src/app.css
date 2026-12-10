@@ -102,6 +102,30 @@
   padding: 6px 8px;
   font: inherit;
 }
+/* One line of an owner's test: what is tried, its outcome and a note. */
+.app-test-line {
+  display: grid;
+  grid-template-columns: minmax(10em, 14em) 1fr;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+.app-test-line legend {
+  float: left;
+  grid-column: 1 / -1;
+  padding: 0;
+}
+.app-test-line select,
+.app-test-line input {
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  border: 1px solid var(--color-border-hover);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
 .app-flash {
   margin: 8px 0;
   color: var(--color-text-secondary);

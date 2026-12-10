@@ -1,10 +1,12 @@
 // The Slack app against a fake Slack and the real Capture methods on a fake
 // swamp, so Capture's own rules decide every step.
 import { describe, expect, it } from "../domain/test_bdd.ts";
-import { goodSpec } from "../domain/test_fixtures.ts";
+import { goodSpec, releasingResult } from "../domain/test_fixtures.ts";
 import { FakeSwamp } from "../capture/fake_swamp.ts";
 import { fromResource, toPerson } from "../capture/swamp_store.ts";
 import { model } from "../../capture.ts";
+import { allowedActions, readyToPropose } from "../domain/allowed.ts";
+import { SURFACE_STEPS } from "../capture/surface_steps.ts";
 import { CaptureRefusal, createApp, type ThreadRecord } from "./app.ts";
 
 const SLACK_EMAILS: Record<string, string> = {
@@ -159,6 +161,7 @@ function setup() {
     swamp,
     app,
     calls,
+    capture,
     ran,
     read,
     threads,
@@ -272,9 +275,137 @@ describe("Capture in Slack", () => {
     await t.press("U_OLIVE", "agree", `${id}|1`);
     expect(t.threadPosts()).toContain("*Agreed* (version 1)");
     await t.press("U_BEA", "actions", id);
-    expect(t.buttons("U_BEA")).toEqual(["Record build"]);
+    expect(t.buttons("U_BEA")).toEqual(["Start building", "Record build"]);
     // A different builder means no stand-in joins.
     expect(t.standIns).toEqual([]);
+  });
+
+  it("switches a spec to an app in the spec form, hiding and not needing the recipe fields", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    const { id } = await raised(t, "U_OLIVE");
+    await t.press("U_BEA", "join", id);
+    await t.press("U_BEA", "editSpecification", id);
+    type Block = { block_id: string; element: { initial_option?: unknown } };
+    const opened = t.calls.findLast((c) => c.method === "views.open")!;
+    const view = opened.body.view as {
+      blocks: Block[];
+      private_metadata: string;
+    };
+    const ids = (blocks: Block[]) => blocks.map((b) => b.block_id);
+    // Every request starts as a recipe.
+    expect(view.blocks[0].block_id).toBe("kind");
+    expect(view.blocks[0].element.initial_option).toMatchObject({
+      value: "recipe",
+    });
+    expect(ids(view.blocks)).toContain("examples");
+    const state = {
+      values: {
+        kind: { "capture:specKind": { selected_option: { value: "app" } } },
+        problemStatement: { v: { value: goodSpec.problemStatement } },
+      },
+    };
+    await t.app.handle({
+      type: "interactive",
+      envelope_id: "e",
+      payload: {
+        type: "block_actions",
+        user: { id: "U_BEA" },
+        trigger_id: "t",
+        view: {
+          id: "V1",
+          hash: "h1",
+          callback_id: "capture:editSpecification",
+          private_metadata: view.private_metadata,
+          state,
+        },
+        actions: [{
+          action_id: "capture:specKind",
+          block_id: "kind",
+          selected_option: { value: "app" },
+        }],
+      },
+    });
+    const updated = t.calls.findLast((c) => c.method === "views.update")!;
+    expect(updated.body).toMatchObject({ view_id: "V1", hash: "h1" });
+    const shown = (updated.body.view as { blocks: Block[] }).blocks;
+    for (const recipe of ["examples", "whenEmpty", "pieces"]) {
+      expect(ids(shown).includes(recipe)).toBe(false);
+    }
+    expect(ids(shown)).toContain("criteria");
+    await t.app.handle({
+      type: "interactive",
+      envelope_id: "e",
+      payload: {
+        type: "view_submission",
+        user: { id: "U_BEA" },
+        view: {
+          id: "V1",
+          callback_id: "capture:editSpecification",
+          private_metadata: view.private_metadata,
+          state: {
+            values: {
+              ...state.values,
+              desiredOutcome: { v: { value: goodSpec.desiredOutcome } },
+              scopeIn: { v: { value: "Entering counts" } },
+              criteria: { v: { value: "AC1: A count takes under a minute" } },
+            },
+          },
+        },
+      },
+    });
+    const [stored] = await t.read.requests();
+    const spec = stored.request.specifications.at(-1)!.content;
+    expect(spec.kind).toBe("app");
+    expect(spec.recipe).toBe(undefined);
+    // With no recipe example, it can still be proposed.
+    expect(t.buttons("U_BEA")).toContain("Propose");
+  });
+
+  it("offers or names every step Capture allows, at each point of a request", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    /** Steps Capture allows `user` that their last message neither offered nor named. */
+    const left = async (user: string, id: string) => {
+      await t.press(user, "actions", id);
+      const people = await t.read.people();
+      const person = people.find((p) => p.email === SLACK_EMAILS[user])!;
+      const stored = (await t.read.requests()).find((s) =>
+        s.request.id === id
+      )!;
+      const last = t.calls.findLast((c) =>
+        c.method === "chat.postEphemeral" && c.body.user === user
+      )!;
+      const shown = JSON.stringify(last.body.blocks);
+      return allowedActions(stored.request, person).filter((a) =>
+        // A reply in the thread is how Slack posts a message.
+        a !== "message" && !shown.includes(`"capture:${a}"`) &&
+        !shown.includes(SURFACE_STEPS[a].label) &&
+        // Held back until it would be accepted.
+        (a !== "propose" || readyToPropose(stored.request))
+      );
+    };
+    const { id } = await raised(t, "U_OLIVE");
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    await t.press("U_BEA", "join", id);
+    await t.send("U_BEA", "editSpecification", {
+      problemStatement: goodSpec.problemStatement,
+      desiredOutcome: goodSpec.desiredOutcome,
+      scopeIn: "Entering counts",
+      criteria: "AC1: A count takes under a minute",
+      examples: "what should I order this week => Each item to order",
+      whenEmpty: "Nothing needs ordering.",
+    }, { requestId: id });
+    await t.press("U_BEA", "propose", id);
+    await t.press("U_OLIVE", "agree", `${id}|1`);
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    expect(await left("U_BEA", id)).toEqual([]);
+    expect(t.buttons("U_BEA")).toContain("Start building");
+    await t.press("U_BEA", "startBuilding", id);
+    expect(t.threadPosts()).toContain("*Building*");
+    expect(await left("U_BEA", id)).toEqual([]);
   });
 
   it("posts a failed router test into the request's thread", async () => {
@@ -430,6 +561,154 @@ describe("Capture in Slack", () => {
     const [stored] = await t.read.requests();
     expect(stored.request.status).toBe("ready_for_agreement");
     expect(t.lastSaid("U_OLIVE")).toContain("Version 1");
+  });
+
+  it("takes an app to Released in Slack alone, the acceptance test as one line per criterion", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    const { id } = await raised(t, "U_OLIVE");
+    await t.press("U_BEA", "join", id);
+    // An app spec, as the spec form's Kind choice saves it.
+    const { recipe: _, ...noRecipe } = goodSpec;
+    await t.capture("edit_specification", {
+      as: "bea@example.com",
+      id,
+      specification: { ...noRecipe, kind: "app" },
+    });
+    await t.press("U_BEA", "propose", id);
+    await t.press("U_OLIVE", "agree", `${id}|1`);
+    await t.press("U_BEA", "startBuilding", id);
+    const { examples: _e, recipe: _r, ...result } = releasingResult({
+      source: {
+        url: `http://127.0.0.1:3002/requests/${id}`,
+        version: 1,
+        specHash: (await t.read.requests())[0].request.agreements[0].specHash,
+      },
+    });
+    await t.send("U_BEA", "recordBuildResult", {
+      result: JSON.stringify(result),
+    }, { requestId: id });
+    await t.press("U_OLIVE", "actions", id);
+    expect(t.buttons("U_OLIVE")).toContain("Record acceptance test");
+
+    await t.press("U_OLIVE", "recordAcceptanceTest", id);
+    type Block = {
+      block_id: string;
+      optional?: boolean;
+      label: { text: string };
+      element: {
+        type: string;
+        initial_value?: string;
+        options?: { value: string }[];
+      };
+    };
+    const opened = t.calls.findLast((c) => c.method === "views.open")!;
+    const view = opened.body.view as {
+      callback_id: string;
+      blocks: Block[];
+      private_metadata: string;
+    };
+    expect(view.callback_id).toBe("capture:recordAcceptanceTest");
+    const byId = (bid: string) => view.blocks.find((b) => b.block_id === bid)!;
+    // The version starts as the latest published build's, and can be edited.
+    expect(byId("version").element).toMatchObject({
+      type: "plain_text_input",
+      initial_value: "2026.10.23.1",
+    });
+    // One line per criterion: an outcome it needs, and a note it doesn't.
+    goodSpec.acceptanceCriteria.forEach((c, i) => {
+      expect(byId(`outcome-${i}`).label.text).toBe(`${c.id}: ${c.text}`);
+      expect(byId(`outcome-${i}`).optional).toBe(false);
+      expect(byId(`outcome-${i}`).element.options!.map((o) => o.value))
+        .toEqual(["passed", "failed"]);
+      expect(byId(`note-${i}`).optional).toBe(true);
+    });
+    const submit = (outcomes: (string | null)[]) =>
+      t.app.handle({
+        type: "interactive",
+        envelope_id: "e",
+        payload: {
+          type: "view_submission",
+          user: { id: "U_OLIVE" },
+          view: {
+            id: "V1",
+            callback_id: view.callback_id,
+            private_metadata: view.private_metadata,
+            state: {
+              values: {
+                version: { v: { value: "2026.10.23.1" } },
+                ...Object.fromEntries(outcomes.flatMap((o, i) => [
+                  [`outcome-${i}`, {
+                    v: { selected_option: o ? { value: o } : null },
+                  }],
+                  [`note-${i}`, { v: { value: i === 0 ? "Took 40s" : "" } }],
+                ])),
+              },
+            },
+          },
+        },
+      });
+    // Every line needs an outcome before it is saved.
+    await submit(["passed", null]);
+    expect(t.lastSaid("U_OLIVE")).toContain("AC2");
+    expect((await t.read.requests())[0].request.status).toBe("building");
+    await submit(["passed", "passed"]);
+    const [stored] = await t.read.requests();
+    expect(stored.request.status).toBe("released");
+    expect(stored.request.acceptanceTests?.at(-1)?.results).toEqual([
+      { criterionId: "AC1", outcome: "passed", note: "Took 40s" },
+      { criterionId: "AC2", outcome: "passed", note: null },
+    ]);
+  });
+
+  it("records a router test as one line per agreed phrase, the version filled in", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    const { id } = await raised(t, "U_OLIVE");
+    await t.press("U_BEA", "join", id);
+    await t.capture("edit_specification", {
+      as: "bea@example.com",
+      id,
+      specification: goodSpec,
+    });
+    await t.press("U_BEA", "propose", id);
+    await t.press("U_OLIVE", "agree", `${id}|1`);
+    await t.send("U_BEA", "recordBuildResult", {
+      result: JSON.stringify(releasingResult({
+        source: {
+          url: `http://127.0.0.1:3002/requests/${id}`,
+          version: 1,
+          specHash: (await t.read.requests())[0].request.agreements[0]
+            .specHash,
+        },
+      })),
+    }, { requestId: id });
+    await t.press("U_OLIVE", "recordRouterTest", id);
+    const view = t.calls.findLast((c) => c.method === "views.open")!.body
+      .view as {
+        blocks: {
+          block_id: string;
+          label: { text: string };
+          element: { initial_value?: string; options?: { value: string }[] };
+        }[];
+      };
+    const phrases = goodSpec.recipe!.examples.map((e) => e.phrase);
+    expect(
+      view.blocks.filter((b) => b.block_id.startsWith("outcome-")).map((
+        b,
+      ) => b.label.text),
+    ).toEqual(phrases);
+    expect(view.blocks[0]).toMatchObject({
+      block_id: "version",
+      element: { initial_value: "2026.10.23.1" },
+    });
+    expect(view.blocks[1].element.options!.map((o) => o.value)).toEqual([
+      "answered",
+      "answered-after-yes",
+      "not-answered",
+    ]);
   });
 
   it("records a build only from JSON or an https URL, for the thread's request", async () => {

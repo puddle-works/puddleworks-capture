@@ -294,6 +294,33 @@ describe("stand-in agents", () => {
     expect(r.messages.at(-1)?.body).toContain("I couldn't propose it");
   });
 
+  // A published recipe's empty answer must be the agreed whenEmpty word for
+  // word, so both stand-ins treat it as the words shown, not a description.
+  it("tells both stand-ins whenEmpty is the words shown, word for word", () => {
+    for (const role of ["builder", "requester"] as const) {
+      const prompt = standInPrompt(
+        createRequest(
+          { id: "r-1", title: "Stock counts", initialDescription: "" },
+          builder,
+          T0,
+        ),
+        {
+          userId: `u-${role}-agent`,
+          name: `The ${role} agent`,
+          email: `${role}-agent@example.com`,
+          isBuilder: role === "builder",
+          standIn: role,
+        },
+        "recipe",
+        [],
+      );
+      expect(prompt).toContain(
+        "whenEmpty is the words the recipe shows when there is nothing to show, written exactly as they will appear",
+      );
+      expect(prompt.includes("say something useful")).toBe(false);
+    }
+  });
+
   it("can't be handed a request, invited, or join on its own", () => {
     expect(
       refused(() =>

@@ -30,7 +30,11 @@ const repoPath = z.string().min(1).refine(
   "must be relative to the repository root and stay inside it",
 );
 
-const packageName = z.string().regex(/^@[a-z0-9-]+\/[a-z0-9-]+$/);
+/**
+ * A registry package name: a scope, then one or more parts, such as
+ * `@puddleworks/capture` or `@swamp/aws/ec2`. No part is empty.
+ */
+const packageName = z.string().regex(/^@[a-z0-9-]+(\/[a-z0-9-]+)+$/);
 
 const example = z.object({
   phrase: z.string().trim().min(1).max(500),
@@ -163,4 +167,26 @@ export function parseBuildResult(
         : `${where}: ${issue.message}`;
     }),
   };
+}
+
+/**
+ * The request a build result's `source.url` names: the id in the last
+ * `/requests/<id>` of its path, whatever comes before it. That page's
+ * address can change, or be written another way, after the outcome spec is
+ * agreed; the result's version and spec hash show what it was built from.
+ */
+export function requestIdOf(url: string): string | null {
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const id = /\/requests\/([^/]+)\/?$/.exec(path)?.[1];
+  if (!id) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return null;
+  }
 }
