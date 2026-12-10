@@ -58,6 +58,8 @@ export const UsageReportSchema = z.object({
   purpose: z.string().trim().max(200).default(""),
   /** cli-agent's way: one model, and its invocation's `tokens`. */
   model: z.string().trim().min(1).max(100).optional(),
+  // Token counts, not secrets: marking them sensitive would vault the counts the page shows.
+  // swamp-quality-ignore credentials-sensitive-field
   tokens: z.looseObject({
     input: count.optional(),
     output: count.optional(),

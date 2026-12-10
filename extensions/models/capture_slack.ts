@@ -216,7 +216,9 @@ export const model = {
     {
       toVersion: "2026.12.10.1",
       description:
-        "Router and acceptance test forms, the Kind choice in the spec form, Start building, and the lower of the workflow's turn limit and the agent's own wallTimeoutMs; no settings changed",
+        "A stand-in turn now stops at the lower of the stand-in workflow's limit (25 minutes) and the agent behavior's own wallTimeoutMs, so an agent set lower stops sooner. " +
+        "Also: router and acceptance test forms, the Kind choice in the spec form, and Start building. " +
+        "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

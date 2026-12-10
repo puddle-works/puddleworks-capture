@@ -472,7 +472,10 @@ export const model = {
     {
       toVersion: "2026.12.10.1",
       description:
-        "export_outcome_spec out, test forms and the app step's testVersion and results, a catch-up counted as seen once its turn is recorded (seen on standInLock), the lower of standInTurnMinutes and the agent's own wallTimeoutMs, agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them; no settings changed",
+        "A stand-in turn now stops at the lower of standInTurnMinutes and the agent behavior's own wallTimeoutMs, so an agent set lower than Capture's limit stops sooner. " +
+        "record_usage run by hand with no tokens now records nothing and says so, where it used to be refused. " +
+        "Also: export_outcome_spec out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
+        "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -1267,6 +1270,8 @@ export const model = {
         model: z.string().nullable().optional().describe(
           "The model, with tokens: as a cli-agent invocation names it.",
         ),
+        // Token counts, not secrets: marking them sensitive would vault the counts the page shows.
+        // swamp-quality-ignore credentials-sensitive-field
         tokens: jsonOr(z.unknown()).nullable().optional().describe(
           "A cli-agent invocation's tokens: { input, output, cacheRead, cacheWrite }, input counting cache reads.",
         ),
