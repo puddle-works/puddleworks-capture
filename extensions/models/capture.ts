@@ -51,6 +51,7 @@ import {
   PRINCIPAL_PATTERN,
   releaseProblems,
   REQUEST_STATUSES,
+  requireSameRecorder,
   REVIEW_VERDICTS,
   ROLES,
   ROUTER_TEST_OUTCOMES,
@@ -1247,7 +1248,7 @@ export const model = {
 
     record_usage: {
       description:
-        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). With none of them, as from an agent that reports no tokens, it records nothing and says so. The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
+        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). With none of them, as from an agent that reports no tokens, it records nothing and says so. The same source and ref again replaces the record; only whoever recorded it may. Tokens with none of input, output, cacheRead or cacheWrite are refused. Anyone who can read the request may record, and a stand-in agent for its own turn: on a request it is on, or one where the rule gives it a turn now. The request itself doesn't change.",
       arguments: withId.extend({
         source: z.string().describe(
           "What ran the model, in lower case: amp, cli-agent, or another such as dredge.",
@@ -1304,13 +1305,9 @@ export const model = {
           }
           const key = (await sha256(`${record.source}\n${record.ref}`))
             .slice(0, 16);
-          store.add(
-            await context.writeResource(
-              "usage",
-              `usage-${record.requestId}-${key}`,
-              { ...record },
-            ),
-          );
+          const name = `usage-${record.requestId}-${key}`;
+          requireSameRecorder(await context.readResource(name), record);
+          store.add(await context.writeResource("usage", name, { ...record }));
           context.logger.info(
             "Recorded {tokens} tokens from {source} {ref} on request #{number} ({id})",
             {
