@@ -39,7 +39,10 @@ in to swamp serve.
 - While `standInAgent` is set, `app_stand_in` keeps `stand-in-seen-<id>` (status
   and router test count) and compares it on each call, as Slack's sync does. A
   revision or failed router test found that way takes the place of the step's
-  own point. The first look only notes where the request is.
+  own point. The first look only notes where the request is. (Since changed by
+  issue #71: a change a turn answers counts as seen only once
+  `record_stand_in_turn` records that turn, so one whose turn fails, such as on
+  a busy agent, is still due at the next look.)
 - The step workflow gains a `catchUp` step that takes no step of its own. The
   app runs it when one of the viewer's own one-person requests has moved on from
   what Capture noted. It tries each state once while the app is open, one run at

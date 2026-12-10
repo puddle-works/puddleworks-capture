@@ -87,6 +87,32 @@ Deno.test("a stand-in's turn passes its timeout to the agent", () => {
   );
 });
 
+// The agent contract (README, "Stand-in agents"): only parsedResponse is
+// sure to be there. swamp fails a step whose expression reads an output key
+// that isn't, so the usage step reads the rest only when the agent gave it.
+Deno.test("the stand-in and review workflows read only parsedResponse for sure", () => {
+  for (
+    const [file, step] of [["stand-in", "answer"], ["review-spec", "review"]]
+  ) {
+    const workflow = Deno.readTextFileSync(
+      join(app, `../../../workflows/workflow-capture-${file}.yaml`),
+    );
+    const outputs = [
+      ...workflow.matchAll(
+        new RegExp(`steps\\.${step}\\.outputs\\.(\\w+)(.{0,40})`, "g"),
+      ),
+    ];
+    assert(outputs.length > 0, file);
+    for (const [read, name] of outputs) {
+      if (name === "parsedResponse") continue;
+      const guarded = new RegExp(
+        `"\\$\\{\\{ has\\(steps\\.${step}\\.outputs\\.${name}\\) \\? steps\\.${step}\\.outputs\\.${name} : null \\}\\}"`,
+      );
+      assert(guarded.test(workflow), `${file}: ${read}`);
+    }
+  }
+});
+
 Deno.test("the app's page lets it connect to and load from no site", () => {
   const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]*)"/
     .exec(read("index.html"))?.[1] ?? "";
@@ -198,6 +224,42 @@ Deno.test("each step names a method of the requests behavior", () => {
   assertEquals(missing, []);
 });
 
+Deno.test("the spec form has a Kind choice, and an app hides the recipe fields", () => {
+  const request = discussingRequest();
+  const stored = {
+    request,
+    version: 1,
+    idempotencyKeys: [],
+    before: null,
+    legacy: null,
+    number: 7,
+  };
+  const form = (drafts: Record<string, string>) =>
+    renderToString(StepsPanel({
+      behavior: "capture",
+      requests: [stored],
+      people: [owner, builder],
+      current: stored,
+      acting: { kind: "signedIn", person: builder },
+      picked: null,
+      onViewer: () => {},
+      state: { open: "editSpecification", drafts, busy: false, flash: null },
+      send: () => {},
+      onOpen: () => {},
+      redraw: () => {},
+    }));
+  const recipe = form({});
+  assert(recipe.includes('name="spec.kind"'));
+  assert(/<option selected value="recipe"/.test(recipe));
+  assert(/name="spec.examples"[^>]*required/.test(recipe));
+  const app = form({ "spec.kind": "app" });
+  assert(/<option selected value="app"/.test(app));
+  for (const field of ["examples", "whenEmpty", "pieces"]) {
+    assert(!app.includes(`name="spec.${field}"`), field);
+  }
+  assert(app.includes('name="spec.criteria"'));
+});
+
 // Slack and the app take their steps from one list, so a step Capture allows
 // is offered or named on both, and each one offered is one the app can run.
 Deno.test("the app offers or names every step Capture allows, and can run each it offers", () => {
@@ -268,42 +330,6 @@ Deno.test("the app-step workflow takes exactly the app's steps", () => {
     workflow,
   )?.[1].split(/\s+/).filter((w) => w && w !== "-") ?? [];
   assertEquals([...listed].sort(), [...APP_STEPS].sort());
-});
-
-Deno.test("the spec form has a Kind choice, and an app hides the recipe fields", () => {
-  const request = discussingRequest();
-  const stored = {
-    request,
-    version: 1,
-    idempotencyKeys: [],
-    before: null,
-    legacy: null,
-    number: 7,
-  };
-  const form = (drafts: Record<string, string>) =>
-    renderToString(StepsPanel({
-      behavior: "capture",
-      requests: [stored],
-      people: [owner, builder],
-      current: stored,
-      acting: { kind: "signedIn", person: builder },
-      picked: null,
-      onViewer: () => {},
-      state: { open: "editSpecification", drafts, busy: false, flash: null },
-      send: () => {},
-      onOpen: () => {},
-      redraw: () => {},
-    }));
-  const recipe = form({});
-  assert(recipe.includes('name="spec.kind"'));
-  assert(/<option selected value="recipe"/.test(recipe));
-  assert(/name="spec.examples"[^>]*required/.test(recipe));
-  const app = form({ "spec.kind": "app" });
-  assert(/<option selected value="app"/.test(app));
-  for (const field of ["examples", "whenEmpty", "pieces"]) {
-    assert(!app.includes(`name="spec.${field}"`), field);
-  }
-  assert(app.includes('name="spec.criteria"'));
 });
 
 Deno.test("a step's command quotes an email the shell would break on", () => {

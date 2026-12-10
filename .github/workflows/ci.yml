@@ -31,8 +31,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # Capture reads the Factory's build-result/v1, so a test reads the
-      # Factory's own example. Its main, so a change there shows up here.
+      # Capture reads the Factory's build-result/v1, and the Factory reads
+      # Capture's outcome-spec/v1, so tests read the Factory's own examples.
+      # Its main, so a change there shows up here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: puddle-works/puddleworks-factory

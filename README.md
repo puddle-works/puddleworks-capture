@@ -205,6 +205,15 @@ an `int`, `repo` or `word`), and extensions to start from
 (`candidateExtensions`). It says what, not how. A spec can't be proposed until
 its recipe has at least one example and every example has an answer.
 
+`whenEmpty` is the words the recipe shows, written exactly as they will appear:
+"Nothing needs ordering.", not "Says nothing needs ordering." It is compared
+word for word with what the published recipe shows (see the release rules under
+Record what was built), so a description of the answer can never be released.
+The spec form says so, the stand-ins are told so, and the spec review is asked
+to flag a `whenEmpty` that describes the answer. When one starts like a
+description ("Says…", "Shows…") or says "saying", Capture points that out to the
+reviewer.
+
 A request raised with the phrase it was asked as (`create_request`'s `phrase`)
 keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
 recipe's first example and an `R1` acceptance criterion naming it. The phrase is
@@ -365,6 +374,56 @@ fields. The Markdown has a "Risk and size" section and one for each of the four
 that is set, and the page shows them with the spec. See
 [ADR-0023](docs/adr/0023-proportionate-define.md).
 
+### Hand an agreed spec to a factory
+
+Once a request is Agreed, a builder takes the agreed spec to whichever factory
+they use, and brings the result back. Any factory that reads
+[`outcome-spec/v1`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/outcome-spec.md)
+and writes
+[`build-result/v2`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/build-result-v2.md)
+works; the factory's own README says how to run it. In order:
+
+1. Join the request as a builder, if you haven't yet:
+
+   ```bash
+   swamp behavior run capture join_request --input id=12 --input as=bea@example.com
+   ```
+
+2. Write the agreed outcome spec to a file the factory can read. `out` is a path
+   relative to the repository, or a full path; a path that climbs out of the
+   repository with `..` is refused. Its folder must already exist, and a file
+   already there is replaced.
+
+   ```bash
+   swamp behavior run capture export_outcome_spec --input id=12 \
+     --input as=bea@example.com --input out=stock-counts.outcome-spec.json
+   ```
+
+   The file's `agreement.specHash` is the agreed version's hash. The factory
+   checks it against the spec and refuses a file where they differ, so hand it
+   the file as written.
+
+3. Mark the request Building as you start:
+
+   ```bash
+   swamp behavior run capture start_building --input id=12 --input as=bea@example.com
+   ```
+
+4. Build with the factory, giving it the file from step 2. It writes a build
+   result file.
+
+5. Record the result, with the full path of the file the factory wrote (see
+   [Record what was built](#record-what-was-built)):
+
+   ```bash
+   swamp behavior run capture record_build_result --input as=bea@example.com \
+     --input result=/full/path/to/stock-counts.build-result.json
+   ```
+
+The same steps written for a new team using Capture with a factory are tracked
+in
+[agent-exchange#13](https://github.com/puddle-works/agent-exchange/issues/13).
+
 ### Record what was built
 
 Agreed means ready to build. A factory builds from the outcome spec and writes a
@@ -382,6 +441,12 @@ swamp behavior run capture record_build_result --input as=bea@example.com \
 JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
 version's, so a build of something else is refused.
+
+Capture finds the request from the last `/requests/<id>` in `source.url`,
+whatever comes before it. So a result is still recorded after `appUrl` changes,
+say from the local viewer to a served address, and when a factory writes the
+host in lower case or leaves out the default port. A result for a request id
+that isn't here is refused in the same words as one you can't see.
 
 Once a build is published, the outcome owner installs that version on their
 desk, sends each agreed phrase through puddlerouter, and records what came back:
@@ -427,10 +492,11 @@ come in. A recipe spec's is released when:
   has no examples, so it is revised first;
 - it is published, and its `recipe: { id, phrases, empty }`, copied from the
   recipe as published, has every agreed phrase exactly as written, and `empty`
-  is exactly the agreed `whenEmpty`. A build that published several recipes
-  lists them in `recipes` (2 to 20, each with its own `id`) in place of
-  `recipe`: every agreed phrase must be in some recipe's `phrases`, and every
-  recipe's `empty` must be the agreed `whenEmpty`. A spec with a blank
+  is the agreed `whenEmpty` word for word: the same characters, with no change
+  of case, spacing or punctuation. A build that published several recipes lists
+  them in `recipes` (2 to 20, each with its own `id`) in place of `recipe`:
+  every agreed phrase must be in some recipe's `phrases`, and every recipe's
+  `empty` must be the agreed `whenEmpty`, word for word. A spec with a blank
   `whenEmpty` can't be released until it says what the answer is when there is
   nothing to show;
 - the outcome owner's latest router test of the published version answered every
@@ -651,9 +717,11 @@ saw the discussion makes a good second reader: it reads only the frozen spec and
 says what is missing, vague or can't be checked. The
 `@puddleworks/capture-review-spec` workflow runs one and puts what it found on
 the request. It is optional, and Capture doesn't depend on any agent: the
-repository brings its own agent behavior. `@mgreten/cli-agent` runs Claude Code,
-Codex, OpenCode, Gemini CLI, Amp, Grok or pi, so each repository picks its
-provider. The provider's CLI must be installed and signed in on the machine.
+repository brings its own agent behavior (see
+[What an agent behavior must do](#what-an-agent-behavior-must-do)).
+`@mgreten/cli-agent` runs Claude Code, Codex, OpenCode, Gemini CLI, Amp, Grok or
+pi, so each repository picks its provider. The provider's CLI must be installed
+and signed in on the machine.
 
 Set it up once:
 
@@ -690,6 +758,28 @@ reviewer on it, and a review of a version that is no longer up for agreement is
 refused. The review criteria follow the work-item lens of
 [`@atalanta/sdlc-review-lenses`](https://github.com/Atalanta/swamp-sdlc-review-lenses)
 (MIT), rewritten for outcome-spec fields.
+
+### What an agent behavior must do
+
+The spec review and the stand-in turns (below) work with any agent behavior that
+has an `invokeAndParse` method of this shape, such as `@mgreten/cli-agent` or
+Herdr's `@puddleworks/agent-exchange`:
+
+| `invokeAndParse`          | What Capture needs                                                                |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Takes `prompt`            | What the agent is asked                                                           |
+| Takes `tags`              | Labels for the run, such as `capture-request`                                     |
+| Takes `wallTimeoutMs`     | Stand-in turns only, and optional: stop the agent after this long                 |
+| Returns `parsedResponse`  | Required: the agent's answer as JSON, a review or a turn                          |
+| Returns `invocationId`    | Optional, with the three below: names the run, so its tokens are recorded (`ref`) |
+| Returns `model`, `tokens` | Optional: the model and its `{ input, output, cacheRead, cacheWrite }`            |
+| Returns `invokedAt`       | Optional: when the run began                                                      |
+
+An agent that returns only `parsedResponse` works: the review or turn is
+recorded, the usage step records nothing and says "The run reported no tokens",
+and the run succeeds. An agent that ignores `wallTimeoutMs` isn't stopped at the
+turn's time limit, so its turn can outlast its claim on the request (see
+Stand-in agents).
 
 ### Discuss requests in Slack
 
@@ -818,9 +908,14 @@ the app while `standInAgent` is set, and what happened before that brings in
 nothing. When one of your own one-person requests moves on from what Capture
 noted, your Capture app runs the step workflow's `catchUp` step, which takes no
 step itself; Capture brings in the requester agent for a new router test that
-didn't answer every phrase, or for a revision waiting for agreement, once. The
-app has to be open for this: Slack polls on its own, while the app runs only as
-the person viewing it, so it catches up when you next open it.
+didn't answer every phrase, or for a revision waiting for agreement. Capture
+counts the change as seen only once the stand-in's turn is recorded on the
+request. A turn that fails, such as one that waited too long for an agent busy
+with another request's turn, leaves the change unseen, so the next look brings
+the stand-in in again. The app tries each change once while it stays open, so it
+tries a failed turn again when the request changes again or you next open the
+app. The app has to be open for this: Slack polls on its own, while the app runs
+only as the person viewing it, so it catches up when you next open it.
 
 ```bash
 swamp extension pull @mgreten/cli-agent
@@ -875,9 +970,9 @@ measure each request's own window; the time between requests counts for none.
 their agent's run themselves, as `cli-agent`, after it answers: its
 `invocationId`, `model`, `tokens` and `invokedAt`, as `@mgreten/cli-agent`
 writes them. That step is separate, so if it fails, the turn or review is still
-recorded. A provider that reports no tokens, such as Grok, fails it. Usage isn't
-carried in a `capture-snapshot/v1`. See
-[ADR-0028](docs/adr/0028-request-usage.md).
+recorded. An agent that reports no tokens, such as Herdr's or a Grok provider,
+records nothing there and the run still succeeds. Usage isn't carried in a
+`capture-snapshot/v1`. See [ADR-0028](docs/adr/0028-request-usage.md).
 
 ### Develop
 

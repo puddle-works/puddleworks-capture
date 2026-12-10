@@ -179,6 +179,34 @@ describe("the review prompt", () => {
     expect(prompt).toMatch(/Recipe: could someone who wasn't there/);
   });
 
+  // A published recipe's empty answer must be the agreed whenEmpty word for
+  // word, so a whenEmpty that describes the answer can never be released.
+  it("asks for whenEmpty as the words shown, and points out one that describes them", () => {
+    const withEmpty = (whenEmpty: string) => {
+      const r = reviewing();
+      const spec = r.specifications.at(-1)!;
+      spec.content = {
+        ...spec.content,
+        recipe: { ...spec.content.recipe!, whenEmpty },
+      };
+      return reviewPrompt(r);
+    };
+    const words = withEmpty("Nothing needs ordering.");
+    expect(words).toContain("word for word");
+    expect(words.includes("reads as a description")).toBe(false);
+    for (
+      const description of [
+        "Says there is nothing to clean up.",
+        "The repository's name, saying it has no open issues.",
+        "shows that no stock is low",
+      ]
+    ) {
+      expect(withEmpty(description)).toContain(
+        `Capture notes that whenEmpty, "${description}", reads as a description of the answer, not the words shown.`,
+      );
+    }
+  });
+
   it("isn't given the discussion", () => {
     const r = reviewing();
     const prompt = reviewPrompt({

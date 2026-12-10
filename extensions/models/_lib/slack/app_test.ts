@@ -280,51 +280,6 @@ describe("Capture in Slack", () => {
     expect(t.standIns).toEqual([]);
   });
 
-  it("offers or names every step Capture allows, at each point of a request", async () => {
-    const t = setup();
-    await t.add({ email: "olive@example.com", name: "Olive Owner" });
-    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
-    /** Steps Capture allows `user` that their last message neither offered nor named. */
-    const left = async (user: string, id: string) => {
-      await t.press(user, "actions", id);
-      const people = await t.read.people();
-      const person = people.find((p) => p.email === SLACK_EMAILS[user])!;
-      const stored = (await t.read.requests()).find((s) =>
-        s.request.id === id
-      )!;
-      const last = t.calls.findLast((c) =>
-        c.method === "chat.postEphemeral" && c.body.user === user
-      )!;
-      const shown = JSON.stringify(last.body.blocks);
-      return allowedActions(stored.request, person).filter((a) =>
-        // A reply in the thread is how Slack posts a message.
-        a !== "message" && !shown.includes(`"capture:${a}"`) &&
-        !shown.includes(SURFACE_STEPS[a].label) &&
-        // Held back until it would be accepted.
-        (a !== "propose" || readyToPropose(stored.request))
-      );
-    };
-    const { id } = await raised(t, "U_OLIVE");
-    expect(await left("U_OLIVE", id)).toEqual([]);
-    await t.press("U_BEA", "join", id);
-    await t.send("U_BEA", "editSpecification", {
-      problemStatement: goodSpec.problemStatement,
-      desiredOutcome: goodSpec.desiredOutcome,
-      scopeIn: "Entering counts",
-      criteria: "AC1: A count takes under a minute",
-      examples: "what should I order this week => Each item to order",
-      whenEmpty: "Nothing needs ordering.",
-    }, { requestId: id });
-    await t.press("U_BEA", "propose", id);
-    await t.press("U_OLIVE", "agree", `${id}|1`);
-    expect(await left("U_OLIVE", id)).toEqual([]);
-    expect(await left("U_BEA", id)).toEqual([]);
-    expect(t.buttons("U_BEA")).toContain("Start building");
-    await t.press("U_BEA", "startBuilding", id);
-    expect(t.threadPosts()).toContain("*Building*");
-    expect(await left("U_BEA", id)).toEqual([]);
-  });
-
   it("switches a spec to an app in the spec form, hiding and not needing the recipe fields", async () => {
     const t = setup();
     await t.add({ email: "olive@example.com", name: "Olive Owner" });
@@ -406,6 +361,51 @@ describe("Capture in Slack", () => {
     expect(spec.recipe).toBe(undefined);
     // With no recipe example, it can still be proposed.
     expect(t.buttons("U_BEA")).toContain("Propose");
+  });
+
+  it("offers or names every step Capture allows, at each point of a request", async () => {
+    const t = setup();
+    await t.add({ email: "olive@example.com", name: "Olive Owner" });
+    await t.add({ email: "bea@example.com", name: "Bea", builder: "true" });
+    /** Steps Capture allows `user` that their last message neither offered nor named. */
+    const left = async (user: string, id: string) => {
+      await t.press(user, "actions", id);
+      const people = await t.read.people();
+      const person = people.find((p) => p.email === SLACK_EMAILS[user])!;
+      const stored = (await t.read.requests()).find((s) =>
+        s.request.id === id
+      )!;
+      const last = t.calls.findLast((c) =>
+        c.method === "chat.postEphemeral" && c.body.user === user
+      )!;
+      const shown = JSON.stringify(last.body.blocks);
+      return allowedActions(stored.request, person).filter((a) =>
+        // A reply in the thread is how Slack posts a message.
+        a !== "message" && !shown.includes(`"capture:${a}"`) &&
+        !shown.includes(SURFACE_STEPS[a].label) &&
+        // Held back until it would be accepted.
+        (a !== "propose" || readyToPropose(stored.request))
+      );
+    };
+    const { id } = await raised(t, "U_OLIVE");
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    await t.press("U_BEA", "join", id);
+    await t.send("U_BEA", "editSpecification", {
+      problemStatement: goodSpec.problemStatement,
+      desiredOutcome: goodSpec.desiredOutcome,
+      scopeIn: "Entering counts",
+      criteria: "AC1: A count takes under a minute",
+      examples: "what should I order this week => Each item to order",
+      whenEmpty: "Nothing needs ordering.",
+    }, { requestId: id });
+    await t.press("U_BEA", "propose", id);
+    await t.press("U_OLIVE", "agree", `${id}|1`);
+    expect(await left("U_OLIVE", id)).toEqual([]);
+    expect(await left("U_BEA", id)).toEqual([]);
+    expect(t.buttons("U_BEA")).toContain("Start building");
+    await t.press("U_BEA", "startBuilding", id);
+    expect(t.threadPosts()).toContain("*Building*");
+    expect(await left("U_BEA", id)).toEqual([]);
   });
 
   it("posts a failed router test into the request's thread", async () => {

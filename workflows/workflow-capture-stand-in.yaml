@@ -91,7 +91,8 @@ jobs:
       - name: record_usage
         description: >-
           Put the tokens the agent's run spent on the request, beside it. Its
-          own step, so a failure here leaves the turn recorded.
+          own step, so a failure here leaves the turn recorded. An agent that
+          reports no tokens leaves them out, and nothing is recorded.
         task:
           type: model_method
           modelIdOrName: capture
@@ -100,11 +101,11 @@ jobs:
             as: ${{ inputs.standInAs }}
             id: ${{ steps.prompt.outputs.requestId }}
             source: cli-agent
-            ref: ${{ steps.answer.outputs.invocationId }}
+            ref: "${{ has(steps.answer.outputs.invocationId) ? steps.answer.outputs.invocationId : null }}"
             purpose: stand-in turn
-            model: ${{ steps.answer.outputs.model }}
-            tokens: ${{ steps.answer.outputs.tokens }}
-            startedAt: ${{ steps.answer.outputs.invokedAt }}
+            model: "${{ has(steps.answer.outputs.model) ? steps.answer.outputs.model : null }}"
+            tokens: "${{ has(steps.answer.outputs.tokens) ? steps.answer.outputs.tokens : null }}"
+            startedAt: "${{ has(steps.answer.outputs.invokedAt) ? steps.answer.outputs.invokedAt : null }}"
         dependsOn:
           - step: answer
             condition:
