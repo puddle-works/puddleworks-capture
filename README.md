@@ -442,6 +442,11 @@ JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
 version's, so a build of something else is refused.
 
+An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
+follows up to 5 redirects itself and refuses one that leaves https before asking
+anything of it. An answer that isn't JSON is refused without quoting it. The
+same goes for the outcome spec `revise_specification` takes.
+
 Capture finds the request from the last `/requests/<id>` in `source.url`,
 whatever comes before it. So a result is still recorded after `appUrl` changes,
 say from the local viewer to a served address, and when a factory writes the

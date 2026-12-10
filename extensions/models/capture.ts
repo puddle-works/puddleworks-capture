@@ -1237,7 +1237,7 @@ export const model = {
           ...(a.outcomeSpec !== undefined && {
             outcomeSpec: await readJsonInput(a.outcomeSpec, {
               repoDir: context.repoDir,
-              fetch: (url) => globalThis.fetch(url),
+              fetch: (url, init) => globalThis.fetch(url, init),
             }, "outcome spec"),
           }),
           ...(a.basedOnVersion !== undefined &&
@@ -1532,7 +1532,7 @@ export const model = {
         run(context, async (services, store) => {
           const raw = await readJsonInput(args.result, {
             repoDir: context.repoDir,
-            fetch: (url) => globalThis.fetch(url),
+            fetch: (url, init) => globalThis.fetch(url, init),
           });
           const stored = await services.recordBuildResult(
             actingAs(args, context),
