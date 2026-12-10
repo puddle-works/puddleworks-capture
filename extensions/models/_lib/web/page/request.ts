@@ -103,7 +103,8 @@ function Request({ request: r }: {
         ),
       h("h3", null, "How it's done today"),
       h(Text, { value: r.currentProcess }),
-      r.registrySearch && h(RegistryHint, { search: r.registrySearch }),
+      r.registrySearch && r.registrySearch.setUp !== false &&
+        h(RegistryHint, { search: r.registrySearch }),
     ),
     h(People, { request: r }),
     h(Discussion, { request: r }),
