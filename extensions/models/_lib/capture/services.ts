@@ -55,6 +55,7 @@ import {
   specHashInput,
   type SpecificationContent,
   SpecificationContentSchema,
+  type SpecKind,
   standInPrompt,
   type StandInRole,
   standInRole,
@@ -90,6 +91,8 @@ export interface ServiceDeps {
    * candidates join the request's own. Absent: Search isn't asked.
    */
   search?: (text: string, ref: string, at: string) => Promise<RegistrySearch>;
+  /** The kind a new request's spec starts as. Absent: recipe. */
+  newSpecKind?: SpecKind;
 }
 
 /** Statuses a builder could still join a request in. */
@@ -138,7 +141,7 @@ function newestFirst(a: Stored, b: Stored): number {
 export type Services = ReturnType<typeof createServices>;
 
 export function createServices(
-  { store, clock, newId, appUrl, search: askSearch }: ServiceDeps,
+  { store, clock, newId, appUrl, search: askSearch, newSpecKind }: ServiceDeps,
 ) {
   async function personByEmail(email: string): Promise<Person | undefined> {
     const wanted = email.trim().toLowerCase();
@@ -505,6 +508,7 @@ export function createServices(
           email: person.email,
           sourceRef: idempotencyKey ?? null,
         },
+        newSpecKind,
       );
       const stored: Stored = {
         request: search ? { ...request, registrySearch: search } : request,

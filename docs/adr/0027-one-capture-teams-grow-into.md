@@ -167,6 +167,11 @@ as `write`).
   for an app.
 - Slack and the Capture app gain a "Record acceptance test" step for the outcome
   owner, so an app is released without the CLI.
+- Later (#131): a Capture used only as a requirements tracker, with no
+  puddlerouter, can set `newSpecKind: app` on the requests behavior, so its new
+  requests start as apps. The default stays `recipe`, so every request on a
+  desk that doesn't set it still starts as a recipe, as Mark decided. A request
+  raised with a phrase starts as a recipe either way.
 
 Rule: Capture. Any Capture uses it.
 

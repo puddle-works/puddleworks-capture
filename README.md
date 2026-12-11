@@ -335,7 +335,19 @@ spec.
 
 Some requests aren't answered by a phrase at all: a CRM, an AMI patcher, a
 compliance evidence pack. Their spec says `kind: app`. Every request starts as a
-recipe. In Slack and the Capture app, choose **An app** under Kind in the spec
+recipe unless the requests behavior's `newSpecKind` setting says `app`, which
+suits a Capture with no puddlerouter:
+
+```bash
+swamp behavior edit capture # set newSpecKind: app
+```
+
+With it, each new request starts with an app spec, so it is proposed on its
+acceptance criteria with no recipe. A request raised with a phrase, such as one
+puddlerouter logs, still starts as a recipe, because a recipe answers that
+phrase. Specs already written keep their kind.
+
+In Slack and the Capture app, choose **An app** under Kind in the spec
 form: the recipe fields disappear and aren't needed, and choosing **A recipe**
 brings them back. A recipe already written is kept when you switch to an app.
 From the command line:
