@@ -347,10 +347,10 @@ acceptance criteria with no recipe. A request raised with a phrase, such as one
 puddlerouter logs, still starts as a recipe, because a recipe answers that
 phrase. Specs already written keep their kind.
 
-In Slack and the Capture app, choose **An app** under Kind in the spec
-form: the recipe fields disappear and aren't needed, and choosing **A recipe**
-brings them back. A recipe already written is kept when you switch to an app.
-From the command line:
+In Slack and the Capture app, choose **An app** under Kind in the spec form: the
+recipe fields disappear and aren't needed, and choosing **A recipe** brings them
+back. A recipe already written is kept when you switch to an app. From the
+command line:
 
 ```bash
 swamp behavior run capture edit_specification --input as=bea@example.com \
