@@ -375,6 +375,11 @@ export interface RegistrySearch {
   filters: { label: string; contentType: string; licensed: boolean };
   searchedAt: string;
   ok: boolean;
+  /**
+   * `false` when the repository has no Search behavior to ask, so the page
+   * shows nothing about it. Absent whenever Search was there to be asked.
+   */
+  setUp?: false;
   found: FoundExtension[];
   hint: ReuseHint | null;
 }

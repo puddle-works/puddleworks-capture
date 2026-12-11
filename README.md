@@ -668,14 +668,18 @@ and show it as before.
 
 Capture runs Search as its own swamp run, in the repository Capture runs in
 (`swamp behavior run search find --input '{…}' --json`), and waits at most 20
-seconds. If Search isn't installed, fails or takes too long, the request is
-logged anyway, without candidates: it records `registrySearch` with `ok: false`,
-and the page says Search couldn't be asked.
+seconds. Whatever happens, the request is logged. If Search fails, takes too
+long or answers in another format, the request is logged without candidates: it
+records `registrySearch` with `ok: false`, and the page says Search couldn't be
+asked. If the repository has no Search behavior at all, swamp says so (its
+`model_not_found` error), and Capture records `registrySearch` with `ok: false`
+and `setUp: false`. The page then shows no "In the registry" section, because
+there is nothing to report until Search is set up.
 
 `@puddleworks/search` isn't in the swamp registry yet. Until a behavior named
 `search` (or the name in the `search` setting) exists in the repository, every
-new request records `registrySearch` with `ok: false`. To stop asking, set
-`searchRegistry` to `false`:
+new request records `registrySearch` with `setUp: false` and its page leaves the
+registry out. To stop asking, set `searchRegistry` to `false`:
 
 ```bash
 swamp behavior edit capture # set searchRegistry: false
@@ -936,14 +940,16 @@ the app while `standInAgent` is set, and what happened before that brings in
 nothing. When one of your own one-person requests moves on from what Capture
 noted, your Capture app runs the step workflow's `catchUp` step, which takes no
 step itself; Capture brings in the requester agent for a new router test that
-didn't answer every phrase, or for a revision waiting for agreement. Capture
-counts the change as seen only once the stand-in's turn is recorded on the
-request. A turn that fails, such as one that waited too long for an agent busy
-with another request's turn, leaves the change unseen, so the next look brings
-the stand-in in again. The app tries each change once while it stays open, so it
-tries a failed turn again when the request changes again or you next open the
-app. The app has to be open for this: Slack polls on its own, while the app runs
-only as the person viewing it, so it catches up when you next open it.
+didn't answer every phrase, or for a revision waiting for agreement. Only the
+request's owner can run its catch-up: Capture refuses anyone else who runs that
+step, even someone who can see the request. Capture counts the change as seen
+only once the stand-in's turn is recorded on the request. A turn that fails,
+such as one that waited too long for an agent busy with another request's turn,
+leaves the change unseen, so the next look brings the stand-in in again. The app
+tries each change once while it stays open, so it tries a failed turn again when
+the request changes again or you next open the app. The app has to be open for
+this: Slack polls on its own, while the app runs only as the person viewing it,
+so it catches up when you next open it.
 
 ```bash
 swamp extension pull @mgreten/cli-agent
@@ -966,7 +972,8 @@ days' total. Days are counted in the page's own time zone.
 
 Every caller reports with `record_usage`. Recording one changes nothing on the
 request, not even when it was last updated. Anyone who can read the request may
-record, and a stand-in agent may record its own turn.
+record. A stand-in agent may record its own turn: on a request it is on, or one
+where Capture's rule gives it a turn now. It can't record on any other request.
 
 ```bash
 # An Amp thread, for the time it spent on #12
@@ -986,13 +993,16 @@ report it, and a run's total is input, output and cache writes. `ampUsage` is
 the text `amp threads usage --details` prints, read for its window, which
 becomes when the run started and ended, and each model in its Models table. Amp
 gives cache reads for the whole window, so they are kept only when one model
-ran. Text it can't read is refused, never recorded as zero. `spentAt` is the day
-the run counts on, and defaults to the window's end, or now.
+ran. Text it can't read is refused, never recorded as zero, and so is `tokens`
+with none of `input`, `output`, `cacheRead` or `cacheWrite`. `spentAt` is the
+day the run counts on, and defaults to the window's end, or now.
 
 Each run is one `usage` record (`usage-<id>-<key>`) for its `source` and `ref`,
-and recording the same pair again replaces it. So when one Amp thread works
-through several requests, use the thread and the window's start as `ref`, and
-measure each request's own window; the time between requests counts for none.
+and recording the same pair again replaces it. Only whoever recorded a run can
+replace it; anyone else reusing its `source` and `ref` is refused. So when one
+Amp thread works through several requests, use the thread and the window's start
+as `ref`, and measure each request's own window; the time between requests
+counts for none.
 
 `@puddleworks/capture-stand-in` and `@puddleworks/capture-review-spec` record
 their agent's run themselves, as `cli-agent`, after it answers: its

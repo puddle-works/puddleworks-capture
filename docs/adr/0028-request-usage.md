@@ -42,12 +42,17 @@ kind, rather than one number that hides the split.
   three ways: `model` and `tokens` as a cli-agent invocation gives them, a
   `models` list, or `ampUsage`, the text `amp threads usage --details` printed,
   read for its window and its Models table. Text it can't read is refused, never
-  recorded as zero. Amp reports cache reads for the whole window, so they are
-  kept only when one model ran.
+  recorded as zero, and so is `tokens` with none of its four counts (#109). Amp
+  reports cache reads for the whole window, so they are kept only when one model
+  ran.
 - **The same source and ref again replaces the record**, so a batch thread
-  measured again over a longer window doesn't count twice.
+  measured again over a longer window doesn't count twice. Only whoever recorded
+  the run may replace it; anyone else is refused (#109).
 - **Who may record:** anyone who can read the request, and a stand-in agent for
-  its own turn, since recording tokens decides nothing.
+  its own turn, since recording tokens decides nothing. A stand-in may record
+  only on a request it is on, or one where the rule gives it a turn now (#109).
+  It isn't required to be on the request: when its turn is refused, it hasn't
+  joined, but its tokens were still spent.
 - **The stand-in and review workflows report their own runs.** Each gains a
   `record_usage` step after the agent answers, as the stand-in or reviewer, from
   the invocation's outputs. It is its own step, so the turn or review is

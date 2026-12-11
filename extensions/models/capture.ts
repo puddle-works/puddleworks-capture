@@ -51,6 +51,7 @@ import {
   PRINCIPAL_PATTERN,
   releaseProblems,
   REQUEST_STATUSES,
+  requireSameRecorder,
   REVIEW_VERDICTS,
   ROLES,
   ROUTER_TEST_OUTCOMES,
@@ -295,7 +296,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.06.2",
+  version: "2026.12.10.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -467,6 +468,15 @@ export const model = {
       toVersion: "2026.12.06.2",
       description:
         "record_usage and usage data: the model tokens each run spent on a request; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "A stand-in turn now stops at the lower of standInTurnMinutes and the agent behavior's own wallTimeoutMs, so an agent set lower than Capture's limit stops sooner. " +
+        "record_usage run by hand with no tokens now records nothing and says so, where it used to be refused. " +
+        "Also: export_outcome_spec out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
+        "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -843,10 +853,13 @@ export const model = {
           );
           const search = created ? stored.request.registrySearch : undefined;
           if (search) {
+            // Worded as the request page words it.
             context.logger.info(
               search.hint
                 ? "Search for {query}: {suggestion}. {reason}"
-                : "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for.",
+                : search.ok
+                ? "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for."
+                : "Search couldn't be asked or couldn't search for {query}: it isn't installed, failed, took too long, or there were no words to search for.",
               {
                 query: JSON.stringify(search.query),
                 suggestion: search.hint?.suggestion ?? "",
@@ -1247,7 +1260,7 @@ export const model = {
 
     record_usage: {
       description:
-        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). With none of them, as from an agent that reports no tokens, it records nothing and says so. The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
+        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). With none of them, as from an agent that reports no tokens, it records nothing and says so. The same source and ref again replaces the record; only whoever recorded it may. Tokens with none of input, output, cacheRead or cacheWrite are refused. Anyone who can read the request may record, and a stand-in agent for its own turn: on a request it is on, or one where the rule gives it a turn now. The request itself doesn't change.",
       arguments: withId.extend({
         source: z.string().describe(
           "What ran the model, in lower case: amp, cli-agent, or another such as dredge.",
@@ -1261,6 +1274,8 @@ export const model = {
         model: z.string().nullable().optional().describe(
           "The model, with tokens: as a cli-agent invocation names it.",
         ),
+        // Token counts, not secrets: marking them sensitive would vault the counts the page shows.
+        // swamp-quality-ignore credentials-sensitive-field
         tokens: jsonOr(z.unknown()).nullable().optional().describe(
           "A cli-agent invocation's tokens: { input, output, cacheRead, cacheWrite }, input counting cache reads.",
         ),
@@ -1304,13 +1319,9 @@ export const model = {
           }
           const key = (await sha256(`${record.source}\n${record.ref}`))
             .slice(0, 16);
-          store.add(
-            await context.writeResource(
-              "usage",
-              `usage-${record.requestId}-${key}`,
-              { ...record },
-            ),
-          );
+          const name = `usage-${record.requestId}-${key}`;
+          requireSameRecorder(await context.readResource(name), record);
+          store.add(await context.writeResource("usage", name, { ...record }));
           context.logger.info(
             "Recorded {tokens} tokens from {source} {ref} on request #{number} ({id})",
             {
@@ -1620,7 +1631,7 @@ export const model = {
           const person = await services.signedIn(args.principal);
           // catchUp takes no step: app_stand_in looks for changes made elsewhere.
           if (args.step === "catchUp") {
-            await services.get(person.email, args.id);
+            await services.catchUp(person, args.id);
             return;
           }
           if (args.step !== "whoami") {
@@ -1663,7 +1674,7 @@ export const model = {
     app_stand_in: {
       description:
         "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
-        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, " +
+        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp, which only the request's owner may run) a revision or failed router test recorded elsewhere since the app last looked, " +
         "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
         "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
         "principal must be someone in the people list.",
@@ -1680,6 +1691,7 @@ export const model = {
       ): Output =>
         run(context, async (services, store) => {
           const person = await services.signedIn(args.principal);
+          if (args.step === "catchUp") await services.catchUp(person, args.id);
           const { standInAgent: agent, builderAgentAs, requesterAgentAs } =
             context.globalArgs;
           const agents = {

@@ -136,6 +136,18 @@ describe("asking Search", () => {
       searchWith(result([], { format: "puddleworks.dev/search-result/v9" }))
         .exec,
       searchWith({ ...result([]), found: undefined }).exec,
+      () =>
+        Promise.resolve({
+          code: 1,
+          stdout: "",
+          stderr: JSON.stringify({ error: "boom", code: "method_failed" }),
+        }),
+      () =>
+        Promise.resolve({
+          code: 0,
+          stdout: "",
+          stderr: JSON.stringify({ code: "model_not_found" }),
+        }),
     ];
     for (const exec of failures) {
       const search = await askSearch(
@@ -153,7 +165,37 @@ describe("asking Search", () => {
         query: "stale branches",
         searchedAt: AT,
       });
+      expect("setUp" in search).toBe(false);
     }
+  });
+
+  it("records that Search isn't set up when swamp has no behavior by that name", async () => {
+    // What swamp prints, on stderr with exit code 1, for a missing behavior.
+    const exec: Exec = () =>
+      Promise.resolve({
+        code: 1,
+        stdout: "",
+        stderr: JSON.stringify(
+          { error: "Behavior not found: search", code: "model_not_found" },
+          null,
+          2,
+        ) + "\n",
+      });
+    const search = await askSearch(
+      "stale branches",
+      "r",
+      exec,
+      "search",
+      AT,
+      REPO,
+    );
+    expect(search).toMatchObject({
+      ok: false,
+      setUp: false,
+      found: [],
+      hint: null,
+      query: "stale branches",
+    });
   });
 
   it("never passes a behavior name that isn't one as an argument", async () => {

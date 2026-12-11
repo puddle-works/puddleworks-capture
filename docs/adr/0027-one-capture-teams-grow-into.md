@@ -5,9 +5,10 @@
 Accepted (2026-12-07). Mark answered the twelve scope questions (CX1–CX12) on 7
 Dec 2026, in his portfolio manager thread. He then looked again at CX2 and CX4
 against his own rule ([The rule](#the-rule-capture-or-loop-exchange)) and, at
-about 11:00 UTC the same day, changed both to (a) (CX2R and CX4R). Nothing here
-is implemented yet. Each decision is its own later change, and so is the README
-rewrite.
+about 11:00 UTC the same day, changed both to (a) (CX2R and CX4R). This ADR
+builds nothing itself: each decision is its own later change, and so is the
+README rewrite. The State column under [Decisions](#decisions) says which are
+built.
 
 This ADR doesn't supersede [ADR-0025](0025-capture-asks-search.md): Capture
 still asks Search itself.
@@ -145,7 +146,7 @@ as `write`).
 | CX1      | What kind a new spec is                 | (a)                   | Decided |
 | CX2      | Router test as a recipe's release rule  | (a) keep in Capture   | Decided |
 | CX3      | Capture's own puddlerouter recipes      | (e) keep in Capture   | Decided |
-| CX4      | Asking Search about every new request   | (a) keep in Capture   | Decided |
+| CX4      | Asking Search about every new request   | (a) keep in Capture   | Built   |
 | CX5      | How the README and manifest describe it | (a)                   | Decided |
 | CX6      | A read contract for requests            | (a)                   | Decided |
 | CX7      | Record this ADR                         | (a)                   | Decided |
@@ -210,6 +211,11 @@ exists in the repository. When none does, Capture records that Search isn't set
 up and the page shows nothing about it. "Search couldn't be asked" stays for a
 Search that is installed but fails, times out or answers in another format.
 `searchRegistry` stays on by default.
+
+Built in #88: swamp answers a missing behavior with exit code 1 and
+`{"code": "model_not_found"}`. Capture records that as `registrySearch` with
+`ok: false` and `setUp: false`, and the page leaves out "In the registry". Any
+other failure keeps `setUp` absent and says Search couldn't be asked.
 
 Mark first chose (b), moving the Search call to loop-exchange. He changed it to
 (a) (CX4R) after it was checked against his rule: Search isn't communication

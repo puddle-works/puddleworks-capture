@@ -58,6 +58,8 @@ export const UsageReportSchema = z.object({
   purpose: z.string().trim().max(200).default(""),
   /** cli-agent's way: one model, and its invocation's `tokens`. */
   model: z.string().trim().min(1).max(100).optional(),
+  // Token counts, not secrets: marking them sensitive would vault the counts the page shows.
+  // swamp-quality-ignore credentials-sensitive-field
   tokens: z.looseObject({
     input: count.optional(),
     output: count.optional(),
@@ -109,6 +111,16 @@ export function usageRecord(
       throw new DomainError("invalid_input", "Give both model and tokens.");
     }
     const t = report.tokens;
+    if (
+      [t.input, t.output, t.cacheRead, t.cacheWrite].every((n) =>
+        n === undefined
+      )
+    ) {
+      throw new DomainError(
+        "invalid_input",
+        "The tokens have none of input, output, cacheRead or cacheWrite, so there is no run to record. Leave tokens out when the agent reported none.",
+      );
+    }
     models = [{
       model: report.model,
       input: t.input ?? 0,
@@ -129,6 +141,23 @@ export function usageRecord(
     recordedByName: recordedBy.name,
     recordedAt: at,
   };
+}
+
+/**
+ * Throws when `previous`, the record already kept for this source and ref,
+ * was recorded by someone else: only whoever recorded a run may replace it.
+ */
+export function requireSameRecorder(
+  previous: Record<string, unknown> | null,
+  record: UsageRecord,
+): void {
+  if (!previous || previous.recordedBy === record.recordedBy) return;
+  throw new DomainError(
+    "not_allowed",
+    `${
+      String(previous.recordedByName)
+    } recorded ${record.source} ${record.ref} on this request, so only they can replace it.`,
+  );
 }
 
 const NUMBER = "([\\d,]+)";
