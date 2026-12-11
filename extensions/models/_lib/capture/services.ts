@@ -156,7 +156,9 @@ export function createServices(
     if (!person) {
       throw new DomainError(
         "not_found",
-        `${email} isn't in Capture's people list. Add them with add_person, then try again.`,
+        standInTurn
+          ? `${email} isn't in Capture's people list. Add a stand-in agent with add_person with standIn=builder or standIn=requester, then try again.`
+          : `${email} isn't in Capture's people list. Add them with add_person, then try again.`,
       );
     }
     if (person.standIn && !standInTurn) {
