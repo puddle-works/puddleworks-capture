@@ -72,10 +72,20 @@ side and a review:
   [Have an agent review the spec](#have-an-agent-review-the-spec).
 
 The page is for people to look at. `serve` renders it as HTML on the server, and
-it answers no request data as JSON, so there is no API to script against. A
-script or an agent reads requests through the methods (`get_request`,
-`list_requests`) or with `swamp data query`, where Capture's rules decide what
-the person acting may see; a draft, for one, is its outcome owner's alone.
+it answers no request data as JSON, so there is no API to script against.
+
+The viewer is your machine's own view of every request, drafts included. It has
+no sign-in and shows the same page to whoever opens it. It answers only on
+127.0.0.1 and refuses requests made from other sites, so no one on your network
+can open it, but any person or program on the machine can. That is the same
+trust as running swamp in the repository: anyone who can do that can already
+read every request, drafts included, with `swamp data query`, which reads the
+data as saved, or with `get_request` and any `as`, since a method has no sign-in
+(see [Who acts](#who-acts)). Capture's rules, such as a draft being its outcome
+owner's alone, apply to what each person may do through the methods, the Capture
+app and Slack, not to the viewer. For a page that shows each person only what
+they may see, use the Capture app under `swamp serve`, which acts as the
+signed-in person.
 
 ### The page in the swamp dashboard (prototype)
 
