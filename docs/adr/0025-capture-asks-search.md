@@ -30,7 +30,9 @@ other's data, each runs alone, and meet through versioned file contracts.
   ask again.
 - **It waits at most 20 seconds.** If Search isn't installed, fails, takes too
   long or answers in another format, the request is logged anyway, with a search
-  marked `ok: false`, no candidates and no hint.
+  marked `ok: false`, no candidates and no hint. When no Search behavior exists
+  at all, the search is also marked `setUp: false` and the page leaves it out
+  ([ADR-0027](0027-one-capture-teams-grow-into.md), CX4).
 - **What comes back is kept as Search wrote it**, on the request as
   `registrySearch`, in the `puddleworks.dev/search-result/v1` shape. Capture has
   its own copy of that contract, and a test reads Search's example file.

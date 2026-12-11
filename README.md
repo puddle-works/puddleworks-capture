@@ -668,14 +668,18 @@ and show it as before.
 
 Capture runs Search as its own swamp run, in the repository Capture runs in
 (`swamp behavior run search find --input '{…}' --json`), and waits at most 20
-seconds. If Search isn't installed, fails or takes too long, the request is
-logged anyway, without candidates: it records `registrySearch` with `ok: false`,
-and the page says Search couldn't be asked.
+seconds. Whatever happens, the request is logged. If Search fails, takes too
+long or answers in another format, the request is logged without candidates: it
+records `registrySearch` with `ok: false`, and the page says Search couldn't be
+asked. If the repository has no Search behavior at all, swamp says so (its
+`model_not_found` error), and Capture records `registrySearch` with `ok: false`
+and `setUp: false`. The page then shows no "In the registry" section, because
+there is nothing to report until Search is set up.
 
 `@puddleworks/search` isn't in the swamp registry yet. Until a behavior named
 `search` (or the name in the `search` setting) exists in the repository, every
-new request records `registrySearch` with `ok: false`. To stop asking, set
-`searchRegistry` to `false`:
+new request records `registrySearch` with `setUp: false` and its page leaves the
+registry out. To stop asking, set `searchRegistry` to `false`:
 
 ```bash
 swamp behavior edit capture # set searchRegistry: false
