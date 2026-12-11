@@ -145,8 +145,17 @@ async function main() {
     show();
   };
 
+  // A request page reads its own usage, all of it, once since data changed.
+  const readingUsage = new Set<string>();
   show = () => {
     const parts = segments(path) ?? ["not", "found"];
+    const ref = parts.length === 2 && parts[0] === "requests" ? parts[1] : null;
+    if (ref !== null && !source.hasRead(ref) && !readingUsage.has(ref)) {
+      readingUsage.add(ref);
+      source.readRequest(ref).then(() => show()).catch(() => {
+        // Shown with the list's last 8 days until the next read.
+      }).finally(() => readingUsage.delete(ref));
+    }
     const data: PageData = parts.length === 0
       ? { page: "list", overview: source.overview() }
       : {

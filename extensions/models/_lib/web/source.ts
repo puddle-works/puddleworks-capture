@@ -1,6 +1,8 @@
 // The viewer's copy of Capture's data. It reads one requests behavior's data
 // with swamp's data query and keeps the latest, so each page load answers
-// from memory and the poll only says whether anything changed.
+// from memory and the poll only says whether anything changed. Usage records
+// are kept for ever, so it reads only the last 8 days' for the list, and a
+// request's own when its page is read (#109).
 import {
   fromResource,
   recordObject,
@@ -34,6 +36,9 @@ export function predicate(
   return `modelType == "${REQUESTS_TYPE}" && modelName == "${behavior}" && specName == "${spec}"`;
 }
 
+/** How many days of usage the list reads: its 7, and one more for time zones. */
+const LIST_USAGE_DAYS = 8;
+
 /** A time's day where the page runs, as YYYY-MM-DD. */
 const localDay = (at: Date) =>
   new Intl.DateTimeFormat("en-CA", {
@@ -41,6 +46,13 @@ const localDay = (at: Date) =>
     month: "2-digit",
     day: "2-digit",
   }).format(at);
+
+/** The usage records a page can read. */
+function readUsage(records: unknown[]): UsageRecord[] {
+  return records
+    .map((r) => toUsage(recordObject(r as never)))
+    .filter((u): u is UsageRecord => u !== null);
+}
 
 /** A usage record as saved, or null for one a page can't read. */
 function toUsage(data: Record<string, unknown> | null): UsageRecord | null {
@@ -65,8 +77,15 @@ export interface CaptureSource {
   /** Reads again; true when something changed since the last read. */
   refresh(): Promise<boolean>;
   overview(): WebOverview;
-  /** By id, or by number (12 or #12). */
+  /**
+   * By id, or by number (12 or #12), with the usage readRequest last read
+   * for it, or until then the list's last 8 days.
+   */
   request(ref: string): WebRequest | undefined;
+  /** As request, after reading all of the request's own usage records. */
+  readRequest(ref: string): Promise<WebRequest | undefined>;
+  /** Whether readRequest has read this request's usage since data changed. */
+  hasRead(ref: string): boolean;
   /** The requests and people as Capture's domain rules take them. */
   records(): { requests: Stored[]; people: Person[] };
 }
@@ -77,10 +96,19 @@ export function captureSource(
 ): CaptureSource {
   let requests = new Map<string, Stored>();
   let usage: UsageRecord[] = [];
+  // Each request page's own usage, all of it, by request id.
+  let ownUsage = new Map<string, UsageRecord[]>();
   let people: WebPerson[] = [];
   let persons: Person[] = [];
   let readAt = new Date(0).toISOString();
   let last: string | null = null;
+
+  function find(ref: string): Stored | undefined {
+    const number = /^#?(\d+)$/.exec(ref)?.[1];
+    return number === undefined
+      ? requests.get(ref)
+      : [...requests.values()].find((s) => s.number === Number(number));
+  }
 
   return {
     async refresh() {
@@ -88,7 +116,14 @@ export function captureSource(
         .all([
           query(predicate(behavior, "request")),
           query(predicate(behavior, "person")),
-          query(predicate(behavior, "usage")),
+          query(
+            `${predicate(behavior, "usage")} && attributes.spentAt >= ${
+              JSON.stringify(
+                new Date(Date.now() - LIST_USAGE_DAYS * 86_400_000)
+                  .toISOString(),
+              )
+            }`,
+          ),
         ]);
       readAt = new Date().toISOString();
       const print = `${fingerprint(requestRecords)}|${
@@ -96,6 +131,7 @@ export function captureSource(
       }|${fingerprint(usageRecords)}`;
       if (print === last) return false;
       last = print;
+      ownUsage = new Map();
       const nextRequests = new Map<string, Stored>();
       for (const record of requestRecords) {
         const data = recordObject(record as never);
@@ -105,9 +141,7 @@ export function captureSource(
         }
       }
       requests = nextRequests;
-      usage = usageRecords
-        .map((r) => toUsage(recordObject(r as never)))
-        .filter((u): u is UsageRecord => u !== null);
+      usage = readUsage(usageRecords);
       const personData = personRecords
         .map((r) => recordObject(r as never))
         .filter((d): d is Record<string, unknown> =>
@@ -145,11 +179,33 @@ export function captureSource(
     },
 
     request(ref) {
-      const number = /^#?(\d+)$/.exec(ref)?.[1];
-      const stored = number === undefined
-        ? requests.get(ref)
-        : [...requests.values()].find((s) => s.number === Number(number));
-      return stored && toWebRequest(stored, [...requests.values()], usage);
+      const stored = find(ref);
+      return stored &&
+        toWebRequest(
+          stored,
+          [...requests.values()],
+          ownUsage.get(stored.request.id) ?? usage,
+        );
+    },
+
+    async readRequest(ref) {
+      const stored = find(ref);
+      if (!stored) return undefined;
+      const { id } = stored.request;
+      const own = readUsage(
+        await query(
+          `${predicate(behavior, "usage")} && attributes.requestId == ${
+            JSON.stringify(id)
+          }`,
+        ),
+      );
+      ownUsage.set(id, own);
+      return toWebRequest(stored, [...requests.values()], own);
+    },
+
+    hasRead(ref) {
+      const stored = find(ref);
+      return stored === undefined || ownUsage.has(stored.request.id);
     },
   };
 }

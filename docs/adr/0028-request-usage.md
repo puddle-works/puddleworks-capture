@@ -2,9 +2,11 @@
 
 ## Status
 
-Proposed (2026-12-06). Mark asked for Claude usage per request, kept in Capture
-and shown on the request page, so he can work through as many requests a day as
-his weekly Claude subscription allows.
+Accepted (2026-12-11). Proposed on 2026-12-06, when Mark asked for Claude usage
+per request, kept in Capture and shown on the request page, so he can work
+through as many requests a day as his weekly Claude subscription allows. It
+shipped in 2026.12.06.2, and Mark accepted it on 11 Dec 2026 with his answer U4
+(a) on issue #109, which also settled how records are read.
 
 ## Context
 
@@ -63,6 +65,13 @@ kind, rather than one number that hides the split.
 - **The page** shows each request's runs and total under "Model tokens". The
   list shows the last 7 days, today first, each day's tokens, cache reads,
   requests and runs, and the 7 days' total, counted in the page's own time zone.
+- **Every record is kept, and the page reads only what it shows** (#109, Mark's
+  U4 (a)). The list asks swamp only for records spent in the last 8 days (its 7,
+  and one more for time zones), with `attributes.spentAt` in the query. A
+  request's page asks only for that request's own records, with
+  `attributes.requestId`, so its total stays all-time. Keeping records for a set
+  time, or folding old runs into one total, were the other options; both lose or
+  reshape history, and neither was needed at today's volume.
 
 ## Consequences
 
@@ -88,5 +97,8 @@ kind, rather than one number that hides the split.
   `record_usage` with no `tokens`, `models` or `ampUsage` records nothing and
   says so
 - A failed agent run isn't recorded, though it may have spent tokens
+- The list notices a new record only when it was spent in the last 8 days. A run
+  recorded with an older `spentAt` shows on its request's page the next time
+  that page is opened
 - Usage isn't in `capture-snapshot/v1`, so a move to another repository leaves
   it behind
