@@ -970,7 +970,8 @@ days' total. Days are counted in the page's own time zone.
 
 Every caller reports with `record_usage`. Recording one changes nothing on the
 request, not even when it was last updated. Anyone who can read the request may
-record, and a stand-in agent may record its own turn.
+record. A stand-in agent may record its own turn: on a request it is on, or one
+where Capture's rule gives it a turn now. It can't record on any other request.
 
 ```bash
 # An Amp thread, for the time it spent on #12
@@ -990,13 +991,16 @@ report it, and a run's total is input, output and cache writes. `ampUsage` is
 the text `amp threads usage --details` prints, read for its window, which
 becomes when the run started and ended, and each model in its Models table. Amp
 gives cache reads for the whole window, so they are kept only when one model
-ran. Text it can't read is refused, never recorded as zero. `spentAt` is the day
-the run counts on, and defaults to the window's end, or now.
+ran. Text it can't read is refused, never recorded as zero, and so is `tokens`
+with none of `input`, `output`, `cacheRead` or `cacheWrite`. `spentAt` is the
+day the run counts on, and defaults to the window's end, or now.
 
 Each run is one `usage` record (`usage-<id>-<key>`) for its `source` and `ref`,
-and recording the same pair again replaces it. So when one Amp thread works
-through several requests, use the thread and the window's start as `ref`, and
-measure each request's own window; the time between requests counts for none.
+and recording the same pair again replaces it. Only whoever recorded a run can
+replace it; anyone else reusing its `source` and `ref` is refused. So when one
+Amp thread works through several requests, use the thread and the window's start
+as `ref`, and measure each request's own window; the time between requests
+counts for none.
 
 `@puddleworks/capture-stand-in` and `@puddleworks/capture-review-spec` record
 their agent's run themselves, as `cli-agent`, after it answers: its

@@ -25,6 +25,7 @@ import {
   OutcomeSpecV1Schema,
   parseBuildResult,
   type Participant,
+  participantOf,
   type Person,
   possibleDuplicates,
   postMessage,
@@ -265,10 +266,10 @@ export function createServices(
     /**
      * The usage record for a run that spent tokens on a request, checked: the
      * person reporting must be able to read it. A stand-in agent reports its
-     * own turn's usage, which decides nothing, so it may report on any
-     * request. Nothing on the request changes; the caller keeps the record.
-     * A report with no tokens, from an agent that reports none, has no
-     * record.
+     * own turn's usage, on a request it is on or the rule gives it a turn on
+     * now: its turn may have been refused, or not yet put on the request.
+     * Nothing on the request changes; the caller keeps the record. A report
+     * with no tokens, from an agent that reports none, has no record.
      */
     async usage(
       as: string,
@@ -279,6 +280,16 @@ export function createServices(
       const stored = person.standIn ? await find(id) : await load(person, id);
       if (!stored) {
         throw new DomainError("not_found", "There is no such request.");
+      }
+      if (
+        person.standIn && !participantOf(stored.request, person.userId)
+      ) {
+        requireStandInTurn(
+          stored.request,
+          await store.allPeople(),
+          person,
+          currentPoint(stored.request),
+        );
       }
       // A model with no tokens counts too, as cli-agent reports some providers.
       const { tokens, models, ampUsage } = report;
