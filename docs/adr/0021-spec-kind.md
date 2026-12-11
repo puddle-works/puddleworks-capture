@@ -2,16 +2,15 @@
 
 ## Status
 
-Proposed (2026-11-30).
+Accepted (2026-12-11). Proposed 2026-11-30, after Mark decided (F6a, 30 Nov
+2026) that Search and Define become features of Capture and Factory, and a
+Capture spec can describe an app as well as a chat recipe. The shape below
+shipped in 2026.12.01.1, and [ADR-0027](0027-one-capture-teams-grow-into.md) CX1
+built on it.
 
-Decided by Mark (F6a, 30 Nov 2026): Search and Define become features of Capture
-and Factory, and a Capture spec can describe an app as well as a chat recipe.
-The shape below is this change's; Mark hasn't reviewed it yet.
-
-Amends [ADR-004](ADR-004-build-results.md) and
-[ADR-005](ADR-005-start-building.md), and ADR-0009 (every spec has a recipe, on
-the unmerged `puck/docs` branch), which assumed every request is answered by a
-recipe.
+Amends [ADR-004](ADR-004-build-results.md), [ADR-005](ADR-005-start-building.md)
+and [ADR-0009](0009-every-spec-has-a-recipe.md), which assumed every request is
+answered by a recipe.
 
 ## Context
 
@@ -66,5 +65,5 @@ couldn't go through Capture at all.
   separately)
 - The acceptance test is the outcome owner's word, as the router test is.
   Capture doesn't run anything
-- The page and Slack show an app's acceptance test only through what still stops
-  it being released; they have no form for recording one yet
+- Slack and the Capture app record an acceptance test from a form since #83
+  (ADR-0027 CX1)
