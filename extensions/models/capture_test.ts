@@ -2264,6 +2264,38 @@ describe("stand-in turns after the Capture app's steps", () => {
     });
   });
 
+  it("says how to set up a stand-in or a reviewer when one is missing", async () => {
+    const { run, raise } = await soloOwner();
+    const id = await raise("Stock counts");
+    // Someone not in the people list, as with the README's example address.
+    await expect.rejects(
+      run("stand_in_prompt", { as: "nobody-agent@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "add_person with standIn=builder or standIn=requester",
+        ),
+      }),
+    );
+    // A person who isn't a stand-in agent.
+    await expect.rejects(
+      run("stand_in_prompt", { as: "olive@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "Olive Owner isn't a stand-in agent. Add one with add_person with standIn=builder or standIn=requester",
+        ),
+      }),
+    );
+    // The outcome owner can't review their own request.
+    await expect.rejects(
+      run("review_prompt", { as: "olive@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "invite them with invite and role=reviewer",
+        ),
+      }),
+    );
+  });
+
   it("runs a request's catch-up only for its owner, though others can see it", async () => {
     const { swamp, run, raise } = await soloOwner();
     await run("add_person", {

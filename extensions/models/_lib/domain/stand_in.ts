@@ -111,7 +111,7 @@ export function requireStandInTurn(
   if (!standIn.standIn) {
     throw new DomainError(
       "not_allowed",
-      `${standIn.name} isn't a stand-in agent.`,
+      `${standIn.name} isn't a stand-in agent. Add one with add_person with standIn=builder or standIn=requester, and run the turn as it.`,
     );
   }
   if (!heldByOnePerson(request, people)) {

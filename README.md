@@ -58,6 +58,19 @@ swamp behavior run viewer serve --input port=3002   # until Ctrl-C; open http://
 `appUrl` is where the page is served; exported outcome specs link to
 `<appUrl>/requests/<id>`.
 
+If one person is both a request's outcome owner and its builder, as on a
+one-person desk, two more things need setting up for a request to get the second
+side and a review:
+
+- **Stand-in agents**, so the request is still discussed by two sides. Add them
+  with `add_person` and `standIn=builder` or `standIn=requester`; see
+  [Stand-in agents](#stand-in-agents). Without them that person writes the spec
+  themselves, which also works.
+- **A separate reviewer**, if specs should be reviewed before agreement. The
+  outcome owner and the builders can't review their own request; add a reviewer,
+  then invite them with `role=reviewer`; see
+  [Have an agent review the spec](#have-an-agent-review-the-spec).
+
 The page is for people to look at. `serve` renders it as HTML on the server, and
 it answers no request data as JSON, so there is no API to script against. A
 script or an agent reads requests through the methods (`get_request`,

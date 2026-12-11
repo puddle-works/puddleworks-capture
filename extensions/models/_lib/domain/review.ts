@@ -43,7 +43,7 @@ function underReview(request: Request, actor: Person) {
   if (roleOf(request, actor.userId) !== "reviewer") {
     throw new DomainError(
       "not_allowed",
-      "Only a reviewer on this request can review it.",
+      "Only a reviewer on this request can review it. Add the reviewer with add_person, then the outcome owner or a builder can invite them with invite and role=reviewer. The outcome owner and the builders can't review it themselves.",
     );
   }
   if (request.status !== "ready_for_agreement") {
