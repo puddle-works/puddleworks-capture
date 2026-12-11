@@ -970,6 +970,12 @@ records the model tokens spent on it, by run, and the page shows them under
 how many were cache reads, and the requests and runs they went on, with the 7
 days' total. Days are counted in the page's own time zone.
 
+Capture keeps every usage record; none expire. So that each refresh stays quick
+as records pile up, the list reads only the records spent in the last 8 days,
+and a request's page reads only that request's own records, so its total covers
+every run. A run recorded with a `spentAt` more than 8 days ago shows on its
+request's page the next time the page is opened.
+
 Every caller reports with `record_usage`. Recording one changes nothing on the
 request, not even when it was last updated. Anyone who can read the request may
 record. A stand-in agent may record its own turn: on a request it is on, or one

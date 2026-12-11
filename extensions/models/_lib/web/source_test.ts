@@ -31,10 +31,56 @@ function records(version: number, extra: Record<string, unknown> = {}) {
   };
 }
 
-function fakeQuery(current: () => ReturnType<typeof records>) {
+const DAY = 86_400_000;
+
+/** A usage record for r-1 or r-2, spent `daysAgo` days ago. */
+function usageRecord(requestId: string, ref: string, daysAgo: number) {
+  return {
+    modelName: "capture",
+    name: `usage-${requestId}-${ref}`,
+    version: 1,
+    attributes: {
+      requestId,
+      source: "amp",
+      ref,
+      purpose: "",
+      models: [{
+        model: "sonnet",
+        input: 100,
+        output: 10,
+        cacheRead: null,
+        cacheWrite: null,
+      }],
+      startedAt: null,
+      spentAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
+      recordedBy: owner.userId,
+      recordedByName: owner.name,
+      recordedAt: new Date().toISOString(),
+    },
+  };
+}
+
+/**
+ * swamp's data query over these records. For usage it applies the
+ * spentAt and requestId conditions it is given, as swamp does.
+ */
+function fakeQuery(
+  current: () => ReturnType<typeof records>,
+  usage: ReturnType<typeof usageRecord>[] = [],
+) {
   const asked: string[] = [];
   const query = (p: string) => {
     asked.push(p);
+    if (p.includes(`"usage"`)) {
+      const since = /attributes\.spentAt >= "([^"]+)"/.exec(p)?.[1];
+      const of = /attributes\.requestId == "([^"]+)"/.exec(p)?.[1];
+      return Promise.resolve(
+        usage.filter((u) =>
+          (since === undefined || u.attributes.spentAt >= since) &&
+          (of === undefined || u.attributes.requestId === of)
+        ),
+      );
+    }
     return Promise.resolve(
       p.includes(`"request"`) ? current().request : current().person,
     );
@@ -94,6 +140,39 @@ describe("capture source", () => {
     expect(await source.refresh()).toBe(false);
     version = 4;
     expect(await source.refresh()).toBe(true);
+  });
+
+  it("reads only the last 8 days' usage for the list, and all of a request's own for its page", async () => {
+    const usage = [
+      usageRecord("r-1", "today", 0),
+      usageRecord("r-1", "last-month", 30),
+      usageRecord("r-2", "yesterday", 1),
+      usageRecord("r-2", "last-year", 365),
+    ];
+    const { asked, query } = fakeQuery(() => records(3), usage);
+    const source = captureSource(query, "capture");
+    await source.refresh();
+    // The list's 7 days, plus one for time zones, and nothing older.
+    const since = /attributes\.spentAt >= "([^"]+)"/.exec(
+      asked.find((p) => p.includes(`"usage"`))!,
+    )?.[1];
+    expect(Math.round((Date.now() - Date.parse(since!)) / DAY)).toBe(8);
+    const week = source.overview().usageDays;
+    expect(week.reduce((n, d) => n + d.runs, 0)).toBe(2);
+
+    // The page reads the request's own records, however old: an all-time total.
+    asked.length = 0;
+    const page = await source.readRequest("#7");
+    expect(asked).toEqual([
+      `${predicate("capture", "usage")} && attributes.requestId == "r-1"`,
+    ]);
+    expect(page?.usage.map((u) => u.ref)).toEqual(["today", "last-month"]);
+    // Then the app's synchronous render shows the same.
+    expect(source.request("r-1")?.usage.map((u) => u.ref)).toEqual([
+      "today",
+      "last-month",
+    ]);
+    expect(await source.readRequest("nope")).toBe(undefined);
   });
 
   it("skips a record it can't read rather than failing the page", async () => {
