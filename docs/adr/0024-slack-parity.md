@@ -62,7 +62,13 @@ in to swamp serve.
   the app, and only on requests the app has noted. A request is noted the first
   time someone takes a step on it in the app with stand-ins on. Slack, polling
   on its own, has neither limit.
-- With stand-ins off, the app writes no seen records, so it runs no catch-up
-  steps.
+- With stand-ins off, the app writes no seen records. Since issue #74, Capture
+  also removes a request's seen record when the request closes, and while
+  `standInAgent` is blank, `app_stand_in` removes the record of each request the
+  app looks at. Records left from when stand-ins were last on cost one catch-up
+  step each, which brings in no one, and then the app runs none. Turned on
+  again, stand-ins start fresh: the first look only notes where a request is, as
+  above. Mark chose to clear rather than keep the records (SB74 (a)), and to
+  leave records of requests closed before the change (OC74 (a)).
 - The app's and Slack's records are separate, so with both running, both may
   bring in a turn for the same change, as both already do after a step.
