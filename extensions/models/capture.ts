@@ -853,10 +853,13 @@ export const model = {
           );
           const search = created ? stored.request.registrySearch : undefined;
           if (search) {
+            // Worded as the request page words it.
             context.logger.info(
               search.hint
                 ? "Search for {query}: {suggestion}. {reason}"
-                : "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for.",
+                : search.ok
+                ? "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for."
+                : "Search couldn't be asked or couldn't search for {query}: it isn't installed, failed, took too long, or there were no words to search for.",
               {
                 query: JSON.stringify(search.query),
                 suggestion: search.hint?.suggestion ?? "",

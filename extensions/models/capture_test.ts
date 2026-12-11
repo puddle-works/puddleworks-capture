@@ -257,6 +257,64 @@ describe("@puddleworks/capture/requests", () => {
     }
   });
 
+  it("logs whether Search ran and found nothing, or couldn't be asked, as the page does", async () => {
+    const { swamp, run } = setup({ searchRegistry: true });
+    await people(run);
+    const real = searchCli.exec;
+    const answered = (ok: boolean) =>
+      Promise.resolve({
+        code: 0,
+        stdout: JSON.stringify({
+          dataArtifacts: [{
+            name: "result",
+            attributes: {
+              format: "puddleworks.dev/search-result/v1",
+              ref: null,
+              query: "stock counts",
+              scope: { collectives: [], registry: true },
+              filters: { label: "", contentType: "", licensed: false },
+              searchedAt: "2026-12-01T09:00:00.000Z",
+              ok,
+              found: [],
+              hint: null,
+            },
+          }],
+        }),
+        stderr: "",
+      });
+    const cases: [string, typeof searchCli.exec, string][] = [
+      [
+        "ran",
+        () => answered(true),
+        'Search for "stock counts" found nothing to go on: it failed, isn\'t installed, or there were no words to search for.',
+      ],
+      [
+        "timed out",
+        () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+        "Search couldn't be asked or couldn't search for \"Stock counts\": it isn't installed, failed, took too long, or there were no words to search for.",
+      ],
+      [
+        "said it couldn't",
+        () => answered(false),
+        "Search couldn't be asked or couldn't search for \"stock counts\": it isn't installed, failed, took too long, or there were no words to search for.",
+      ],
+    ];
+    try {
+      for (const [title, exec, logged] of cases) {
+        searchCli.exec = exec;
+        await run("create_request", {
+          as: "olive@example.com",
+          title,
+          description: "",
+          phrase: "Stock counts",
+        });
+        expect(swamp.logs.at(-1)).toBe(logged);
+      }
+    } finally {
+      searchCli.exec = real;
+    }
+  });
+
   it("logs a request for the person who asked, who then owns it and agrees it themselves", async () => {
     const { swamp, run } = setup({ defaultAs: "intake-bot@example.com" });
     await people(run);
