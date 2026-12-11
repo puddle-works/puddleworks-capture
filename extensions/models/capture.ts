@@ -279,14 +279,21 @@ function change<A extends { as?: string; id: string }>(
           store,
         );
         const stored = "stored" in out ? out.stored : out;
+        // The revision counts every change to the request; agree takes the
+        // spec's version, so the line names the one up for agreement (#124).
+        const proposed = stored.request.specifications.find((s) =>
+          s.status === "proposed"
+        );
         context.logger.info(
-          "{done} request #{number} ({id}): now {status}, version {version}",
+          "{done} request #{number} ({id}): now {status}, revision {revision}" +
+            (proposed ? "; spec version {spec} is up for agreement" : ""),
           {
             done,
             number: stored.number,
             id: stored.request.id,
             status: stored.request.status,
-            version: stored.version,
+            revision: stored.version,
+            spec: proposed?.version,
           },
         );
       }),
@@ -991,7 +998,7 @@ export const model = {
       "Agreed to",
       withId.extend({
         version: z.coerce.number().int().min(1).describe(
-          "The version being agreed to.",
+          "The specification version being agreed to, as propose names it (spec version N is up for agreement); not the request's revision.",
         ),
       }),
       async (s, who, a, context, store) => {
@@ -1554,7 +1561,7 @@ export const model = {
           if (!store.wrote(stored.request.id)) await store.saveRequest(stored);
           const { request } = stored;
           context.logger.info(
-            "Recorded a build result for request #{number} ({id}): now {status}, version {version}",
+            "Recorded a build result for request #{number} ({id}): now {status}, revision {version}",
             {
               number: stored.number,
               id: request.id,

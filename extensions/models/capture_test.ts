@@ -99,11 +99,11 @@ describe("@puddleworks/capture/requests", () => {
     const id = String(swamp.data(created.dataHandles[0].name)!.id);
     await run("submit", { id: "#1" });
     expect(swamp.logs.at(-1)).toBe(
-      `Submitted request #1 (${id}): now discussing, version 2`,
+      `Submitted request #1 (${id}): now discussing, revision 2`,
     );
     await run("post_message", { id: "#1", body: "Which stockroom?" });
     expect(swamp.logs.at(-1)).toBe(
-      `Posted a message on request #1 (${id}): now discussing, version 3`,
+      `Posted a message on request #1 (${id}): now discussing, revision 3`,
     );
   });
 
@@ -672,6 +672,10 @@ describe("@puddleworks/capture/requests", () => {
       specification: JSON.stringify(goodSpec),
     });
     await run("propose", bea);
+    // The request's revision isn't the version agree takes: the spec's is.
+    expect(swamp.logs.at(-1)).toBe(
+      `Proposed request #1 (${id}): now ready_for_agreement, revision 5; spec version 1 is up for agreement`,
+    );
     const agreed = await run("agree", { ...olive, version: "1" });
     expect(agreed.dataHandles.map((h) => h.name)).toEqual([
       `request-${id}`,
@@ -1230,7 +1234,7 @@ describe("@puddleworks/capture/requests", () => {
       }),
     });
     expect(swamp.logs.at(-1)).toBe(
-      `Recorded a review of request #1 (${id}): now ready_for_agreement, version 7`,
+      `Recorded a review of request #1 (${id}): now ready_for_agreement, revision 7; spec version 1 is up for agreement`,
     );
     const after = swamp.data(`request-${id}`)! as {
       messages: { kind: string; body: string }[];
@@ -1335,7 +1339,7 @@ describe("@puddleworks/capture/requests", () => {
       expect(first.dataHandles.map((h) => h.name)).toEqual([`request-${id}`]);
       expect(swamp.data(`request-${id}`)).toMatchObject({ status: "building" });
       expect(swamp.logs.at(-1)).toBe(
-        `Recorded a build result for request #1 (${id}): now building, version 7`,
+        `Recorded a build result for request #1 (${id}): now building, revision 7`,
       );
       await run("record_build_result", {
         as: "bea@example.com",
@@ -1618,7 +1622,7 @@ describe("@puddleworks/capture/requests", () => {
     await run("start_building", bea);
     expect(swamp.data(`request-${id}`)).toMatchObject({ status: "building" });
     expect(swamp.logs.at(-1)).toBe(
-      `Started building request #1 (${id}): now building, version 7`,
+      `Started building request #1 (${id}): now building, revision 7`,
     );
     await expect.rejects(
       run("start_building", bea),

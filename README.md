@@ -247,6 +247,18 @@ and `requestList` data; `agree` writes `outcomeSpec`, and `export_outcome_spec`
 writes it again, or `outcomeSpecMarkdown`, recording the export without moving
 the request on. A request an older Capture saved as Exported reads as Agreed.
 
+Each step logs the request's status and its revision, which counts every change
+to the request. While a spec is up for agreement, the line also names that
+spec's version, which is the version `agree` takes:
+
+```text
+Proposed request #12 (…): now ready_for_agreement, revision 4; spec version 1 is up for agreement
+```
+
+```bash
+swamp behavior run capture agree --input as=olive@example.com --input id=12 --input version=1
+```
+
 ### Revise an agreed spec, with a reason
 
 When a builder learns that an agreed spec needs to change, they can upload the
