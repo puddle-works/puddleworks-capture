@@ -8,8 +8,12 @@ import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
 
-function setup(globalArgs: Record<string, unknown> = {}, repoDir?: string) {
-  const swamp = new FakeSwamp();
+/** `swamp` is another run's data, to change the settings over it. */
+function setup(
+  globalArgs: Record<string, unknown> = {},
+  repoDir?: string,
+  swamp = new FakeSwamp(),
+) {
   // No registry search unless a test asks for one, so none runs swamp.
   const context = swamp.context(
     model.globalArguments.parse({ searchRegistry: false, ...globalArgs }),
@@ -2184,6 +2188,80 @@ describe("stand-in turns after the Capture app's steps", () => {
       point: "revision",
     });
     expect(await next("catchUp", id)).toMatchObject({ due: false });
+  });
+
+  it("forgets how far it followed a request once the request closes", async () => {
+    const { swamp, app, raise, next } = await soloOwner();
+    const kept = await raise("Supplier invoices");
+    const id = await raise("Stock counts");
+    for (const r of [kept, id]) await next("catchUp", r);
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({ requestId: id });
+    await app({ step: "withdraw", id, reason: "Not needed." });
+    expect(swamp.data(`request-${id}`)).toMatchObject({ status: "withdrawn" });
+    expect(swamp.data(`stand-in-seen-${id}`)).toBe(undefined);
+    // Another request's record stays.
+    expect(swamp.data(`stand-in-seen-${kept}`)).toMatchObject({
+      requestId: kept,
+    });
+  });
+
+  it("forgets how far it followed a request while stand-ins are off, so they start fresh", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    const id = await raise("Stock counts");
+    await app({
+      step: "editSpecification",
+      id,
+      specification: JSON.stringify(goodSpec),
+    });
+    await app({ step: "propose", id });
+    await app({ step: "agree", id, version: 1 });
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({ requestId: id });
+
+    // Stand-ins off, then a failed router test recorded elsewhere.
+    const off = setup({ standInAgent: "" }, undefined, swamp);
+    const agreed = swamp.data(`request-${id}`)!;
+    await run("record_build_result", {
+      as: "olive@example.com",
+      result: JSON.stringify(releasingResult({
+        source: {
+          url: `http://127.0.0.1:3002/requests/${id}`,
+          version: 1,
+          specHash: (agreed.agreements as { specHash: string }[])[0].specHash,
+        },
+      })),
+    });
+    await run("record_router_test", {
+      as: "olive@example.com",
+      id,
+      version: "2026.10.23.1",
+      results: [{
+        phrase: "what should I order this week",
+        outcome: "not-answered",
+      }],
+    });
+    // The app's catch-up finds it moved on; with stand-ins off it only
+    // forgets the request, and brings in no one.
+    const caught = await off.run("app_stand_in", {
+      principal: "user:alice",
+      step: "catchUp",
+      id,
+    });
+    expect(swamp.data(`stand-in-seen-${id}`)).toBe(undefined);
+    expect(
+      swamp.data(
+        caught.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!
+          .name,
+      ),
+    ).toMatchObject({ due: false });
+
+    // Back on, the first look only notes where the request is: what happened
+    // while they were off brings in no turn.
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({
+      requestId: id,
+      routerTests: 1,
+    });
   });
 
   it("runs a request's catch-up only for its owner, though others can see it", async () => {

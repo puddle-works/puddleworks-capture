@@ -2,7 +2,12 @@
 // (`request-<id>`) and one `person` resource per person (`person-<id>`), each
 // saved change a new version. It remembers what it wrote, so a method reads
 // its own writes, and hands swamp the data handles to return.
-import { type Person, type Request, upgradeRequest } from "../domain/index.ts";
+import {
+  isClosed,
+  type Person,
+  type Request,
+  upgradeRequest,
+} from "../domain/index.ts";
 import type { CaptureStore, Stored } from "./ports.ts";
 
 export const REQUEST_SPEC = "request";
@@ -24,6 +29,8 @@ export interface StoreContext {
     data: Record<string, unknown>,
   ): Promise<{ name: string }>;
   readResource(name: string): Promise<Record<string, unknown> | null>;
+  /** Removes every version of a resource; nothing if there is none. */
+  deleteResource(name: string): Promise<void>;
   readModelData(modelName: string, specName?: string): Promise<DataRecord[]>;
 }
 
@@ -134,6 +141,11 @@ export class SwampStore implements CaptureStore {
       ),
     );
     this.requests.set(stored.request.id, structuredClone(stored));
+    // A closed request brings in no more stand-in turns, so how far the
+    // Capture app followed it (stand-in-seen-<id>) is no longer needed.
+    if (isClosed(stored.request)) {
+      await this.context.deleteResource(`stand-in-seen-${stored.request.id}`);
+    }
   }
 
   async allPeople(): Promise<Person[]> {

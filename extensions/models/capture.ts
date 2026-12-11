@@ -542,7 +542,7 @@ export const model = {
     },
     standInSeen: {
       description:
-        "How far the Capture app has followed a request, as the Slack app's thread record does: its status and router test count when last looked at, so a revision or failed router test recorded elsewhere brings in one stand-in turn (stand-in-seen-<id>).",
+        "How far the Capture app has followed a request, as the Slack app's thread record does: its status and router test count when last looked at, so a revision or failed router test recorded elsewhere brings in one stand-in turn (stand-in-seen-<id>). Removed when the request closes, and by app_stand_in while standInAgent is blank.",
       schema: z.object({
         requestId: z.string(),
         status: z.string(),
@@ -1676,7 +1676,7 @@ export const model = {
         "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
         "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp, which only the request's owner may run) a revision or failed router test recorded elsewhere since the app last looked, " +
         "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
-        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
+        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; while it is blank, it removes the request's stand-in-seen-<id>, so stand-ins start fresh when turned on again, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
         "principal must be someone in the people list.",
       arguments: z.object({
         principal: z.string().max(300).describe(
@@ -1706,6 +1706,22 @@ export const model = {
           let seenNow:
             | { requestId: string; status: string; routerTests: number }
             | null = null;
+          // With stand-ins off, forget how far the app followed the request,
+          // so they start fresh when turned on again (#74).
+          // One they can no longer see has nothing of theirs to forget.
+          if (!agent && args.id) {
+            const stored = await services.get(person.email, args.id).catch(
+              (e) => {
+                if (e instanceof DomainError) return null;
+                throw e;
+              },
+            );
+            if (stored) {
+              await context.deleteResource(
+                `stand-in-seen-${stored.request.id}`,
+              );
+            }
+          }
           if (agent && args.id) {
             const stored = await services.get(person.email, args.id);
             const { request } = stored;

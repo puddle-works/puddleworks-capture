@@ -951,6 +951,14 @@ the request changes again or you next open the app. The app has to be open for
 this: Slack polls on its own, while the app runs only as the person viewing it,
 so it catches up when you next open it.
 
+Capture removes a request's `stand-in-seen-<id>` when the request is withdrawn,
+declined or closed as a duplicate, since no stand-in joins it again. While
+`standInAgent` is blank, the app's next look at a request removes its record
+too, and brings in no one. So when you turn stand-ins back on, they start fresh:
+the first look only notes where each request is, and nothing that happened while
+they were off brings in a turn. Records of requests that closed before this was
+added stay, but nothing reads them.
+
 ```bash
 swamp extension pull @mgreten/cli-agent
 swamp behavior create @mgreten/cli-agent stand-in-agent \
