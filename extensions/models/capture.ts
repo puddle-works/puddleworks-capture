@@ -1706,6 +1706,22 @@ export const model = {
           let seenNow:
             | { requestId: string; status: string; routerTests: number }
             | null = null;
+          // With stand-ins off, forget how far the app followed the request,
+          // so they start fresh when turned on again (#74).
+          // One they can no longer see has nothing of theirs to forget.
+          if (!agent && args.id) {
+            const stored = await services.get(person.email, args.id).catch(
+              (e) => {
+                if (e instanceof DomainError) return null;
+                throw e;
+              },
+            );
+            if (stored) {
+              await context.deleteResource(
+                `stand-in-seen-${stored.request.id}`,
+              );
+            }
+          }
           if (agent && args.id) {
             const stored = await services.get(person.email, args.id);
             const { request } = stored;
