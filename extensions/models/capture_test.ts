@@ -261,7 +261,7 @@ describe("@puddleworks/capture/requests", () => {
     }
   });
 
-  it("logs whether Search ran and found nothing, or couldn't be asked, as the page does", async () => {
+  it("logs whether Search ran and found nothing, isn't set up, or couldn't be asked, as the page does", async () => {
     const { swamp, run } = setup({ searchRegistry: true });
     await people(run);
     const real = searchCli.exec;
@@ -296,6 +296,20 @@ describe("@puddleworks/capture/requests", () => {
         "timed out",
         () => Promise.reject(new DOMException("timed out", "TimeoutError")),
         "Search couldn't be asked or couldn't search for \"Stock counts\": it isn't installed, failed, took too long, or there were no words to search for.",
+      ],
+      [
+        "not set up",
+        // What swamp answers when no behavior has that name.
+        () =>
+          Promise.resolve({
+            code: 1,
+            stdout: "",
+            stderr: JSON.stringify({
+              error: "Behavior not found: search",
+              code: "model_not_found",
+            }),
+          }),
+        "Search isn't set up: there is no search behavior here, so it wasn't asked. Set searchRegistry to false to stop asking.",
       ],
       [
         "said it couldn't",

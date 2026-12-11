@@ -686,7 +686,9 @@ records `registrySearch` with `ok: false`, and the page says Search couldn't be
 asked. If the repository has no Search behavior at all, swamp says so (its
 `model_not_found` error), and Capture records `registrySearch` with `ok: false`
 and `setUp: false`. The page then shows no "In the registry" section, because
-there is nothing to report until Search is set up.
+there is nothing to report until Search is set up, and `create_request` logs
+"Search isn't set up: there is no search behavior here, so it wasn't asked. Set
+searchRegistry to false to stop asking."
 
 `@puddleworks/search` isn't in the swamp registry yet. Until a behavior named
 `search` (or the name in the `search` setting) exists in the repository, every
