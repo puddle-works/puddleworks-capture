@@ -940,14 +940,16 @@ the app while `standInAgent` is set, and what happened before that brings in
 nothing. When one of your own one-person requests moves on from what Capture
 noted, your Capture app runs the step workflow's `catchUp` step, which takes no
 step itself; Capture brings in the requester agent for a new router test that
-didn't answer every phrase, or for a revision waiting for agreement. Capture
-counts the change as seen only once the stand-in's turn is recorded on the
-request. A turn that fails, such as one that waited too long for an agent busy
-with another request's turn, leaves the change unseen, so the next look brings
-the stand-in in again. The app tries each change once while it stays open, so it
-tries a failed turn again when the request changes again or you next open the
-app. The app has to be open for this: Slack polls on its own, while the app runs
-only as the person viewing it, so it catches up when you next open it.
+didn't answer every phrase, or for a revision waiting for agreement. Only the
+request's owner can run its catch-up: Capture refuses anyone else who runs that
+step, even someone who can see the request. Capture counts the change as seen
+only once the stand-in's turn is recorded on the request. A turn that fails,
+such as one that waited too long for an agent busy with another request's turn,
+leaves the change unseen, so the next look brings the stand-in in again. The app
+tries each change once while it stays open, so it tries a failed turn again when
+the request changes again or you next open the app. The app has to be open for
+this: Slack polls on its own, while the app runs only as the person viewing it,
+so it catches up when you next open it.
 
 ```bash
 swamp extension pull @mgreten/cli-agent

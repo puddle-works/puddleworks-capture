@@ -46,7 +46,9 @@ in to swamp serve.
 - The step workflow gains a `catchUp` step that takes no step of its own. The
   app runs it when one of the viewer's own one-person requests has moved on from
   what Capture noted. It tries each state once while the app is open, one run at
-  a time.
+  a time. (Since issue #72, Capture itself refuses the `catchUp` step, and
+  `app_stand_in`'s catch-up, from anyone but the request's owner; before, only
+  the app kept to that.)
 - The stand-in lock and its 30-minute claim are unchanged. (Since changed by
   [ADR-0026](0026-stand-in-turn-timeout.md): each turn has its own timeout, and
   its claim lasts 5 minutes longer.)

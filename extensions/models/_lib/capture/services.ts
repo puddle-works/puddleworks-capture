@@ -407,6 +407,27 @@ export function createServices(
     },
 
     /**
+     * The request `person` runs the Capture app's catch-up on: only its
+     * owner, the one person who holds both roles, runs it (ADR-0024).
+     */
+    async catchUp(person: Person, id: string): Promise<Stored> {
+      const stored = await load(person, id);
+      const { request } = stored;
+      if (request.outcomeOwnerId !== person.userId) {
+        const owner = (await store.allPeople()).find((p) =>
+          p.userId === request.outcomeOwnerId
+        );
+        throw new DomainError(
+          "not_allowed",
+          `Only ${
+            owner?.name ?? "the request's owner"
+          }, the request's owner, runs its catch-up.`,
+        );
+      }
+      return stored;
+    },
+
+    /**
      * Who is signed in to swamp serve as `principal`, by the people list.
      * Anyone not on it, or on it without that login, is refused.
      */

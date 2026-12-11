@@ -1631,7 +1631,7 @@ export const model = {
           const person = await services.signedIn(args.principal);
           // catchUp takes no step: app_stand_in looks for changes made elsewhere.
           if (args.step === "catchUp") {
-            await services.get(person.email, args.id);
+            await services.catchUp(person, args.id);
             return;
           }
           if (args.step !== "whoami") {
@@ -1674,7 +1674,7 @@ export const model = {
     app_stand_in: {
       description:
         "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
-        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, " +
+        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp, which only the request's owner may run) a revision or failed router test recorded elsewhere since the app last looked, " +
         "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
         "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
         "principal must be someone in the people list.",
@@ -1691,6 +1691,7 @@ export const model = {
       ): Output =>
         run(context, async (services, store) => {
           const person = await services.signedIn(args.principal);
+          if (args.step === "catchUp") await services.catchUp(person, args.id);
           const { standInAgent: agent, builderAgentAs, requesterAgentAs } =
             context.globalArgs;
           const agents = {
