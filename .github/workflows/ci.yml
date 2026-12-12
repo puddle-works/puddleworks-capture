@@ -60,3 +60,63 @@ jobs:
       # Includes the check that the bundled page matches web/src.
       - name: Test
         run: deno test --frozen --allow-read --allow-write --allow-net=127.0.0.1 extensions/models/ web/ tests/
+
+  # The Capture app and swamp itself (#89): the app's own type check and a
+  # real build, so the bundle test reads what ships; every workflow checked
+  # against the requests behavior's methods; and the publish dry run. swamp
+  # is the version .swamp.yaml names, checked against its release's
+  # checksums. Nothing here signs in to swamp-club or needs a secret.
+  swamp:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # swamp needs a signed-in account in CI; only this job gets them.
+      SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+      SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.7
+
+      # The version extensions/apps/capture/mise.toml names.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.3
+
+      - name: Install swamp
+        run: |
+          .github/scripts/install-swamp.sh "$RUNNER_TEMP/swamp"
+          echo "$RUNNER_TEMP/swamp" >> "$GITHUB_PATH"
+
+      # The build writes .swamp-platform, swamp's app SDK, which the type
+      # check reads, so it comes first.
+      - name: Build the Capture app
+        working-directory: extensions/apps/capture
+        run: |
+          bun install --frozen-lockfile
+          swamp --no-telemetry app build .
+
+      - name: Typecheck the Capture app
+        working-directory: extensions/apps/capture
+        run: bun run check
+
+      # With dist/ there, the check of the built bundle runs too.
+      - name: Test the built app
+        run: deno test --frozen --allow-read tests/app_test.ts
+
+      # Workflows name the requests behavior `capture`; with one made here,
+      # validate checks every step's method and inputs against it.
+      - name: Validate the workflows
+        run: |
+          swamp --no-telemetry behavior create @puddleworks/capture/requests capture
+          swamp --no-telemetry workflow validate
+
+      # Builds the archive and runs the registry's checks read-only; pushes
+      # nothing. Warnings are listed, not failed: Mark accepts them when he
+      # publishes.
+      - name: Publish dry run
+        run: swamp --no-telemetry extension push manifest.yaml --dry-run --yes
