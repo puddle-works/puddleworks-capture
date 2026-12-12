@@ -113,7 +113,6 @@ models:
   - capture_slack.ts
 apps:
   - capture
-  - requirements
 workflows:
   - workflow-capture-log-request.yaml
   - workflow-capture-review-spec.yaml
