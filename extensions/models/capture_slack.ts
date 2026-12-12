@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.10.1",
+  version: "2026.12.12.1",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -219,6 +219,12 @@ export const model = {
         "A stand-in turn now stops at the lower of the stand-in workflow's limit (25 minutes) and the agent behavior's own wallTimeoutMs, so an agent set lower stops sooner. " +
         "Also: router and acceptance test forms, the Kind choice in the spec form, and Start building. " +
         "No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.12.1",
+      description:
+        "Released with the requests behavior's 2026.12.12.1 changes: the spec form shows an app spec as General requirements, and record_delivery is named with its command. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

@@ -52,7 +52,9 @@ it is.
   it does for a factory's published build (#132). Released still means the
   person who asked confirmed every acceptance criterion; only the
   `build-result/v2` file is replaced. A delivery is kept with the request's
-  build results, as Capture's own record, not a file contract. It is only for
+  build results, as Capture's own record, not a file contract. A version label
+  is used once per request, as an acceptance test counts for its label; only the
+  identical delivery may be recorded under it again (#138). It is only for
   general (app) specs: a recipe spec is still released only on a build result
   with its published recipe and a router test, so a desk with a factory and
   recipes is unchanged.
