@@ -1,0 +1,57 @@
+# Decision records
+
+Each record says what was decided about Capture, why, and what it costs. Each
+has a Status, Context, Decision and Consequences. Where the reason for a
+decision was never written down, its Context says "rationale not recorded" and
+it ends with a question for Mark.
+
+The first six use the older name form, `ADR-00N-title.md`. They are kept as they
+are, because the README and `tests/independence_test.ts` link to them. From 0007
+on, records are named `NNNN-title.md`.
+
+ADR-0007 to ADR-0020 were drafted on 2026-11-29 from decisions already recorded
+in this repository's issues, pull requests and commits, its Beads, and Mark's
+portfolio registry. Their dates are when each change was merged.
+
+| ADR                                                              | Decision                                                                    | Status                |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------- |
+| [ADR-001](ADR-001-three-separate-apps.md)                        | Puddleworks is three separate swamp applications                            | Accepted              |
+| [ADR-002](ADR-002-capture-standalone.md)                         | Capture is a standalone product                                             | Superseded by ADR-003 |
+| [ADR-003](ADR-003-capture-swamp-extension.md)                    | Capture is a swamp extension with a read-only page                          | Accepted              |
+| [ADR-004](ADR-004-build-results.md)                              | Capture records build results: Building, then Released                      | Accepted, amended     |
+| [ADR-005](ADR-005-start-building.md)                             | A builder can start building before there is a build result                 | Accepted              |
+| [ADR-006](ADR-006-preact-on-the-server.md)                       | A web UI is Preact rendered on the server                                   | Accepted              |
+| [ADR-0007](0007-review-a-frozen-spec.md)                         | A frozen spec can be reviewed, by a person or an agent, before it is agreed | Accepted (2026-10-27) |
+| [ADR-0008](0008-move-capture-with-a-snapshot.md)                 | Capture's record moves between repositories as one snapshot file            | Accepted (2026-10-28) |
+| [ADR-0009](0009-every-spec-has-a-recipe.md)                      | Every spec has a recipe, and the requested phrase is the requirement        | Accepted, amended     |
+| [ADR-0010](0010-agreeing-is-the-hand-off.md)                     | Agreeing is the hand-off; there is no Exported status                       | Accepted (2026-10-29) |
+| [ADR-0011](0011-edit-details-while-discussing.md)                | A request's details can be edited while it is being discussed               | Accepted (2026-11-04) |
+| [ADR-0012](0012-group-by-next-step-and-close-duplicates.md)      | The list is grouped by your next step, and repeats close as duplicates      | Accepted (2026-11-09) |
+| [ADR-0013](0013-specs-say-whether-they-read-or-write.md)         | A spec says whether its outcome only reads or changes things                | Accepted (2026-11-09) |
+| [ADR-0014](0014-revise-an-agreed-spec-with-a-reason.md)          | An agreed spec is revised in one step, with a reason                        | Accepted (2026-11-09) |
+| [ADR-0015](0015-the-person-who-asked-owns-a-logged-request.md)   | A logged request is owned by the person who asked, not the logging bot      | Accepted (2026-11-09) |
+| [ADR-0016](0016-reads-go-through-the-methods.md)                 | Request data is read through Capture's methods, never a JSON API            | Accepted (2026-11-09) |
+| [ADR-0017](0017-discuss-requests-in-slack.md)                    | Requests can be discussed in Slack, one thread each, acting as the person   | Accepted (2026-11-24) |
+| [ADR-0018](0018-stand-in-agents-for-one-person-requests.md)      | When one person both asks and builds, a stand-in agent plays the other side | Accepted (2026-11-24) |
+| [ADR-0019](0019-the-capture-app-acts-as-the-signed-in-person.md) | The Capture app sends nothing out, and acts as whoever is signed in         | Accepted (2026-11-27) |
+| [ADR-0020](0020-capture-answers-its-own-puddlerouter-recipe.md)  | Capture ships its own puddlerouter recipe, "last 5 things in capture"       | Accepted (2026-11-27) |
+| [ADR-0021](0021-spec-kind.md)                                    | A spec can describe an app as well as a recipe                              | Accepted (2026-12-11) |
+| [ADR-0022](0022-search-every-request.md)                         | Capture searches the registry for every new request                         | Superseded by 0025    |
+| [ADR-0023](0023-proportionate-define.md)                         | Define in proportion to risk and size                                       | Accepted (2026-12-11) |
+| [ADR-0024](0024-slack-parity.md)                                 | The Capture app brings in stand-ins as the Slack app does                   | Accepted (2026-11-30) |
+| [ADR-0025](0025-capture-asks-search.md)                          | Capture asks Search about every new request                                 | Accepted (2026-12-01) |
+| [ADR-0026](0026-stand-in-turn-timeout.md)                        | Each stand-in turn has its own timeout                                      | Accepted (2026-12-03) |
+| [ADR-0027](0027-one-capture-teams-grow-into.md)                  | One Capture that a team grows into                                          | Accepted (2026-12-07) |
+| [ADR-0028](0028-request-usage.md)                                | Each request records the model tokens spent on it                           | Accepted (2026-12-11) |
+| [ADR-0029](0029-specs-name-no-way-to-build.md)                   | Specs name no way to build it                                               | Accepted (2026-12-09) |
+| [ADR-0030](0030-a-standalone-requirements-tracker-first.md)      | Capture is presented first as a standalone requirements tracker             | Accepted (2026-12-11) |
+
+## Not recorded here, because Mark hasn't decided
+
+- What "done" means for a request when there is no factory (#132).
+- Whether the `app` spec kind should be shown differently to someone using
+  Capture only as a requirements tracker (#131).
+- Bringing in extensions built outside Capture (#28).
+
+ADR-0013, ADR-0017 and ADR-0019 each end with a question for Mark about a reason
+that was never recorded.

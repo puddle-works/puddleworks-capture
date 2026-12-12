@@ -2,26 +2,41 @@ manifestVersion: 1
 name: "@puddleworks/capture"
 version: "2026.12.10.1"
 description: |
-  Capture turns what someone asks for into an agreed outcome spec. A request
-  is raised as a draft, discussed by its outcome owner and builders, given a
-  specification, reviewed and agreed. Agreeing writes it as outcome-spec/v1
-  JSON for the builder; it can be exported again as JSON or Markdown. Every
-  specification has a recipe: the phrases it must answer and
-  what each answer shows, and it can say whether the outcome only reads or
-  changes things. A spec can say its risk and size: a low-risk, small one
+  Capture is a requirements tracker that runs in swamp. Someone raises a
+  request; the person who asked and the people who will build it discuss it,
+  write a specification, and agree it. Capture keeps the whole record: the
+  discussion, every version of the spec, who agreed to what and when. The
+  agreed spec is written as outcome-spec/v1 JSON and can be exported again as
+  JSON or Markdown for whoever does the work.
+
+  It works on its own, with no factory, puddlerouter, Search or Slack. Set
+  newSpecKind=app and searchRegistry=false on the requests behavior and each
+  request is judged on its acceptance criteria. A spec says what is needed,
+  never how: the problem, the outcome, scope, constraints, assumptions and
+  acceptance criteria. A spec can say its risk and size: a low-risk, small one
   needs only acceptance criteria and effects, and a medium or high risk one
-  also needs security, approvers, environment and operational expectations. A build-result/v2 (or v1) from the factory moves the
-  request to Building. It is Released once every agreed phrase is in the
-  published recipe, or in one of them when the build published several, and
-  each answers as agreed when there is nothing to show, and the
-  outcome owner, with record_router_test, has had every phrase answered
-  through puddlerouter with the published version. A spec of kind app
-  describes an app instead of a recipe: it needs no recipe, and is Released
-  once the outcome owner's record_acceptance_test of the published version
-  passes every acceptance criterion. A builder can mark it
-  Building earlier, when work starts. An agreed spec can be revised and
-  proposed again in one step, with a reason. Everything is kept in swamp
-  data.
+  also needs security, approvers, environment and operational expectations.
+  An agreed spec can be revised and proposed again in one step, with a reason.
+  Everything is kept in swamp data.
+
+  Optional add-ons, each turned on separately:
+
+  - A factory: a build-result/v2 (or v1) recorded with record_build_result
+    moves the request to Building (a builder can also mark it Building when
+    work starts). It is Released once the build is published and the outcome
+    owner's record_acceptance_test of that version passes every acceptance
+    criterion.
+  - Recipes and puddlerouter: a spec of kind recipe (the default for new
+    requests unless newSpecKind=app) also lists the phrases puddlerouter must
+    answer and what each answer shows. It is Released once every agreed phrase
+    is in the published recipe, or in one of them when the build published
+    several, each answers as agreed when there is nothing to show, and the
+    outcome owner, with record_router_test, has had every phrase answered
+    through puddlerouter with the published version.
+  - Search: each new request is checked against the swamp registry by a
+    Search behavior, when one is installed.
+  - The Capture app and Slack, stand-in agents and agent spec review, logging
+    requests from other tools, and the model tokens spent on each request.
 
   ## Models
 
@@ -55,9 +70,9 @@ description: |
     another tool, such as puddlerouter, keyed on where it came from, and
     owned by the person who asked (`requester`). A phrase it was asked as
     starts the draft spec's recipe, and stays its first example. Like every
-    new request, it is searched for in the swamp registry (deterministic
-    filters only), and what is found joins its candidate extensions with a
-    reuse, smoosh or create hint.
+    new request, it is searched for in the swamp registry when Search is set
+    up, and what is found joins its candidate extensions with a reuse, smoosh
+    or create hint.
   - `@puddleworks/capture-app-step`: one of the Capture app's steps, as the
     person signed in to swamp serve (run.initiatedBy). The app runs only
     this.
@@ -71,7 +86,7 @@ description: |
   - `@puddleworks/capture-latest-requests`: list the requests you are on,
     most recently changed first. It is also a puddlerouter recipe, so "last
     5 things in capture" is answered without a model, as the requester in
-    the desk's puddlerouter.yaml. This is why the extension is labelled
+    the repository's puddlerouter.yaml. This is why the extension is labelled
     puddlerouter-recipe.
   - `@puddleworks/capture-latest-draft-requests`,
     `@puddleworks/capture-latest-discussing-requests` and
@@ -87,6 +102,7 @@ license: MIT
 labels:
   - puddleworks
   - capture
+  - requirements
   - puddlerouter-recipe
 models:
   - capture.ts
@@ -94,6 +110,7 @@ models:
   - capture_slack.ts
 apps:
   - capture
+  - requirements
 workflows:
   - workflow-capture-log-request.yaml
   - workflow-capture-review-spec.yaml

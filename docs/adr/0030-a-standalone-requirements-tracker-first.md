@@ -1,0 +1,70 @@
+# ADR-0030: Capture is presented first as a standalone requirements tracker
+
+## Status
+
+Accepted (2026-12-11). Mark asked, through his portfolio manager, for Capture to
+be released to customers purely as a standalone requirements tracker, with no
+Factory, puddlerouter, Search or Herdr, and for the README and manifest to
+present it that way, with the rest as optional add-ons. Mark's decision on what
+"done" means without a factory (#132) is still to come, and will be recorded
+here.
+
+## Context
+
+`@puddleworks/capture` is public and MIT on the swamp registry. Its README and
+manifest grew with the Puddleworks loop, so they opened with recipes, router
+tests, puddlerouter and Factory build results, and reached app specs halfway
+down. [ADR-0027](0027-one-capture-teams-grow-into.md) CX5 already decided to
+describe Capture in the order a team grows into it (#91).
+
+A test on 11 Dec 2026 of a new Capture with none of the add-ons found four
+things a customer would trip over first:
+
+1. Every request starts as a recipe spec, which can't be proposed without
+   puddlerouter example phrases (#131).
+2. With no Search behavior, every request said Search couldn't be asked (#125,
+   fixed on main by #88 and #125: the page says nothing and the log says Search
+   isn't set up).
+3. A request reaches Released only through a build result and a router or
+   acceptance test, so a tracker with no factory has no way to finish one
+   (#132).
+4. One person holding every role needed stand-in agents and a separate reviewer
+   set up by hand, and the errors didn't say how (#126, fixed on main).
+
+Mark's own Capture relies on today's behavior: recipe specs, Search on, Factory
+build results and router tests. Whatever changes for customers must leave it as
+it is.
+
+## Decision
+
+- **The README and manifest lead with the tracker:** raise, discuss, spec,
+  propose, agree, export, with a worked example that needs nothing else. A "Grow
+  into it" table lists the add-ons: the Capture app, Slack, a factory, recipes
+  and puddlerouter, Search, stand-in agents and agent review, requests from
+  other tools, and model tokens per request.
+- **New behavior is a setting on the requests behavior, defaulting to today's.**
+  `newSpecKind` (`recipe` by default, or `app`) is the kind of spec a new
+  request starts with (#131). The tracker setup sets `newSpecKind=app` and
+  `searchRegistry=false`. Nothing stored is read differently.
+- **ADR-0007 to ADR-0020 come onto main** from the `puck/docs` branch, where
+  they were drafted on 29 Nov from records of shipped decisions, so later ADRs
+  no longer cite records that aren't here.
+
+## Consequences
+
+**Good:**
+
+- A customer can set Capture up and take a request from raised to agreed and
+  exported, following the README alone, without meeting puddlerouter, Factory or
+  Search.
+- Existing setups don't change: every new setting defaults to what they do
+  today.
+
+**Trade-offs:**
+
+- Until #132 is decided, a tracker's request ends at Agreed (or Building), and
+  the README says so.
+- The tracker setup needs two settings. Changing the defaults instead would
+  change Mark's own Capture and go against ADR-0027 CX1 and CX4.
+- The spec kind is still called `app` in data and in the spec form; whether to
+  show it differently to tracker users is with Mark.
