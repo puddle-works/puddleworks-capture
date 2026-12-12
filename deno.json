@@ -34,7 +34,8 @@
       ".swamp/",
       "vaults/",
       "factory/",
-      "search/"
+      "search/",
+      "swamp-extension-review/"
     ]
   }
 }
