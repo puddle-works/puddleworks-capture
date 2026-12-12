@@ -146,10 +146,13 @@ swamp behavior run capture record_acceptance_test --input id=1 --input version=1
 
 A criterion that `failed`, or isn't in the test, keeps the request in Building,
 and the request page says what still stops its release. A newer delivery takes a
-Released request back to Building until it is tried. Only builders record a
-delivery, and the outcome owner only if the people list marks them a builder.
-This works for general specs (`newSpecKind=app`). A recipe spec is released only
-on a build result, as below.
+Released request back to Building until it is tried. Each delivery needs a
+version label of its own: a label already used on the request, such as one the
+outcome owner tested, is refused unless it is the same delivery again, so a test
+never counts for something it didn't try. Only builders record a delivery, and
+the outcome owner only if the people list marks them a builder. This works for
+general specs (`newSpecKind=app`). A recipe spec is released only on a build
+result, as below.
 
 With a factory, the factory's `build-result/v2` file takes the place of the
 delivery: it is recorded with `record_build_result`, and the outcome owner's

@@ -14,7 +14,9 @@ description: |
   request is judged on its acceptance criteria: once it is agreed, a builder
   records the version they delivered (record_delivery), and the outcome
   owner's record_acceptance_test of that version releases it once every
-  criterion passed. A spec says what is needed,
+  criterion passed. A request raised with a phrase, such as one puddlerouter
+  logs, still starts as a recipe spec, which only a factory's build result
+  can release. A spec says what is needed,
   never how: the problem, the outcome, scope, constraints, assumptions and
   acceptance criteria. A spec can say its risk and size: a low-risk, small one
   needs only acceptance criteria and effects, and a medium or high risk one

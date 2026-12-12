@@ -11,6 +11,7 @@ import {
   recordRouterTest,
   releaseProblems,
   type Request,
+  revise,
   specHashInput,
   type SpecificationContent,
   specificationProblems,
@@ -263,5 +264,44 @@ describe("a delivery recorded by hand, with no factory (#132)", () => {
     expect(() => tried(again, { AC1: "passed" }, DELIVERED)).toThrowError(
       expect.objectContaining({ code: "invalid_input" }),
     );
+  });
+
+  // The 2026.12.12.1 review (#138): an acceptance test counts for a version
+  // label, so a label already used must not stand for something else.
+  it("refuses a different delivery under a label the owner already passed", () => {
+    const released = tried(
+      delivered(),
+      { AC1: "passed", AC2: "passed" },
+      DELIVERED,
+    );
+    expect(() =>
+      recordDelivery(released, builder, {
+        version: DELIVERED,
+        link: "https://example.com/changes/43",
+      }, T3)
+    ).toThrowError(
+      expect.objectContaining({
+        code: "invalid_input",
+        message: expect.stringContaining(DELIVERED),
+      }),
+    );
+    // The same delivery again is still a harmless retry.
+    expect(delivered(released)).toBe(released);
+  });
+
+  it("refuses a revision's delivery under the label tested for the version before", () => {
+    const released = tried(
+      delivered(),
+      { AC1: "passed", AC2: "passed" },
+      DELIVERED,
+    );
+    let r = revise(released, builder, T3);
+    r = propose(r, builder, T3);
+    r = agree(r, owner, { version: 2, specHash: "hash-v2" }, T3);
+    expect(() => delivered(r)).toThrowError(
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    const fresh = delivered(r, "login fix, 13 Dec");
+    expect(fresh.status).toBe("building");
   });
 });

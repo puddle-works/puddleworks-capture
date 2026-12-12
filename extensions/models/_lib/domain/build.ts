@@ -444,10 +444,33 @@ export function recordDelivery(
   };
   // A retry of the same delivery changes nothing, as with build results.
   const { builtAt: _, ...same } = result;
+  const sameAs = (r: BuildResult | Delivery) => {
+    if (r.apiVersion !== DELIVERY) return false;
+    const { builtAt: _b, ...was } = r;
+    return canonicalJson(was) === canonicalJson(same);
+  };
   const current = currentBuild(request)?.result;
-  if (current?.apiVersion === DELIVERY) {
-    const { builtAt: _b, ...was } = current;
-    if (canonicalJson(was) === canonicalJson(same)) return request;
+  if (current && sameAs(current)) return request;
+  // An acceptance test counts for a version label, so a label used before
+  // can't stand for anything else, such as a swapped delivery or a later
+  // revision: the owner's test of it would release that untested (#138).
+  // Only the identical delivery may be recorded under it again.
+  const used =
+    request.buildResults.some((b) =>
+      b.result.published?.version === version && !sameAs(b.result)
+    ) ||
+    (request.acceptanceTests ?? []).some((t) =>
+      t.version === version &&
+      !request.buildResults.some((b) =>
+        b.result.published?.version === version && sameAs(b.result)
+      )
+    ) ||
+    (request.routerTests ?? []).some((t) => t.version === version);
+  if (used) {
+    throw new DomainError(
+      "invalid_input",
+      `Version "${version}" was already used on this request for something else, and a test of it may count for it. Give this delivery a label of its own, such as the date or a new number.`,
+    );
   }
   const recorded: Request = {
     ...request,

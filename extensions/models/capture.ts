@@ -495,7 +495,11 @@ export const model = {
       toVersion: "2026.12.12.1",
       description:
         "Adds newSpecKind, default recipe, so new requests start as they did; set it to app and a new request starts as a general spec, proposed on its acceptance criteria with no recipe. Existing settings are kept and nothing stored is read differently. " +
-        "Also: record_delivery, so with no factory a builder records the version delivered and the outcome owner's acceptance test releases it; Search not set up is recorded as that, not a failure; usage records tied to their run; only a request's owner runs its catch-up; stand-in-seen records removed when no longer needed; and clearer setup messages.",
+        "Also: record_delivery, so with no factory a builder records the version delivered and the outcome owner's acceptance test releases it, each version label used once per request. " +
+        "With no Search behavior, registrySearch records setUp false (still ok false), the page leaves the registry out and the log says Search isn't set up. " +
+        "record_usage now refuses tokens with no counts, and a replacement by anyone but whoever recorded it; usage records are tied to their run. " +
+        "Only a request's owner runs its catch-up. stand-in-seen records are deleted when a request closes, and by app_stand_in while standInAgent is blank. " +
+        "Clearer setup messages.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
