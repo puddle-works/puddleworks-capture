@@ -15,10 +15,17 @@ export type Field = {
   recipe?: boolean;
 };
 
-/** What a spec is, as the form offers it (ADR-0027 CX1). */
+/**
+ * What a spec is, as the form offers it (ADR-0027 CX1). An app spec is shown
+ * as general requirements, as it suits any request; it is stored as app,
+ * Factory's word, so the data and outcome-spec/v1 don't change (#131).
+ */
 export const KIND_OPTIONS = [
   { value: "recipe", label: "A recipe, answered through puddlerouter" },
-  { value: "app", label: "An app, released on its acceptance test" },
+  {
+    value: "app",
+    label: "General requirements, released on the acceptance test",
+  },
 ] as const;
 
 /** The kind the form starts with: the spec's, or recipe for a new one. */

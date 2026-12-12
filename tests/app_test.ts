@@ -262,6 +262,11 @@ Deno.test("the spec form has a Kind choice, and an app hides the recipe fields",
   assert(/name="spec.examples"[^>]*required/.test(recipe));
   const app = form({ "spec.kind": "app" });
   assert(/<option selected value="app"/.test(app));
+  // The app shares the Slack form's options: an app spec is shown as
+  // general requirements, stored as app (#131).
+  assert(
+    app.includes(">General requirements, released on the acceptance test<"),
+  );
   for (const field of ["examples", "whenEmpty", "pieces"]) {
     assert(!app.includes(`name="spec.${field}"`), field);
   }

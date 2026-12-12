@@ -287,7 +287,13 @@ describe("Capture in Slack", () => {
     const { id } = await raised(t, "U_OLIVE");
     await t.press("U_BEA", "join", id);
     await t.press("U_BEA", "editSpecification", id);
-    type Block = { block_id: string; element: { initial_option?: unknown } };
+    type Block = {
+      block_id: string;
+      element: {
+        initial_option?: unknown;
+        options?: { text: { text: string }; value: string }[];
+      };
+    };
     const opened = t.calls.findLast((c) => c.method === "views.open")!;
     const view = opened.body.view as {
       blocks: Block[];
@@ -299,6 +305,12 @@ describe("Capture in Slack", () => {
     expect(view.blocks[0].element.initial_option).toMatchObject({
       value: "recipe",
     });
+    // An app spec is shown as general requirements; it is stored as app (#131).
+    expect(view.blocks[0].element.options?.map((o) => [o.value, o.text.text]))
+      .toEqual([
+        ["recipe", "A recipe, answered through puddlerouter"],
+        ["app", "General requirements, released on the acceptance test"],
+      ]);
     expect(ids(view.blocks)).toContain("examples");
     const state = {
       values: {
