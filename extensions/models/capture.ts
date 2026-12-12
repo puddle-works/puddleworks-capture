@@ -308,7 +308,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.10.1",
+  version: "2026.12.12.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -489,6 +489,13 @@ export const model = {
         "record_usage run by hand with no tokens now records nothing and says so, where it used to be refused. " +
         "Also: export_outcome_spec out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
         "No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.12.1",
+      description:
+        "Adds newSpecKind, default recipe, so new requests start as they did; set it to app and a new request starts as a general spec, proposed on its acceptance criteria with no recipe. Existing settings are kept and nothing stored is read differently. " +
+        "Also: record_delivery, so with no factory a builder records the version delivered and the outcome owner's acceptance test releases it; Search not set up is recorded as that, not a failure; usage records tied to their run; only a request's owner runs its catch-up; stand-in-seen records removed when no longer needed; and clearer setup messages.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

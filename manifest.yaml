@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@puddleworks/capture"
-version: "2026.12.10.1"
+version: "2026.12.12.1"
 description: |
   Capture is a requirements tracker that runs in swamp. Someone raises a
   request; the person who asked and the people who will build it discuss it,
