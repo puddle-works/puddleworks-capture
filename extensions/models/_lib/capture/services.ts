@@ -32,6 +32,7 @@ import {
   propose,
   recordAcceptanceTest,
   recordBuildResult,
+  recordDelivery,
   recordExport,
   recordReview,
   recordRouterTest,
@@ -572,6 +573,11 @@ export function createServices(
       id: string,
       test: Parameters<typeof recordRouterTest>[2],
     ) => mutate(as, id, (r, p, at) => recordRouterTest(r, p, test, at)),
+    recordDelivery: (
+      as: string,
+      id: string,
+      delivery: Parameters<typeof recordDelivery>[2],
+    ) => mutate(as, id, (r, p, at) => recordDelivery(r, p, delivery, at)),
     recordAcceptanceTest: (
       as: string,
       id: string,

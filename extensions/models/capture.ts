@@ -1093,7 +1093,7 @@ export const model = {
       "Recorded an acceptance test of",
       withId.extend({
         version: z.string().trim().min(1).max(100).describe(
-          "The extension version you tried.",
+          "The version you tried: the one the build published, or the one recorded with record_delivery.",
         ),
         results: jsonOr(
           z.array(z.object({
@@ -1125,6 +1125,30 @@ export const model = {
         }
         return stored;
       },
+    ),
+    record_delivery: change(
+      "With no factory, record the version of an agreed general (app) spec you delivered, so the outcome owner can try it: a version label, with an optional link and note. Builders can, and the outcome owner when the people list marks them a builder. It moves the request to building, and the outcome owner's record_acceptance_test of that version releases it. A recipe spec is refused: record a build result for it.",
+      "Recorded a delivery of",
+      withId.extend({
+        version: z.string().trim().min(1).max(100).describe(
+          "What was delivered, as the outcome owner will name it when testing, such as 1.4 or 2026-12-12.",
+        ),
+        link: z.preprocess(
+          (v) => (v === "" ? undefined : v),
+          z.url({ protocol: /^https$/ }).max(2_000).optional(),
+        ).describe(
+          "Where to see it, such as a pull request or the deployed page: an https link. Optional.",
+        ),
+        note: reason(
+          "Anything the outcome owner should know before trying it.",
+        ),
+      }),
+      (s, who, a) =>
+        s.recordDelivery(who, a.id, {
+          version: a.version,
+          ...(a.link && { link: a.link }),
+          note: a.note,
+        }),
     ),
     withdraw: change(
       "Withdraw a request. Only its outcome owner can.",

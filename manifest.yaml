@@ -11,7 +11,10 @@ description: |
 
   It works on its own, with no factory, puddlerouter, Search or Slack. Set
   newSpecKind=app and searchRegistry=false on the requests behavior and each
-  request is judged on its acceptance criteria. A spec says what is needed,
+  request is judged on its acceptance criteria: once it is agreed, a builder
+  records the version they delivered (record_delivery), and the outcome
+  owner's record_acceptance_test of that version releases it once every
+  criterion passed. A spec says what is needed,
   never how: the problem, the outcome, scope, constraints, assumptions and
   acceptance criteria. A spec can say its risk and size: a low-risk, small one
   needs only acceptance criteria and effects, and a medium or high risk one
@@ -44,7 +47,7 @@ description: |
     a method for each step: create_request (safe to retry with an
     idempotency key), submit, invite, join_request, post_message,
     edit_specification, propose, revise_specification, record_review, agree,
-    export_outcome_spec, start_building, record_build_result,
+    export_outcome_spec, start_building, record_delivery, record_build_result,
     record_router_test, record_acceptance_test, transfer_ownership,
     record_usage (the model tokens a run spent on a request) and more. Each request has a number (#1, #2, …) that methods take in
     place of its id. Each change says who is acting with `as`, and Capture's

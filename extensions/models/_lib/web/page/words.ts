@@ -310,10 +310,14 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
         t.action === "release" ? b.recordedAt <= t.at : b.recordedAt === t.at
       );
       if (b && t.action === "build") {
-        label = `Building from ${b.result.buildRef}`;
+        label = "buildRef" in b.result
+          ? `Building from ${b.result.buildRef}`
+          : `Delivered ${b.result.published.version}`;
       }
       if (b?.result.published && t.action === "release") {
-        label = `Released ${b.result.extension} ${b.result.published.version}`;
+        label = "extension" in b.result
+          ? `Released ${b.result.extension} ${b.result.published.version}`
+          : `Released ${b.result.published.version}`;
       }
     }
     if (t.action === "closeAsDuplicate" && request.duplicateOf) {

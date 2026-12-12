@@ -31,6 +31,7 @@ export type AllowedAction =
   | "editSpecification"
   | "startBuilding"
   | "recordBuildResult"
+  | "recordDelivery"
   | "recordRouterTest"
   | "recordAcceptanceTest"
   | "export"
@@ -99,9 +100,17 @@ export function allowedActions(
   if (can(role, "recordBuildResult") && built) {
     allowed.push("recordBuildResult");
   }
+  const agreed = latestAgreed(request)?.content;
+  // With no factory, a builder records the version delivered by hand; only
+  // an app spec's acceptance test can release it (#132).
+  if (
+    canStartBuilding(role, person) && built && agreed &&
+    specKind(agreed) === "app"
+  ) {
+    allowed.push("recordDelivery");
+  }
   // The owner tries a published build: a recipe through puddlerouter, an app
   // against its acceptance criteria.
-  const agreed = latestAgreed(request)?.content;
   const tested = agreed && specKind(agreed) === "app"
     ? "recordAcceptanceTest"
     : "recordRouterTest";

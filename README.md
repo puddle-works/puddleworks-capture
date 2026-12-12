@@ -23,7 +23,7 @@ what each person can do next.
 | **Being discussed**     | They submit it. Builders join, ask questions and write the spec.                            |
 | **Ready for agreement** | A builder proposes the spec. Reviewers can ask for changes.                                 |
 | **Agreed**              | The person who asked agrees to that version. The agreed spec is locked and can be exported. |
-| **Building**            | Optional: a builder marks that work has started, or a factory records a build.              |
+| **Building**            | A builder marks that work has started, or records what was delivered.                       |
 | **Released**            | The person who asked has tried what was built and says it does what was agreed.             |
 
 A request can also be **withdrawn** by the person who asked, or **declined**. An
@@ -127,15 +127,34 @@ Agreeing is the hand-off: Capture writes the agreed version as an outcome spec,
 and the request stays **Agreed**. A builder can mark it **Building** when work
 starts (`start_building`).
 
-**Released** is recorded from a build: a `build-result/v2` file, such as a
-factory writes, recorded with `record_build_result`, and then the outcome
-owner's acceptance test of the version it published (`record_acceptance_test`).
-See [Record what was built](#record-what-was-built).
+When the work is done, the builder records what they delivered: a version label
+the outcome owner will recognise, with an optional link (such as a pull request
+or the deployed page) and a note. The request moves to **Building**. Then the
+outcome owner tries that version and records how each acceptance criterion came
+out, and once every one passed the request is **Released**:
 
-A team with no factory has no simple way yet to say a request is done after it
-is agreed. How that should work is being decided in
-[#132](https://github.com/puddle-works/puddleworks-capture/issues/132). Until
-then, Agreed, with its exported spec, is where such a request ends.
+```bash
+# Bea delivers version 1.0 of request #1
+swamp behavior run capture record_delivery --input id=1 --input as=bea@example.com \
+  --input version=1.0 --input link=https://example.com/pull/42 \
+  --input note="Live on the stockroom tablets"
+
+# Olive tries it and records each criterion
+swamp behavior run capture record_acceptance_test --input id=1 --input version=1.0 \
+  --input 'results=[{"criterionId":"AC1","outcome":"passed"}]'
+```
+
+A criterion that `failed`, or isn't in the test, keeps the request in Building,
+and the request page says what still stops its release. A newer delivery takes a
+Released request back to Building until it is tried. Only builders record a
+delivery, and the outcome owner only if the people list marks them a builder.
+This works for general specs (`newSpecKind=app`). A recipe spec is released only
+on a build result, as below.
+
+With a factory, the factory's `build-result/v2` file takes the place of the
+delivery: it is recorded with `record_build_result`, and the outcome owner's
+acceptance test of the version it published releases the request. See
+[Record what was built](#record-what-was-built).
 
 ## Grow into it: optional add-ons
 

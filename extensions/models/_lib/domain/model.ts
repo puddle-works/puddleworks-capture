@@ -1,5 +1,5 @@
 import { z } from "npm:zod@4.6.7";
-import type { BuildResult, BuildResultV1 } from "./build_result.ts";
+import type { BuildResult, BuildResultV1, Delivery } from "./build_result.ts";
 
 export const REQUEST_STATUSES = [
   "draft",
@@ -250,7 +250,8 @@ export interface BuildResultRecord {
   specVersion: number;
   recordedBy: string;
   recordedAt: string;
-  result: BuildResult;
+  /** A build result from a factory, or a delivery a builder recorded by hand. */
+  result: BuildResult | Delivery;
 }
 
 /** What came back when a phrase was sent through puddlerouter. */

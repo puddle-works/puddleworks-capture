@@ -125,7 +125,7 @@ function webBuildResult(
   return {
     ...record,
     recordedByName: nameOf(request, record.recordedBy),
-    registryUrl: record.result.published
+    registryUrl: record.result.published && "extension" in record.result
       ? registryUrl(record.result.extension)
       : null,
     examples: exampleChecks(request, record.result),
