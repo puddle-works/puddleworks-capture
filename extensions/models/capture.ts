@@ -55,6 +55,7 @@ import {
   REVIEW_VERDICTS,
   ROLES,
   ROUTER_TEST_OUTCOMES,
+  SPEC_KINDS,
   SpecificationContentSchema,
   STAND_IN_ROLES,
   StandInTurnSchema,
@@ -92,6 +93,9 @@ export const GlobalArgsSchema = z.object({
   ),
   searchRegistry: z.boolean().default(true).describe(
     "Ask Search (@puddleworks/search) about every new request, adding what it finds to the request's candidate extensions, with each one's adoption barriers and a reuse, smoosh or create hint. false: Search isn't asked.",
+  ),
+  newSpecKind: z.enum(SPEC_KINDS).default("recipe").describe(
+    "The kind of spec a new request starts with. recipe: the phrases puddlerouter answers, as before. app: released on its acceptance criteria, with no recipe, for a tracker without puddlerouter. A request raised with a phrase starts as a recipe either way, and existing specs keep their kind.",
   ),
   search: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/)
     .default("search").describe(
@@ -200,6 +204,7 @@ async function run(
     clock: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
+    newSpecKind: globalArgs.newSpecKind,
     ...(globalArgs.searchRegistry && {
       search: (text: string, ref: string, at: string) =>
         askSearch(

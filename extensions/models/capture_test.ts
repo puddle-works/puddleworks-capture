@@ -2410,6 +2410,8 @@ describe("stand-in turns after the Capture app's steps", () => {
       requesterAgentAs: "",
       searchRegistry: true,
       search: "search",
+      // An existing desk's new requests stay recipes (#131).
+      newSpecKind: "recipe",
     });
   });
 
