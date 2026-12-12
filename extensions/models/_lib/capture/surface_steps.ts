@@ -98,6 +98,12 @@ export const SURFACE_STEPS: Record<AllowedAction, SurfaceStep> = {
     inputs: true,
     offer: "form",
   },
+  recordDelivery: {
+    label: "Record delivery",
+    method: "record_delivery",
+    inputs: true,
+    offer: "command",
+  },
   recordRouterTest: {
     label: "Record router test",
     method: "record_router_test",

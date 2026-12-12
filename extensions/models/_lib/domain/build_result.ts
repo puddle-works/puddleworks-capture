@@ -137,6 +137,27 @@ export type BuildResultV2 = z.infer<typeof BuildResultV2Schema>;
 
 export type BuildResult = BuildResultV1 | BuildResultV2;
 
+/** What a delivery recorded by hand says it is, where a build result says its apiVersion. */
+export const DELIVERY = "capture/delivery";
+
+/**
+ * A version a builder delivered and recorded by hand, with no factory and no
+ * build result (#132). Capture keeps it with build results, so it stands for
+ * the agreed version as a published build does, and the outcome owner's
+ * acceptance test of `published.version` releases it. It is Capture's own
+ * record, never read from a file: no factory writes one.
+ */
+export interface Delivery {
+  apiVersion: typeof DELIVERY;
+  source: { version: number; specHash: string };
+  published: { version: string };
+  /** Where to see it, such as a pull request or a deployed page. */
+  link?: string;
+  note?: string;
+  /** When it was recorded. */
+  builtAt: string;
+}
+
 /**
  * The recipes a build result says were published: its `recipes`, or its one
  * `recipe`. None for v1, which doesn't carry them.

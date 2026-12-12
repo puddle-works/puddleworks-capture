@@ -1,6 +1,8 @@
 import {
   BUILD_RESULT_V1,
   type BuildResult,
+  DELIVERY,
+  type Delivery,
   publishedRecipes,
 } from "./build_result.ts";
 import { canonicalJson } from "./canonical.ts";
@@ -44,7 +46,7 @@ export function currentBuild(request: Request): BuildResultRecord | undefined {
 }
 
 /** The agreed spec a result was built from. */
-export function builtFrom(request: Request, result: BuildResult) {
+export function builtFrom(request: Request, result: BuildResult | Delivery) {
   return request.specifications.find((s) =>
     s.version === result.source?.version
   ) ?? latestAgreed(request);
@@ -69,12 +71,14 @@ export function routerTestFor(
  */
 export function exampleChecks(
   request: Request,
-  result: BuildResult,
+  result: BuildResult | Delivery,
 ): ExampleCheck[] {
+  // A delivery recorded by hand reports no examples.
+  const examples = result.apiVersion === DELIVERY ? undefined : result.examples;
   const test = routerTestFor(request, result.published?.version);
   return (builtFrom(request, result)?.content.recipe?.examples ?? []).map(
     ({ phrase }) => {
-      const reported = result.examples?.find((e) => e.phrase === phrase);
+      const reported = examples?.find((e) => e.phrase === phrase);
       const tested = test?.results.find((t) => t.phrase === phrase);
       const v1 = result.apiVersion === BUILD_RESULT_V1
         ? result.examples?.find((e) => e.phrase === phrase)
@@ -133,6 +137,12 @@ export function releaseProblems(
   const spec = builtFrom(request, result)?.content;
   if (spec && specKind(spec) === "app") {
     return appReleaseProblems(request, record);
+  }
+  // recordDelivery refuses a recipe spec, which only a build result releases.
+  if (result.apiVersion === DELIVERY) {
+    return [
+      "A recipe spec is released on a build result with its published recipe, not a delivery recorded by hand.",
+    ];
   }
   const checks = exampleChecks(request, result);
   const problems: string[] = checks.length === 0
@@ -379,6 +389,79 @@ export function recordBuildResult(
 }
 
 /**
+ * Records a version of an agreed general (app) spec that a builder delivered
+ * by hand, for a Capture with no factory (#132): a version label, with an
+ * optional link and note. It stands for the agreed version as a published
+ * build does, so the request moves to building, and the outcome owner's
+ * acceptance test of that version releases it. A newer delivery takes a
+ * released request back to building; the same one twice changes nothing. A
+ * recipe spec is refused: only a build result carries its published recipe.
+ */
+export function recordDelivery(
+  request: Request,
+  actor: Person,
+  delivery: { version: string; link?: string; note?: string },
+  at: string,
+): Request {
+  const role = requirePermission(request, actor, "startBuilding");
+  if (!canStartBuilding(role, actor)) {
+    throw new DomainError(
+      "not_allowed",
+      "As the outcome owner you can't record a delivery unless you are a builder in the people list.",
+    );
+  }
+  if (!BUILT_FROM_AGREED.includes(request.status)) {
+    throw new DomainError(
+      "invalid_state",
+      `Can't record a delivery for a request that is ${
+        statusWords(request.status)
+      }; it must be agreed, building or released.`,
+    );
+  }
+  const agreed = latestAgreed(request)!;
+  if (specKind(agreed.content) !== "app") {
+    throw new DomainError(
+      "invalid_state",
+      "This is a recipe spec, released only on a build result that carries its published recipe: record one with record_build_result.",
+    );
+  }
+  const version = delivery.version.trim();
+  if (!version) {
+    throw new DomainError("invalid_input", "Say which version was delivered.");
+  }
+  const link = delivery.link?.trim();
+  const note = delivery.note?.trim();
+  const agreement = request.agreements.findLast((a) =>
+    a.specVersion === agreed.version
+  )!;
+  const result: Delivery = {
+    apiVersion: DELIVERY,
+    source: { version: agreed.version, specHash: agreement.specHash },
+    published: { version },
+    ...(link && { link }),
+    ...(note && { note }),
+    builtAt: at,
+  };
+  // A retry of the same delivery changes nothing, as with build results.
+  const { builtAt: _, ...same } = result;
+  const current = currentBuild(request)?.result;
+  if (current?.apiVersion === DELIVERY) {
+    const { builtAt: _b, ...was } = current;
+    if (canonicalJson(was) === canonicalJson(same)) return request;
+  }
+  const recorded: Request = {
+    ...request,
+    buildResults: [...request.buildResults, {
+      specVersion: agreed.version,
+      recordedBy: actor.userId,
+      recordedAt: at,
+      result,
+    }],
+  };
+  return settle(request, recorded, actor, at);
+}
+
+/**
  * Records the outcome owner sending the agreed phrases through puddlerouter
  * on their own desk, with the current build's published version installed.
  * It replaces their last test of that version, and releases the request
@@ -486,7 +569,7 @@ export function recordAcceptanceTest(
   ) {
     throw new DomainError(
       "invalid_state",
-      "There is no published build of the agreed version to test yet.",
+      "Nothing of the agreed version has been published or delivered to test yet.",
     );
   }
   const spec = builtFrom(request, current.result)!.content;

@@ -24,6 +24,11 @@ import {
 type Spec = WebRequest["specifications"][number];
 
 type Build = WebRequest["buildResults"][number];
+/** A version a builder delivered and recorded by hand, with no factory (#132). */
+type Delivered = Extract<Build["result"], { apiVersion: "capture/delivery" }>;
+type FactoryBuild = Build & { result: Exclude<Build["result"], Delivered> };
+const isDelivery = (b: Build): b is Build & { result: Delivered } =>
+  b.result.apiVersion === "capture/delivery";
 
 export function RequestPage({ request }: {
   request: WebRequest;
@@ -648,7 +653,15 @@ function Builds({ request }: {
     { "aria-labelledby": "build-heading" },
     h("h2", { id: "build-heading" }, "Build"),
     build
-      ? h(BuildView, { build: build, released: request.status === "released" })
+      ? isDelivery(build)
+        ? h(DeliveryView, {
+          build,
+          released: request.status === "released",
+        })
+        : h(BuildView, {
+          build: build as FactoryBuild,
+          released: request.status === "released",
+        })
       : h(
         "p",
         { class: "empty" },
@@ -664,12 +677,26 @@ function Builds({ request }: {
           { key: `${b.recordedAt}-${b.result.builtAt}` },
           "Version ",
           b.specVersion,
-          ", built ",
-          formatTime(b.result.builtAt),
-          " on",
-          " ",
-          h("code", null, b.result.buildRef),
-          b.result.published && ` · published ${b.result.published.version}`,
+          isDelivery(b)
+            ? h(
+              Fragment,
+              null,
+              ", delivered as ",
+              h("code", null, b.result.published.version),
+              " ",
+              formatTime(b.result.builtAt),
+            )
+            : h(
+              Fragment,
+              null,
+              ", built ",
+              formatTime(b.result.builtAt),
+              " on",
+              " ",
+              h("code", null, (b as FactoryBuild).result.buildRef),
+              b.result.published &&
+                ` · published ${b.result.published.version}`,
+            ),
           " ",
           "· recorded by ",
           b.recordedByName,
@@ -679,8 +706,61 @@ function Builds({ request }: {
   );
 }
 
+/** A version delivered by hand: what it was, where to see it, what stops its release. */
+function DeliveryView({ build, released }: {
+  build: Build & { result: Delivered };
+  released: boolean;
+}) {
+  const { result } = build;
+  return h(
+    "div",
+    { class: "spec" },
+    h(
+      "p",
+      { class: "spec-version" },
+      "Delivered as ",
+      result.published.version,
+      " · from version ",
+      build.specVersion,
+    ),
+    h(
+      "p",
+      { class: "card-meta" },
+      "Recorded by ",
+      build.recordedByName,
+      " ",
+      formatTime(build.recordedAt),
+    ),
+    !released && build.releaseProblems.length > 0 &&
+      h(
+        "div",
+        { class: "problems" },
+        h("p", null, "Before it is released:"),
+        h("ul", null, build.releaseProblems.map((p) => h("li", { key: p }, p))),
+      ),
+    h(
+      "dl",
+      { class: "build-facts" },
+      h(
+        "div",
+        null,
+        h("dt", null, "Link"),
+        result.link && /^https:\/\//.test(result.link)
+          ? h("dd", null, h("a", { href: result.link }, result.link))
+          : h(
+            "dd",
+            { class: result.link ? undefined : "empty" },
+            result.link ?? "None.",
+          ),
+      ),
+      result.note &&
+        h("div", null, h("dt", null, "Note"), h("dd", null, result.note)),
+    ),
+  );
+}
+
 function BuildView({ build, released }: {
-  build: Build;
+  build: FactoryBuild;
   released: boolean;
 }) {
   const { result } = build;

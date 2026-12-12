@@ -5,9 +5,9 @@
 Accepted (2026-12-11). Mark asked, through his portfolio manager, for Capture to
 be released to customers purely as a standalone requirements tracker, with no
 Factory, puddlerouter, Search or Herdr, and for the README and manifest to
-present it that way, with the rest as optional add-ons. Mark's decision on what
-"done" means without a factory (#132) is still to come, and will be recorded
-here.
+present it that way, with the rest as optional add-ons. On 12 Dec 2026 Mark
+chose how a request finishes without a factory (CT1 (a), #132) and how a general
+spec is shown (CT2 (a), #131).
 
 ## Context
 
@@ -46,6 +46,16 @@ it is.
   `newSpecKind` (`recipe` by default, or `app`) is the kind of spec a new
   request starts with (#131). The tracker setup sets `newSpecKind=app` and
   `searchRegistry=false`. Nothing stored is read differently.
+- **Without a factory, a builder records the delivered version by hand**
+  (`record_delivery`: a version label, an optional https link and a note), and
+  the outcome owner's acceptance test of that version releases the request, as
+  it does for a factory's published build (#132). Released still means the
+  person who asked confirmed every acceptance criterion; only the
+  `build-result/v2` file is replaced. A delivery is kept with the request's
+  build results, as Capture's own record, not a file contract. It is only for
+  general (app) specs: a recipe spec is still released only on a build result
+  with its published recipe and a router test, so a desk with a factory and
+  recipes is unchanged.
 - **ADR-0007 to ADR-0020 come onto main** from the `puck/docs` branch, where
   they were drafted on 29 Nov from records of shipped decisions, so later ADRs
   no longer cite records that aren't here.
@@ -62,8 +72,14 @@ it is.
 
 **Trade-offs:**
 
-- Until #132 is decided, a tracker's request ends at Agreed (or Building), and
-  the README says so.
+- A delivery is the builder's word that something was delivered, as an
+  acceptance test is the outcome owner's: Capture checks neither against
+  anything outside it.
+- Slack and the Capture app name the new step with its command for now; a form
+  for it there would be a later change.
+- Anything that reads Capture's stored requests directly, rather than through
+  its methods, can now meet a build-results entry that is a delivery
+  (`apiVersion: capture/delivery`) with no extension or build ref.
 - The tracker setup needs two settings. Changing the defaults instead would
   change Mark's own Capture and go against ADR-0027 CX1 and CX4.
 - The spec kind is still called `app` in data and in the spec form; whether to
