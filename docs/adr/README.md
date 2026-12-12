@@ -48,8 +48,6 @@ portfolio registry. Their dates are when each change was merged.
 
 ## Not recorded here, because Mark hasn't decided
 
-- Whether the `app` spec kind should be shown differently to someone using
-  Capture only as a requirements tracker (#131).
 - Bringing in extensions built outside Capture (#28).
 
 ADR-0013, ADR-0017 and ADR-0019 each end with a question for Mark about a reason

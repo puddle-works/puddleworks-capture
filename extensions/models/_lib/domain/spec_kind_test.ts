@@ -108,7 +108,10 @@ describe("a spec's kind", () => {
     expect(specHashInput(appSpec) === specHashInput(noRecipe)).toBe(false);
     const doc = toOutcomeSpecV1(agreedApp(), T3, "http://x/requests/r-1");
     expect(doc.specification.kind).toBe("app");
-    expect(toMarkdown(doc)).toContain("## Kind\n\nAn app, not a recipe");
+    expect(toMarkdown(doc)).toContain(
+      "## Kind\n\nGeneral requirements (kind app), not a recipe",
+    );
+    expect(toMarkdown(doc)).not.toContain("An app");
     expect(toMarkdown(doc)).not.toContain("## Recipe");
   });
 });

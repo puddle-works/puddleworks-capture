@@ -62,10 +62,10 @@ swamp behavior run viewer serve --input port=3002   # until Ctrl-C; open http://
 
 The two settings make it a plain tracker:
 
-- `newSpecKind=app` starts each request with a spec judged on its acceptance
-  criteria. Left out, each request starts as a puddlerouter recipe, which needs
-  example phrases before it can be proposed (see
-  [A spec for an app](#a-spec-for-an-app-not-a-recipe)).
+- `newSpecKind=app` starts each request with a general spec, judged on its
+  acceptance criteria and shown as **General requirements**. Left out, each
+  request starts as a puddlerouter recipe, which needs example phrases before it
+  can be proposed (see [A general spec](#a-general-spec-not-a-recipe)).
 - `searchRegistry=false` stops Capture asking a Search behavior about each new
   request. Left on with no Search installed, each request just logs that Search
   isn't set up.
@@ -352,13 +352,15 @@ method's `id` takes the number (`12` or `#12`) as well as the request's id, as
 does the page's address (`/requests/12`). Requests saved before numbers get
 theirs, oldest first, on the next `create_request` or `import`.
 
-### A spec for an app, not a recipe
+### A general spec, not a recipe
 
-A spec is one of two kinds. An app spec (`kind: app`) is judged on its
-acceptance criteria, so it suits any requirement: a fix to a login page, a CRM,
-a compliance evidence pack. The name comes from Factory, which calls everything
-it builds an app. A recipe spec (`kind: recipe`) is for the puddlerouter add-on:
-see [Every recipe spec has a recipe](#every-recipe-spec-has-a-recipe).
+A spec is one of two kinds. A general spec, shown as **General requirements**,
+is judged on its acceptance criteria, so it suits any requirement: a fix to a
+login page, a CRM, a compliance evidence pack. It is stored as `kind: app`, the
+word Factory uses for everything it builds, so outcome specs read the same with
+or without a factory. Either way, the request and its spec live in swamp. A
+recipe spec (`kind: recipe`) is for the puddlerouter add-on: see
+[Every recipe spec has a recipe](#every-recipe-spec-has-a-recipe).
 
 Every request starts as a recipe unless the requests behavior's `newSpecKind`
 setting says `app`, which suits a Capture with no puddlerouter:
@@ -367,22 +369,22 @@ setting says `app`, which suits a Capture with no puddlerouter:
 swamp behavior edit capture # set newSpecKind: app
 ```
 
-With it, each new request starts with an app spec, so it is proposed on its
+With it, each new request starts with a general spec, so it is proposed on its
 acceptance criteria with no recipe. A request raised with a phrase, such as one
 puddlerouter logs, still starts as a recipe, because a recipe answers that
 phrase. Specs already written keep their kind.
 
-In Slack and the Capture app, choose **An app** under Kind in the spec form: the
-recipe fields disappear and aren't needed, and choosing **A recipe** brings them
-back. A recipe already written is kept when you switch to an app. From the
-command line:
+In Slack and the Capture app, choose **General requirements, released on the
+acceptance test** under Kind in the spec form: the recipe fields disappear and
+aren't needed, and choosing **A recipe** brings them back. A recipe already
+written is kept when you switch. From the command line, set `kind` to `app`:
 
 ```bash
 swamp behavior run capture edit_specification --input as=bea@example.com \
   --input id=12 --input 'specification={"kind":"app", "problemStatement":"…", …}'
 ```
 
-An app spec:
+A general spec:
 
 - needs no recipe to be proposed, and isn't held to a requested phrase, which
   only a recipe answers. Everything else (problem, outcome, scope, acceptance
@@ -668,7 +670,7 @@ out. See [ADR-004](docs/adr/ADR-004-build-results.md) and
 A recipe spec describes phrases puddlerouter answers without calling a model. It
 is `kind: recipe`, the kind a spec has when it says none, and the kind every new
 request starts with unless `newSpecKind` is `app`. Without puddlerouter, use app
-specs; see [A spec for an app](#a-spec-for-an-app-not-a-recipe).
+specs; see [A general spec](#a-general-spec-not-a-recipe).
 
 A recipe spec's recipe says what must answer it: the phrases someone will ask
 (`examples`, each with what the answer shows), what to answer when there is

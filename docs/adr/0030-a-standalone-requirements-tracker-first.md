@@ -82,5 +82,9 @@ it is.
   (`apiVersion: capture/delivery`) with no extension or build ref.
 - The tracker setup needs two settings. Changing the defaults instead would
   change Mark's own Capture and go against ADR-0027 CX1 and CX4.
-- The spec kind is still called `app` in data and in the spec form; whether to
-  show it differently to tracker users is with Mark.
+- The spec kind is stored as `app`, Factory's word, but shown to people as
+  general requirements: "General requirements, released on the acceptance test"
+  in the spec form and "General requirements (kind app)" in the exported
+  Markdown (Mark, CT2 (a), #131). The data and `outcome-spec/v1` don't change.
+  Mark added: "it'll always be in swamp even if not using a factory", so a
+  tracker is never described as running outside swamp.
