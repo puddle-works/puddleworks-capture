@@ -1,0 +1,6 @@
+build: mkdir -p bin && cp "$(command -v swamp)" bin/swamp
+source: false
+artifacts: [bin, start.sh, hub]
+services:
+  serve:
+    command: sh start.sh

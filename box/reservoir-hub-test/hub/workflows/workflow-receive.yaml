@@ -1,0 +1,20 @@
+id: 1f4f6e88-2a55-41c2-ae98-89edb4ccea9b
+name: receive
+description: Throwaway receive workflow for the Reservoir hub test. It only checks that a note arrived.
+tags: {}
+inputs:
+  type: object
+  properties:
+    note:
+      type: string
+  required: [note]
+jobs:
+  - name: main
+    steps:
+      - name: check-note
+        task:
+          type: assert
+          expr: size(inputs.note) > 0
+          message: The note is empty
+          severity: high
+version: 1

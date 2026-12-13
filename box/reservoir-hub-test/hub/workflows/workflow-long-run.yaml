@@ -1,0 +1,22 @@
+id: 42cdea80-181e-4cff-a76a-0422de2597ab
+name: long-run
+description: Admin-only test run that stays silent for a while, to measure onamp.dev's idle timeout.
+tags: {}
+inputs:
+  type: object
+  properties:
+    seconds:
+      type: integer
+  required: [seconds]
+jobs:
+  - name: main
+    steps:
+      - name: sleep
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: long-sleep
+          methodName: execute
+          globalArgs:
+            run: "sleep ${{ inputs.seconds }} && echo slept ${{ inputs.seconds }}"
+version: 1

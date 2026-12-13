@@ -1,0 +1,5 @@
+grants:
+  - subject: collective:puddleworks
+    effect: allow
+    actions: [run]
+    resource: workflow:receive
