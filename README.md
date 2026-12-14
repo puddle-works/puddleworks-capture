@@ -104,7 +104,7 @@ swamp behavior run capture post_message --input id=1 \
 
 # Bea writes the spec and proposes it
 swamp behavior run capture edit_specification --input id=1 --input as=bea@example.com \
-  --input 'specification={"problemStatement":"Sign-in times out on slow wifi.","desiredOutcome":"Staff can sign in on the stockroom tablets.","scope":{"in":["Sign-in page"],"out":["Sign-up"]},"constraints":[],"assumptions":[],"acceptanceCriteria":[{"id":"AC1","text":"Sign-in works on a throttled 3G connection"}]}'
+  --input 'specification={"problemStatement":"Sign-in times out on slow wifi.","desiredOutcome":"Staff can sign in on the stockroom tablets.","scope":{"in":["Sign-in page"],"out":["Sign-up"]},"constraints":[],"assumptions":[],"acceptanceCriteria":[{"id":"AC1","text":"Sign-in works on a throttled 3G connection"}],"effects":{"kind":"write","changes":["Changes how long the sign-in page waits"]}}'
 swamp behavior run capture propose --input id=1 --input as=bea@example.com
 
 # Olive agrees to version 1, and exports it for whoever does the work
@@ -458,13 +458,16 @@ part of what is agreed, so changing it after agreement takes a new version.
 }
 ```
 
-`kind` is `read` or `write`; `changes` names each change in plain words, is
-needed for `write` and must be empty for `read`. It is optional, and a spec
-without it counts as `write`, so a missing field is never taken as safe. An
-`edit_specification` that leaves it out keeps the one already there. The
-exported `outcome-spec/v1` carries it as the optional `specification.effects`,
-the Markdown has a "Reads or writes" section, and the page shows it with the
-spec.
+`effects` is an object with both fields. `kind` is `read` or `write`. `changes`
+is a list of up to 50 short strings, each naming one thing the outcome changes,
+in plain words: what it changes, such as "deletes merged git branches", not how.
+It is needed for `write` and must be empty for `read`, as in
+`"effects": {"kind": "read", "changes": []}`. A plain string such as
+`"effects": "reads"` is refused. It is optional, and a spec without it counts as
+`write`, so a missing field is never taken as safe. An `edit_specification` that
+leaves it out keeps the one already there. The exported `outcome-spec/v1`
+carries it as the optional `specification.effects`, the Markdown has a "Reads or
+writes" section, and the page shows it with the spec.
 
 ### Define in proportion: risk and size
 
@@ -479,6 +482,14 @@ it must say follows from that:
 
 `risk` is `low`, `medium` or `high`, and `complexity` is `small` or `large`.
 They are said together, or not at all.
+
+A low-risk, small spec still gives every field, but only the acceptance criteria
+and `effects` need to be filled in. This one can be proposed as it is:
+
+```bash
+swamp behavior run capture edit_specification --input id=3 --input as=bea@example.com \
+  --input 'specification={"kind":"app","risk":"low","complexity":"small","problemStatement":"","desiredOutcome":"","scope":{"in":[],"out":[]},"constraints":[],"assumptions":[],"acceptanceCriteria":[{"id":"AC1","text":"The weekly stock list shows the second stockroom"}],"effects":{"kind":"read","changes":[]}}'
+```
 
 | Risk and size               | Needs before it can be proposed                                                                   |
 | --------------------------- | ------------------------------------------------------------------------------------------------- |
