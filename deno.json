@@ -18,7 +18,8 @@
     "@std/testing/": "jsr:/@std/testing@1.0.21/",
     "@std/path": "jsr:@std/path@1.1.6",
     "preact": "npm:preact@10.27.3",
-    "preact/": "npm:/preact@10.27.3/"
+    "preact/": "npm:/preact@10.27.3/",
+    "@swamp-club/app-sdk": "./extensions/apps/capture/.swamp-platform/app-sdk/mod.ts"
   },
   "exclude": [
     "web/dist/",
@@ -36,6 +37,13 @@
       "factory/",
       "search/",
       "swamp-extension-review/"
+    ]
+  },
+  "compilerOptions": {
+    "lib": [
+      "deno.window",
+      "dom",
+      "dom.iterable"
     ]
   }
 }
