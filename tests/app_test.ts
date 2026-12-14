@@ -95,6 +95,25 @@ Deno.test("a stand-in's turn passes its timeout to the agent", () => {
   );
 });
 
+// A stand-in not yet on the request may record usage only while the rule
+// gives it a turn at the request's current point, so its usage waits for its
+// turn to be recorded (#138). It still runs if the turn was refused.
+Deno.test("a stand-in's usage is recorded after its turn, however that went", () => {
+  const workflow = Deno.readTextFileSync(
+    join(app, "../../../workflows/workflow-capture-stand-in.yaml"),
+  );
+  const usage = workflow.slice(workflow.indexOf("- name: record_usage"));
+  const waits = usage.slice(usage.indexOf("dependsOn:"));
+  assert(
+    /- step: answer\s+condition:\s+type: succeeded/.test(waits),
+    waits,
+  );
+  assert(
+    /- step: record_turn\s+condition:\s+type: always/.test(waits),
+    waits,
+  );
+});
+
 // The agent contract (README, "Stand-in agents"): only parsedResponse is
 // sure to be there. swamp fails a step whose expression reads an output key
 // that isn't, so the usage step reads the rest only when the agent gave it.

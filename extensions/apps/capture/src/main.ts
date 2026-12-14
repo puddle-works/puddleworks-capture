@@ -152,9 +152,15 @@ async function main() {
     const ref = parts.length === 2 && parts[0] === "requests" ? parts[1] : null;
     if (ref !== null && !source.hasRead(ref) && !readingUsage.has(ref)) {
       readingUsage.add(ref);
-      source.readRequest(ref).then(() => show()).catch(() => {
+      // Done before showing, so a read a refresh overtook, which the source
+      // drops, is read again.
+      source.readRequest(ref).then(() => {
+        readingUsage.delete(ref);
+        show();
+      }, () => {
         // Shown with the list's last 8 days until the next read.
-      }).finally(() => readingUsage.delete(ref));
+        readingUsage.delete(ref);
+      });
     }
     const data: PageData = parts.length === 0
       ? { page: "list", overview: source.overview() }

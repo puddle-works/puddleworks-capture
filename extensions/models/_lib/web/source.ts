@@ -102,6 +102,9 @@ export function captureSource(
   let persons: Person[] = [];
   let readAt = new Date(0).toISOString();
   let last: string | null = null;
+  // Counts reads that changed something, so a request's usage read that one
+  // overtook is dropped rather than kept over the newer data (#138).
+  let generation = 0;
 
   function find(ref: string): Stored | undefined {
     const number = /^#?(\d+)$/.exec(ref)?.[1];
@@ -131,6 +134,7 @@ export function captureSource(
       }|${fingerprint(usageRecords)}`;
       if (print === last) return false;
       last = print;
+      generation++;
       ownUsage = new Map();
       const nextRequests = new Map<string, Stored>();
       for (const record of requestRecords) {
@@ -192,6 +196,7 @@ export function captureSource(
       const stored = find(ref);
       if (!stored) return undefined;
       const { id } = stored.request;
+      const asOf = generation;
       const own = readUsage(
         await query(
           `${predicate(behavior, "usage")} && attributes.requestId == ${
@@ -199,6 +204,7 @@ export function captureSource(
           }`,
         ),
       );
+      if (asOf !== generation) return this.request(ref);
       ownUsage.set(id, own);
       return toWebRequest(stored, [...requests.values()], own);
     },
