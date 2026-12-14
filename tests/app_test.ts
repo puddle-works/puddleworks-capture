@@ -41,6 +41,21 @@ const app = join(import.meta.dirname!, "../extensions/apps/capture");
 const read = (path: string) =>
   Deno.readTextFileSync(path.startsWith("/") ? path : join(app, path));
 
+// The app is type-checked and tested with Deno, as the rest is (#112). Bun
+// stays only because swamp app build runs Vite with it and the publish audit
+// reads bun.lock, so the app's package.json holds only what the build needs.
+Deno.test("the app is type-checked with Deno, and Bun only builds it", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assertEquals(Object.keys(pkg.scripts ?? {}).sort(), ["build", "dev"]);
+  assertEquals(Object.keys(pkg.devDependencies ?? {}).sort(), ["vite"]);
+  assert(!read("bun.lock").includes("@types/bun"));
+  const ci = Deno.readTextFileSync(
+    join(app, "../../../.github/workflows/ci.yml"),
+  );
+  assert(!ci.includes("bun run check"), "CI still checks with tsc");
+  assert(ci.includes("deno check --frozen extensions/apps/capture/src/"));
+});
+
 // The app runs only the workflow that acts as the run's own login, never a
 // method, which would let it say who acts with `as`.
 Deno.test("the app reads data and runs only the step workflow", () => {

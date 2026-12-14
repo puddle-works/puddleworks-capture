@@ -1262,19 +1262,22 @@ again when the data changes), built by `web/build.ts` into
 than its source. The domain rules are in `extensions/models/_lib/domain/`, pure
 TypeScript with no I/O.
 
-The Capture app builds the same page components for the browser, with Bun and
-Vite; its `src/` reads swamp data through the dashboard and renders
-`page/view.ts` with Preact. Build it before pushing; push refuses an app with no
-build:
+The Capture app builds the same page components for the browser; its `src/`
+reads swamp data through the dashboard and renders `page/view.ts` with Preact.
+It is type-checked and tested with Deno, like the rest of the repository. Bun is
+needed only to build it, because `swamp app build` runs Vite with Bun and the
+publish audit reads the app's `bun.lock`
+([ADR-0032](docs/adr/0032-app-checks-with-deno.md)). Build it before pushing;
+push refuses an app with no build:
 
 ```bash
-cd extensions/apps/capture
-bun install && swamp app build  # writes dist/ and .swamp-platform/, which git ignores
-bun run check                   # typecheck, the shared page code included
+(cd extensions/apps/capture && bun install && swamp app build)  # writes dist/ and .swamp-platform/, which git ignores
+deno check extensions/apps/capture/src/  # typecheck, the shared page code included
 ```
 
 Build first: the type check reads swamp's app SDK, which `swamp app build`
-writes into `.swamp-platform/`.
+writes into `.swamp-platform/`. The app's tests are in `tests/app_test.ts` and
+run with the rest under `deno test`.
 
 CI does all of this on every pull request, in its `swamp` job. swamp needs a
 swamp-club account in CI, so the job runs only when the repository has the

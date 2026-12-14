@@ -117,10 +117,10 @@ jobs:
           bun install --frozen-lockfile
           swamp --no-telemetry app build .
 
+      # With Deno, as the rest of the repository is (#112); Bun only builds.
       - name: Typecheck the Capture app
         if: steps.creds.outputs.ready == 'true'
-        working-directory: extensions/apps/capture
-        run: bun run check
+        run: deno check --frozen extensions/apps/capture/src/
 
       # With dist/ there, the check of the built bundle runs too.
       - name: Test the built app
