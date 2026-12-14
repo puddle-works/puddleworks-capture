@@ -533,8 +533,9 @@ works; the factory's own README says how to run it. In order:
 
 2. Write the agreed outcome spec to a file the factory can read. `out` is a path
    relative to the repository, or a full path; a path that climbs out of the
-   repository with `..` is refused. Its folder must already exist, and a file
-   already there is replaced.
+   repository with `..` is refused. A full path can be anywhere you can write,
+   as [ADR-0031](docs/adr/0031-two-trusts-capture-keeps.md) records. Its folder
+   must already exist, and a file already there is replaced.
 
    ```bash
    swamp behavior run capture export_outcome_spec --input id=12 \
