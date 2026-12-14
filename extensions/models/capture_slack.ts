@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.12.1",
+  version: "2026.12.14.1",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -225,6 +225,12 @@ export const model = {
       toVersion: "2026.12.12.1",
       description:
         "Released with the requests behavior's 2026.12.12.1 changes: the spec form shows an app spec as General requirements, and record_delivery is named with its command. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.14.1",
+      description:
+        "Released with the requests behavior's 2026.12.14.1 changes: a build result on an app spec can't reuse a version already used on the request. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
