@@ -86,6 +86,11 @@ puddleworks collective) with two behavior types and one workflow:
   would need swamp serve with grants, or ADR-002's sign-in back
 - The page only reads. Discussing and writing a specification happen through
   `swamp behavior run`, which suits builders more than outcome owners
+- The page shows every request, drafts included, to anyone who can open
+  127.0.0.1 on that machine. Mark kept this on 11 Dec 2026 (#123, DV123 (a)): it
+  is the same trust as running swamp in the repository, which can read every
+  draft with `swamp data query`. The README says so; a page that shows each
+  person only what they may see is the Capture app under swamp serve
 - The domain is copied, not shared, until `packages/` is deleted; a change made
   to one copy in the meantime must be made to both
 - The iPhone app ADR-002 planned for has no API to use

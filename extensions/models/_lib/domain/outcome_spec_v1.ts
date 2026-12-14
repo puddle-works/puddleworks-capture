@@ -195,7 +195,7 @@ export function toMarkdown(doc: OutcomeSpecV1): string {
     `## Assumptions\n\n${bullets(s.assumptions)}`,
     `## Acceptance criteria\n\n${criteria}`,
     specKind(s) === "app"
-      ? "## Kind\n\nAn app, not a recipe: it is released when the outcome owner has tried the published version and every acceptance criterion passed."
+      ? "## Kind\n\nGeneral requirements (kind app), not a recipe: it is released when the outcome owner has tried the delivered version and every acceptance criterion passed."
       : `## Recipe\n\n${recipeSection(doc)}`,
     `## Reads or writes\n\n${effectsWords(s.effects)}`,
     riskSection(s),

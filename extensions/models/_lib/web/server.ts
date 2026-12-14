@@ -40,7 +40,7 @@ export interface ViewerDeps {
   port: number;
   assets: Readonly<Record<string, ViewerAsset>>;
   overview(): WebOverview;
-  request(id: string): WebRequest | undefined;
+  request(id: string): WebRequest | undefined | Promise<WebRequest | undefined>;
   events: ViewerEvents;
   /** Aborts on shutdown; open event streams close with it. */
   signal?: AbortSignal;
@@ -139,13 +139,13 @@ function asset(deps: ViewerDeps, name: string): Response {
   return respond(body, 200, { "content-type": found.type });
 }
 
-function page(deps: ViewerDeps, parts: string[]): Response {
+async function page(deps: ViewerDeps, parts: string[]): Promise<Response> {
   const shell = deps.assets["index.html"]?.text ?? "";
   const { status, html } = renderPage(
     shell,
     parts.length === 0
       ? { page: "list", overview: deps.overview() }
-      : { page: "request", request: deps.request(parts[1]) },
+      : { page: "request", request: await deps.request(parts[1]) },
   );
   return respond(html, status, { "content-type": "text/html; charset=utf-8" });
 }

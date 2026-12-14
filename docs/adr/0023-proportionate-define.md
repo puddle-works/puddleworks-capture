@@ -2,11 +2,9 @@
 
 ## Status
 
-Proposed (2026-11-30).
-
-Decided by Mark (F6a, 30 Nov 2026): Define becomes a feature of Capture, not a
-project of its own. The shape below is this change's; Mark hasn't reviewed it
-yet.
+Accepted (2026-12-11). Proposed 2026-11-30, after Mark decided (F6a, 30 Nov
+2026) that Define becomes a feature of Capture, not a project of its own. The
+shape below shipped in 2026.12.01.1.
 
 ## Context
 

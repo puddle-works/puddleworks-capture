@@ -43,7 +43,7 @@ function underReview(request: Request, actor: Person) {
   if (roleOf(request, actor.userId) !== "reviewer") {
     throw new DomainError(
       "not_allowed",
-      "Only a reviewer on this request can review it.",
+      "Only a reviewer on this request can review it. Add the reviewer with add_person, then the outcome owner or a builder can invite them with invite and role=reviewer. The outcome owner and the builders can't review it themselves.",
     );
   }
   if (request.status !== "ready_for_agreement") {
@@ -109,6 +109,16 @@ export function recordReview(
     : next;
 }
 
+/**
+ * Whether a whenEmpty reads as a description of the answer, such as "Says
+ * there is nothing to clean up.", rather than the words shown. A hint for
+ * the reviewer only: the release rule compares the words exactly.
+ */
+export function describesAnswer(whenEmpty: string): boolean {
+  return /^\s*(says|shows|tells|reports|explains|lists|returns|answers|replies|displays|states|lets|informs|mentions|outputs)\b/i
+    .test(whenEmpty) || /\bsaying\b/i.test(whenEmpty);
+}
+
 const bullets = (items: string[]) =>
   items.length === 0 ? "(none)" : items.map((s) => `- ${s}`).join("\n");
 
@@ -124,6 +134,8 @@ Do not design the solution. Do not write a plan. Review only.
 
 A good outcome specification says what is wanted, why, what done looks like and what must be respected. It does not say how to build it: no data shapes, algorithms, screens laid out field by field, libraries or file names, unless the requester truly needs one of those.
 
+Extensions to start from are listed apart from the rest: they are a hint for the builder, not a requirement, so don't flag them. Anywhere else, an extension, package, library or SDK to build on or with, or a name for what will be built, is how to build it: flag it, and say to move it to the extensions to start from. That holds except in a constraint that says why the requester must have it, such as "Must use @x/y because the platform team only supports it".
+
 Check:
 1. Altitude: does it say what, why and done, then stop? Flag design decisions that belong to the builder, and gaps where the builder would have to invent the requirement.
 2. Consistency: do the problem, outcome, scope, constraints and criteria agree with each other, using the same words for the same things?
@@ -132,7 +144,7 @@ Check:
 5. Acceptance criteria: can each one be checked by someone who wasn't there, giving a yes or no? Prefer "given X, Y happens" to "works well".
 6. One reading: would ten builders understand the same outcome? Flag anything that could reasonably mean two different things.
 7. Assumptions: are they stated, and would a wrong one change what is built?
-8. Recipe: could someone who wasn't there tell, for each example phrase, whether an answer matches what the example says it shows? Does the recipe say what to answer when there is nothing to show?
+8. Recipe: could someone who wasn't there tell, for each example phrase, whether an answer matches what the example says it shows? Does the recipe say what to answer when there is nothing to show? That answer (whenEmpty) is the words the recipe shows, written exactly as they will appear: the published recipe must show them word for word, or the request is never released. Flag a whenEmpty that describes the answer, such as "Says there is nothing to clean up.", and give the words to show instead, such as "Nothing to clean up."
 9. Reads or writes: does it say whether the outcome only reads or also changes things? If it changes things, is each change named, and does anything in the spec change something it doesn't name?
 
 Answer with one JSON object and nothing else:
@@ -182,7 +194,14 @@ Recipe examples (phrase → answer):
 ${bullets((c.recipe?.examples ?? []).map((e) => `${e.phrase} → ${e.answer}`))}
 
 When there is nothing to show:
-${c.recipe?.whenEmpty || "Not said."}
+${c.recipe?.whenEmpty || "Not said."}${
+    c.recipe?.whenEmpty && describesAnswer(c.recipe.whenEmpty)
+      ? `\n\nCapture notes that whenEmpty, "${c.recipe.whenEmpty}", reads as a description of the answer, not the words shown. Raise it unless you are sure it is the exact text.`
+      : ""
+  }
+
+Extensions to start from (a hint for the builder, not a requirement):
+${bullets(c.recipe?.candidateExtensions ?? [])}
 
 Reads or writes:
 ${

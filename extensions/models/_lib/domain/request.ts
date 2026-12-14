@@ -13,24 +13,28 @@ import {
   type Request,
   type RequestStatus,
   type Role,
+  type SpecKind,
 } from "./model.ts";
 import {
   participantOf,
   refuseStandIn,
   requirePermission,
 } from "./permissions.ts";
-import { startingSpec } from "./recipe.ts";
+import { appStartingSpec, startingSpec } from "./recipe.ts";
 
 /**
  * A draft owned by `owner`. A phrase, or the extensions a router found,
  * start the draft spec's recipe; the phrase becomes the requested phrase.
  * `loggedBy` is who logged it for the owner, when that was someone else.
+ * With `newSpecKind` app, a request raised without a phrase starts with an
+ * app spec, so it is proposed on acceptance criteria and needs no recipe.
  */
 export function createRequest(
   input: NewRequest,
   owner: Person,
   at: string,
   loggedBy?: LoggedBy,
+  newSpecKind: SpecKind = "recipe",
 ): Request {
   refuseStandIn(owner, "own a request");
   const parsed = NewRequestSchema.safeParse(input);
@@ -42,7 +46,10 @@ export function createRequest(
   }
   const { phrase, candidateExtensions, ...fields } = parsed.data;
   const requestedPhrase = phrase || undefined;
-  const starts = requestedPhrase !== undefined ||
+  // A phrase is answered by a recipe, so a request raised with one starts as
+  // a recipe whatever kind new specs start as.
+  const app = newSpecKind === "app" && requestedPhrase === undefined;
+  const starts = app || requestedPhrase !== undefined ||
     candidateExtensions.length > 0;
   return {
     ...fields,
@@ -66,7 +73,9 @@ export function createRequest(
       ? [{
         version: 1,
         status: "draft",
-        content: startingSpec(requestedPhrase, candidateExtensions),
+        content: app
+          ? appStartingSpec(candidateExtensions)
+          : startingSpec(requestedPhrase, candidateExtensions),
         basedOnMessageIds: [],
         createdBy: owner.userId,
         createdAt: at,

@@ -66,6 +66,10 @@ export class FakeSwamp {
           found ? structuredClone(found.attributes) : null,
         );
       },
+      deleteResource: (name: string) => {
+        this.written = this.written.filter((r) => r.name !== name);
+        return Promise.resolve();
+      },
       readModelData: (modelName: string, specName?: string) =>
         Promise.resolve(
           this.latest()

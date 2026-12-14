@@ -2,9 +2,11 @@
 
 ## Status
 
-Proposed (2026-12-06). Mark asked for Claude usage per request, kept in Capture
-and shown on the request page, so he can work through as many requests a day as
-his weekly Claude subscription allows.
+Accepted (2026-12-11). Proposed on 2026-12-06, when Mark asked for Claude usage
+per request, kept in Capture and shown on the request page, so he can work
+through as many requests a day as his weekly Claude subscription allows. It
+shipped in 2026.12.06.2, and Mark accepted it on 11 Dec 2026 with his answer U4
+(a) on issue #109, which also settled how records are read.
 
 ## Context
 
@@ -42,12 +44,17 @@ kind, rather than one number that hides the split.
   three ways: `model` and `tokens` as a cli-agent invocation gives them, a
   `models` list, or `ampUsage`, the text `amp threads usage --details` printed,
   read for its window and its Models table. Text it can't read is refused, never
-  recorded as zero. Amp reports cache reads for the whole window, so they are
-  kept only when one model ran.
+  recorded as zero, and so is `tokens` with none of its four counts (#109). Amp
+  reports cache reads for the whole window, so they are kept only when one model
+  ran.
 - **The same source and ref again replaces the record**, so a batch thread
-  measured again over a longer window doesn't count twice.
+  measured again over a longer window doesn't count twice. Only whoever recorded
+  the run may replace it; anyone else is refused (#109).
 - **Who may record:** anyone who can read the request, and a stand-in agent for
-  its own turn, since recording tokens decides nothing.
+  its own turn, since recording tokens decides nothing. A stand-in may record
+  only on a request it is on, or one where the rule gives it a turn now (#109).
+  It isn't required to be on the request: when its turn is refused, it hasn't
+  joined, but its tokens were still spent.
 - **The stand-in and review workflows report their own runs.** Each gains a
   `record_usage` step after the agent answers, as the stand-in or reviewer, from
   the invocation's outputs. It is its own step, so the turn or review is
@@ -58,6 +65,13 @@ kind, rather than one number that hides the split.
 - **The page** shows each request's runs and total under "Model tokens". The
   list shows the last 7 days, today first, each day's tokens, cache reads,
   requests and runs, and the 7 days' total, counted in the page's own time zone.
+- **Every record is kept, and the page reads only what it shows** (#109, Mark's
+  U4 (a)). The list asks swamp only for records spent in the last 8 days (its 7,
+  and one more for time zones), with `attributes.spentAt` in the query. A
+  request's page asks only for that request's own records, with
+  `attributes.requestId`, so its total stays all-time. Keeping records for a set
+  time, or folding old runs into one total, were the other options; both lose or
+  reshape history, and neither was needed at today's volume.
 
 ## Consequences
 
@@ -77,7 +91,14 @@ kind, rather than one number that hides the split.
   as the windows the thread gives. Time between requests counts for none
 - The workflows read `invocationId`, `model`, `tokens` and `invokedAt` from the
   agent behavior's output, as `@mgreten/cli-agent` writes them. A provider that
-  reports no tokens, such as Grok, fails the `record_usage` step, not the turn
+  reports no tokens records nothing for that run, so the totals undercount it.
+  Until 9 Dec 2026 (#84) it failed the `record_usage` step, and so the run;
+  since then the workflows pass what the agent left out as null, and
+  `record_usage` with no `tokens`, `models` or `ampUsage` records nothing and
+  says so
 - A failed agent run isn't recorded, though it may have spent tokens
+- The list notices a new record only when it was spent in the last 8 days. A run
+  recorded with an older `spentAt` shows on its request's page the next time
+  that page is opened
 - Usage isn't in `capture-snapshot/v1`, so a move to another repository leaves
   it behind

@@ -1,68 +1,232 @@
 # puddleworks-capture
 
-Captures requirements: takes a request, discusses it, agrees the outcome and
-exports a spec. It doesn't build anything, but it records what a factory built
-from the spec and when that was released.
+Capture is a requirements tracker that runs inside
+[swamp](https://github.com/swamp-club/swamp). Someone asks for something. The
+person who asked and the people who will build it discuss it in one place, write
+down what "done" looks like, and agree it. Capture keeps the whole record: the
+request, the discussion, every version of the spec, who agreed to what and when.
+The agreed spec can be exported as Markdown or JSON for whoever does the work.
 
-One of three separate Puddleworks applications: Capture, Factory and
-Distribution. Each runs alone and can be swapped out. They share no code, only
-versioned file contracts. See [ADR-001](docs/adr/ADR-001-three-separate-apps.md)
-and the epic puddle-works/puddleworks#207.
+Capture works on its own. It needs no factory, no puddlerouter, no Search and no
+Slack. Each of those is an optional add-on for when a team grows into it (see
+[Grow into it](#grow-into-it-optional-add-ons)). It is free and open source
+(MIT), published on the swamp registry as `@puddleworks/capture`.
 
-| Takes in                              | Puts out                  |
-| ------------------------------------- | ------------------------- |
-| a request                             | an `outcome-spec/v1` file |
-| a `build-result/v2` file from a build | Building                  |
-| the outcome owner's router test       | Released (a recipe)       |
-| the outcome owner's acceptance test   | Released (an app)         |
-| a builder starting work               | Building                  |
+## What Capture does
 
-Capture is the swamp extension `@puddleworks/capture`
-([ADR-003](docs/adr/ADR-003-capture-swamp-extension.md)): requests and people
-live in swamp data, every change is a behavior method, and a small read-only
-page shows them. Its code is in `extensions/models/` and `web/`.
+Each request moves through these steps. The request page shows where it is and
+what each person can do next.
 
-It replaced a Node app ([ADR-002](docs/adr/ADR-002-capture-standalone.md),
-[plan](docs/architecture/standalone.md)), now retired. Capture never imports
-Factory or Distribution; `tests/independence_test.ts` fails if it does.
+| Step                    | What happens                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| **Draft**               | Someone raises a request. No one else takes part until they submit it.                      |
+| **Being discussed**     | They submit it. Builders join, ask questions and write the spec.                            |
+| **Ready for agreement** | A builder proposes the spec. Reviewers can ask for changes.                                 |
+| **Agreed**              | The person who asked agrees to that version. The agreed spec is locked and can be exported. |
+| **Building**            | A builder marks that work has started, or records what was delivered.                       |
+| **Released**            | The person who asked has tried what was built and says it does what was agreed.             |
 
-Building the app is a factory's job (such as
-[puddleworks-factory](https://github.com/puddle-works/puddleworks-factory)), and
-putting it in front of people is
-[puddleworks-distribution](https://github.com/puddle-works/puddleworks-distribution)'s.
+A request can also be **withdrawn** by the person who asked, or **declined**. An
+agreed spec can be revised, with a reason, which starts a new version.
 
-## The swamp extension
+People have roles on each request:
 
-| Type                                          | What it does                                                        |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| `@puddleworks/capture/requests`               | The people list and every request, and the methods that change them |
-| `@puddleworks/capture/web`                    | `serve`: the read-only page on 127.0.0.1                            |
-| `@puddleworks/capture-log-request` (workflow) | Logs a request from a program, once per `sourceRef`                 |
-| `@puddleworks/capture-review-spec` (workflow) | Has an agent review the spec up for agreement                       |
-| `@puddleworks/capture/slack`                  | `serve`: each request discussed in its own Slack thread             |
-| `@puddleworks/capture-stand-in` (workflow)    | A stand-in agent's turn when one person is requester and builder    |
-| `@puddleworks/capture-app-step` (workflow)    | One Capture app step, as the person signed in to swamp serve        |
+- The **outcome owner** is the person who asked. They submit, agree, withdraw
+  and say whether the result works.
+- **Builders** join requests, write the spec and record what was built.
+- **Reviewers** ask questions and can ask for changes before agreement.
+- **Observers** follow along.
 
-Set it up in a swamp repository:
+A spec says what is needed, never how to build it: the problem, the outcome
+wanted, what is in and out of scope, constraints, assumptions and acceptance
+criteria. A larger or riskier request can also say its security needs,
+approvers, environment and operational expectations (see
+[Define in proportion](#define-in-proportion-risk-and-size)).
+
+## Set it up as a requirements tracker
+
+You need swamp installed and a swamp repository (`swamp init`). Then:
 
 ```bash
 swamp extension pull @puddleworks/capture
 swamp behavior create @puddleworks/capture/requests capture \
-  --global-arg defaultAs=olive@example.com --global-arg appUrl=http://127.0.0.1:3002
+  --global-arg defaultAs=olive@example.com \
+  --global-arg newSpecKind=app --global-arg searchRegistry=false
 swamp behavior run capture add_person --input email=olive@example.com \
-  --input name="Olive Owner" --input builder=true
+  --input name="Olive Owner"
+swamp behavior run capture add_person --input email=bea@example.com \
+  --input name="Bea Builder" --input builder=true
 swamp behavior create @puddleworks/capture/web viewer
 swamp behavior run viewer serve --input port=3002   # until Ctrl-C; open http://127.0.0.1:3002
 ```
 
-`appUrl` is where the page is served; exported outcome specs link to
-`<appUrl>/requests/<id>`.
+The two settings make it a plain tracker:
+
+- `newSpecKind=app` starts each request with a general spec, judged on its
+  acceptance criteria and shown as **General requirements**. Left out, each
+  request starts as a puddlerouter recipe, which needs example phrases before it
+  can be proposed (see [A general spec](#a-general-spec-not-a-recipe)).
+- `searchRegistry=false` stops Capture asking a Search behavior about each new
+  request. Left on with no Search installed, each request just logs that Search
+  isn't set up.
+
+`defaultAs` is who acts when a command doesn't say (`--input as=<email>`). Every
+person who takes part must be in the people list; `builder=true` lets them
+build. The viewer is a read-only page of every request on your machine. For a
+page where each person signs in and takes their own steps, use the
+[Capture app](#the-page-in-the-swamp-dashboard-prototype).
+
+If you work alone, you are both the outcome owner and the builder, and that
+works: you write the spec yourself and agree it. Two add-ons help: stand-in
+agents, which play the other side of the discussion, and an agent reviewer. Both
+need an agent behavior and a little setup; see
+[Stand-in agents](#stand-in-agents) and
+[Have an agent review the spec](#have-an-agent-review-the-spec). The outcome
+owner can't review their own request, so a review always needs someone else on
+the people list.
+
+## Track a request from start to finish
+
+Olive asks for something, Bea builds it:
+
+```bash
+# Olive raises a request and submits it for discussion
+swamp behavior run capture create_request --input title="Login times out on slow wifi" \
+  --input description="Staff on the shop floor can't sign in."
+swamp behavior run capture submit --input id=1
+
+# Bea joins, and they discuss it
+swamp behavior run capture join_request --input id=1 --input as=bea@example.com
+swamp behavior run capture post_message --input id=1 --input as=bea@example.com \
+  --input kind=comment --input body="Which devices does this happen on?"
+swamp behavior run capture post_message --input id=1 \
+  --input kind=comment --input body="The stockroom tablets."
+
+# Bea writes the spec and proposes it
+swamp behavior run capture edit_specification --input id=1 --input as=bea@example.com \
+  --input 'specification={"problemStatement":"Sign-in times out on slow wifi.","desiredOutcome":"Staff can sign in on the stockroom tablets.","scope":{"in":["Sign-in page"],"out":["Sign-up"]},"constraints":[],"assumptions":[],"acceptanceCriteria":[{"id":"AC1","text":"Sign-in works on a throttled 3G connection"}]}'
+swamp behavior run capture propose --input id=1 --input as=bea@example.com
+
+# Olive agrees to version 1, and exports it for whoever does the work
+swamp behavior run capture agree --input id=1 --input version=1
+swamp behavior run capture export_outcome_spec --input id=1 \
+  --input format=markdown --input out=login-timeout.md
+```
+
+A message can be a `comment`, a `question` or a `decision`. An open question
+must be resolved (`resolve_question`) before the spec can be agreed. Each
+request has a number, so `id=1` means request #1. Every command and its inputs
+are listed by `swamp behavior type describe @puddleworks/capture/requests`.
+
+The same steps are buttons in the Capture app and in Slack, for teams that would
+rather not use the command line.
+
+## Finish a request
+
+Agreeing is the hand-off: Capture writes the agreed version as an outcome spec,
+and the request stays **Agreed**. A builder can mark it **Building** when work
+starts (`start_building`).
+
+When the work is done, the builder records what they delivered: a version label
+the outcome owner will recognise, with an optional link (such as a pull request
+or the deployed page) and a note. The request moves to **Building**. Then the
+outcome owner tries that version and records how each acceptance criterion came
+out, and once every one passed the request is **Released**:
+
+```bash
+# Bea delivers version 1.0 of request #1
+swamp behavior run capture record_delivery --input id=1 --input as=bea@example.com \
+  --input version=1.0 --input link=https://example.com/pull/42 \
+  --input note="Live on the stockroom tablets"
+
+# Olive tries it and records each criterion
+swamp behavior run capture record_acceptance_test --input id=1 --input version=1.0 \
+  --input 'results=[{"criterionId":"AC1","outcome":"passed"}]'
+```
+
+A criterion that `failed`, or isn't in the test, keeps the request in Building,
+and the request page says what still stops its release. A newer delivery takes a
+Released request back to Building until it is tried. Each delivery needs a
+version label of its own: a label already used on the request, such as one the
+outcome owner tested, is refused unless it is the same delivery again, so a test
+never counts for something it didn't try. Only builders record a delivery, and
+the outcome owner only if the people list marks them a builder. This works for
+general specs (`newSpecKind=app`). A recipe spec is released only on a build
+result, as below.
+
+With a factory, the factory's `build-result/v2` file takes the place of the
+delivery: it is recorded with `record_build_result`, and the outcome owner's
+acceptance test of the version it published releases the request. See
+[Record what was built](#record-what-was-built).
+
+## Grow into it: optional add-ons
+
+Start with the tracker above, and turn these on when you need them. None is
+needed for the others.
+
+| Add-on                           | What it gives you                                                                  | Read                                                                                                                                        |
+| -------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Capture app                  | The page in the swamp dashboard, where each signed-in person takes their own steps | [The page in the swamp dashboard](#the-page-in-the-swamp-dashboard-prototype)                                                               |
+| Slack                            | Each request discussed in its own Slack thread, with a button for each step        | [Discuss requests in Slack](#discuss-requests-in-slack)                                                                                     |
+| A factory                        | Agreed specs handed to a factory, and its builds recorded as Building and Released | [Hand an agreed spec to a factory](#hand-an-agreed-spec-to-a-factory), [Record what was built](#record-what-was-built)                      |
+| Recipes and puddlerouter         | Specs for chat phrases answered without a model, released on a puddlerouter test   | [Every recipe spec has a recipe](#every-recipe-spec-has-a-recipe), [Ask puddlerouter what's in Capture](#ask-puddlerouter-whats-in-capture) |
+| Search                           | Each new request checked against what already exists in the swamp registry         | [Capture asks Search](#capture-asks-search-about-every-new-request)                                                                         |
+| Stand-in agents and agent review | An agent plays the other side when one person asks and builds, or reviews a spec   | [Stand-in agents](#stand-in-agents), [Have an agent review the spec](#have-an-agent-review-the-spec)                                        |
+| Requests from other tools        | A program logs requests on someone's behalf, once each                             | [Log requests from a program](#log-requests-from-a-program)                                                                                 |
+| Model tokens per request         | What agents spent on each request, on its page                                     | [Model tokens spent on a request](#model-tokens-spent-on-a-request)                                                                         |
+
+Capture is one of three separate Puddleworks applications: Capture, Factory and
+Distribution. Each runs alone and can be swapped out. They share no code, only
+versioned file contracts: Capture writes `outcome-spec/v1` and reads
+`build-result/v2`, so any factory that speaks them works. See
+[ADR-001](docs/adr/ADR-001-three-separate-apps.md),
+[ADR-0027](docs/adr/0027-one-capture-teams-grow-into.md) for how a team grows
+from a tracker to the full loop, and
+[ADR-0030](docs/adr/0030-a-standalone-requirements-tracker-first.md).
+
+## How it works
+
+Capture is the swamp extension `@puddleworks/capture`
+([ADR-003](docs/adr/ADR-003-capture-swamp-extension.md)): requests and people
+live in swamp data, every change is a behavior method, and a small read-only
+page shows them. Its code is in `extensions/models/` and `web/`. It replaced a
+Node app ([ADR-002](docs/adr/ADR-002-capture-standalone.md),
+[plan](docs/architecture/standalone.md)), now retired. Capture never imports
+Factory or Distribution; `tests/independence_test.ts` fails if it does.
+
+### What's in the extension
+
+| Type                                          | What it does                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| `@puddleworks/capture/requests`               | The people list and every request, and the methods that change them   |
+| `@puddleworks/capture/web`                    | `serve`: the read-only page on 127.0.0.1                              |
+| `@puddleworks/capture` (app)                  | The page in the swamp dashboard, taking steps as the signed-in person |
+| `@puddleworks/capture-app-step` (workflow)    | One Capture app step, as the person signed in to swamp serve          |
+| `@puddleworks/capture/slack`                  | `serve`: each request discussed in its own Slack thread               |
+| `@puddleworks/capture-log-request` (workflow) | Logs a request from a program, once per `sourceRef`                   |
+| `@puddleworks/capture-review-spec` (workflow) | Has an agent review the spec up for agreement                         |
+| `@puddleworks/capture-stand-in` (workflow)    | A stand-in agent's turn when one person is requester and builder      |
+| `@puddleworks/capture-latest-*` (workflows)   | puddlerouter recipes listing your latest requests                     |
+
+`appUrl` (default `http://127.0.0.1:3002`) is where the page is served; exported
+outcome specs link to `<appUrl>/requests/<id>`.
+
+### The read-only page
 
 The page is for people to look at. `serve` renders it as HTML on the server, and
-it answers no request data as JSON, so there is no API to script against. A
-script or an agent reads requests through the methods (`get_request`,
-`list_requests`) or with `swamp data query`, where Capture's rules decide what
-the person acting may see; a draft, for one, is its outcome owner's alone.
+it answers no request data as JSON, so there is no API to script against. The
+viewer is your machine's own view of every request, drafts included. It has no
+sign-in and shows the same page to whoever opens it. It answers only on
+127.0.0.1 and refuses requests made from other sites, so no one on your network
+can open it, but any person or program on the machine can. That is the same
+trust as running swamp in the repository: anyone who can do that can already
+read every request, drafts included, with `swamp data query`, which reads the
+data as saved, or with `get_request` and any `as`, since a method has no sign-in
+(see [Who acts](#who-acts)). Capture's rules, such as a draft being its outcome
+owner's alone, apply to what each person may do through the methods, the Capture
+app and Slack, not to the viewer. For a page that shows each person only what
+they may see, use the Capture app under `swamp serve`, which acts as the
+signed-in person.
 
 ### The page in the swamp dashboard (prototype)
 
@@ -128,14 +292,24 @@ agents).
 
 As in the Slack app, a request shows each person the buttons for their steps:
 Submit, Propose (once the spec is ready), Agree, Ask for changes, Withdraw,
-Join, Edit spec and Record build, with Mark answered on open questions and a
-reply box. The list has **Raise a request**, which logs a draft. Agree names the
+Join, Edit spec, Start building, Record build, and Record router test or Record
+acceptance test, with a **Mark answered** button on open questions and a reply
+box. The list has **Raise a request**, which logs a draft. Agree names the
 version on screen, so a page left open can't agree to a newer one. Record build
 takes only the build result's JSON, for that request, or an https URL, never a
 path on the machine. Any other step Capture would allow is named, to take with
 `swamp behavior run`. The list shows the requests waiting on you, and **Recent
 changes** the latest Agreed, Building and Released, and failed router tests, as
 the Slack app posts them.
+
+The outcome owner's test of a published build is a form, the same in Slack and
+the app. It has one line for each agreed example phrase (a recipe's router test)
+or acceptance criterion (an app's acceptance test). Each line needs an outcome
+before the test can be saved: answered, answered after a yes or not answered for
+a phrase, passed or failed for a criterion. A note is optional. The version
+tried starts as the one the build published, and you can change it. In Slack a
+form holds at most 49 lines; a longer test is recorded with `record_router_test`
+or `record_acceptance_test`.
 
 On the local dashboard there is no login, so you choose who you are under
 **Viewing as**. That only shows your steps, with the `swamp behavior run`
@@ -181,41 +355,67 @@ method's `id` takes the number (`12` or `#12`) as well as the request's id, as
 does the page's address (`/requests/12`). Requests saved before numbers get
 theirs, oldest first, on the next `create_request` or `import`.
 
-### Every recipe spec has a recipe
+### A general spec, not a recipe
 
-A specification says what the request needs. Most describe a recipe: phrases
-puddlerouter answers without calling a model. Those are `kind: recipe`, the
-default. A spec can describe an app instead; see
-[A spec for an app](#a-spec-for-an-app-not-a-recipe).
+A spec is one of two kinds. A general spec, shown as **General requirements**,
+is judged on its acceptance criteria, so it suits any requirement: a fix to a
+login page, a CRM, a compliance evidence pack. It is stored as `kind: app`, the
+word Factory uses for everything it builds, so outcome specs read the same with
+or without a factory. Either way, the request and its spec live in swamp. A
+recipe spec (`kind: recipe`) is for the puddlerouter add-on: see
+[Every recipe spec has a recipe](#every-recipe-spec-has-a-recipe).
 
-A recipe spec's recipe says what must answer it: the phrases someone will ask
-(`examples`, each with what the answer shows), what to answer when there is
-nothing to show (`whenEmpty`), any pieces taken from the phrase (`pieces`, each
-an `int`, `repo` or `word`), and extensions to start from
-(`candidateExtensions`). It says what, not how. A spec can't be proposed until
-its recipe has at least one example and every example has an answer.
-
-A request raised with the phrase it was asked as (`create_request`'s `phrase`)
-keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
-recipe's first example and an `R1` acceptance criterion naming it. The phrase is
-the requirement: an edit that rewords it or moves it from first is refused, and
-the spec can't be proposed while no criterion names it. Other phrasings can be
-added after it. An `edit_specification` that leaves the recipe out keeps the one
-already there. The exported `outcome-spec/v1` carries the recipe and the
-requested phrase as optional fields, and the Markdown has a Recipe section.
+Every request starts as a recipe unless the requests behavior's `newSpecKind`
+setting says `app`, which suits a Capture with no puddlerouter:
 
 ```bash
-swamp behavior run capture create_request --input title="Weekly stock counts" \
-  --input description="We copy counts from paper every Friday." \
-  --input phrase="what needs counting this week" \
-  --input candidateExtensions='["@example/stock"]'
+swamp behavior edit capture # set newSpecKind: app
 ```
 
-The same `idempotencyKey` from the same person always gives back the same
-request. Reads (`get_request`, `list_requests`) write what they found as `view`
-and `requestList` data; `agree` writes `outcomeSpec`, and `export_outcome_spec`
-writes it again, or `outcomeSpecMarkdown`, recording the export without moving
-the request on. A request an older Capture saved as Exported reads as Agreed.
+With it, each new request starts with a general spec, so it is proposed on its
+acceptance criteria with no recipe. A request raised with a phrase, such as one
+puddlerouter logs, still starts as a recipe, because a recipe answers that
+phrase. Specs already written keep their kind.
+
+In Slack and the Capture app, choose **General requirements, released on the
+acceptance test** under Kind in the spec form: the recipe fields disappear and
+aren't needed, and choosing **A recipe** brings them back. A recipe already
+written is kept when you switch. From the command line, set `kind` to `app`:
+
+```bash
+swamp behavior run capture edit_specification --input as=bea@example.com \
+  --input id=12 --input 'specification={"kind":"app", "problemStatement":"…", …}'
+```
+
+A general spec:
+
+- needs no recipe to be proposed, and isn't held to a requested phrase, which
+  only a recipe answers. Everything else (problem, outcome, scope, acceptance
+  criteria) is needed as before;
+- is released on the outcome owner's acceptance test, not a router test. Once a
+  build is published, the outcome owner tries that version and records how each
+  agreed acceptance criterion came out:
+
+```bash
+swamp behavior run capture record_acceptance_test --input as=olive@example.com \
+  --input id=12 --input version=2026.12.01.1 \
+  --input 'results=[{"criterionId":"AC1","outcome":"passed"},{"criterionId":"AC2","outcome":"failed","note":"Took three minutes"}]'
+```
+
+Each `outcome` is `passed` or `failed`, with an optional `note`. Only the
+outcome owner can record one, and only for the current build's published
+version. It is Released when that version is published and the latest test
+passed every agreed criterion; a criterion left out counts as not tried, and a
+failing retest takes it back to Building. The build result needs no `examples`
+or `recipe`.
+
+`kind` is part of what is agreed, so it changes the spec hash, and changing it
+after agreement takes a new version. A spec without one is a recipe spec, as
+every spec was before, so older specs read, hash and export exactly as they did.
+An `edit_specification` that leaves it out keeps the one already there. The
+outcome spec stays `outcome-spec/v1` and carries it as the optional
+`specification.kind`; the Markdown has a Kind section in place of the Recipe.
+See [ADR-0021](docs/adr/0021-spec-kind.md).
 
 ### Revise an agreed spec, with a reason
 
@@ -266,46 +466,6 @@ exported `outcome-spec/v1` carries it as the optional `specification.effects`,
 the Markdown has a "Reads or writes" section, and the page shows it with the
 spec.
 
-### A spec for an app, not a recipe
-
-Some requests aren't answered by a phrase at all: a CRM, an AMI patcher, a
-compliance evidence pack. Their spec says `kind: app`:
-
-```bash
-swamp behavior run capture edit_specification --input as=bea@example.com \
-  --input id=12 --input 'specification={"kind":"app", "problemStatement":"…", …}'
-```
-
-An app spec:
-
-- needs no recipe to be proposed, and isn't held to a requested phrase, which
-  only a recipe answers. Everything else (problem, outcome, scope, acceptance
-  criteria) is needed as before;
-- is released on the outcome owner's acceptance test, not a router test. Once a
-  build is published, the outcome owner tries that version and records how each
-  agreed acceptance criterion came out:
-
-```bash
-swamp behavior run capture record_acceptance_test --input as=olive@example.com \
-  --input id=12 --input version=2026.12.01.1 \
-  --input 'results=[{"criterionId":"AC1","outcome":"passed"},{"criterionId":"AC2","outcome":"failed","note":"Took three minutes"}]'
-```
-
-Each `outcome` is `passed` or `failed`, with an optional `note`. Only the
-outcome owner can record one, and only for the current build's published
-version. It is Released when that version is published and the latest test
-passed every agreed criterion; a criterion left out counts as not tried, and a
-failing retest takes it back to Building. The build result needs no `examples`
-or `recipe`.
-
-`kind` is part of what is agreed, so it changes the spec hash, and changing it
-after agreement takes a new version. A spec without one is a recipe spec, as
-every spec was before, so older specs read, hash and export exactly as they did.
-An `edit_specification` that leaves it out keeps the one already there. The
-outcome spec stays `outcome-spec/v1` and carries it as the optional
-`specification.kind`; the Markdown has a Kind section in place of the Recipe.
-See [ADR-0021](docs/adr/0021-spec-kind.md).
-
 ### Define in proportion: risk and size
 
 A small, harmless request shouldn't need the same paperwork as one that touches
@@ -332,7 +492,7 @@ The four that higher risk needs are plain words:
 ```json
 "security": ["Reads stock levels only; no customer data"],
 "approvers": ["Ian from IT"],
-"environment": "The desk Mac, with the stock vault",
+"environment": "The stockroom Mac, with the stock vault",
 "operationalExpectations": ["Olive is told when a weekly run fails"]
 ```
 
@@ -350,6 +510,61 @@ spec stays `outcome-spec/v1` and carries them as optional `specification`
 fields. The Markdown has a "Risk and size" section and one for each of the four
 that is set, and the page shows them with the spec. See
 [ADR-0023](docs/adr/0023-proportionate-define.md).
+
+## Add-ons in detail
+
+Each of these is optional. A Capture without them works as the tracker described
+at the top.
+
+### Hand an agreed spec to a factory
+
+Once a request is Agreed, a builder takes the agreed spec to whichever factory
+they use, and brings the result back. Any factory that reads
+[`outcome-spec/v1`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/outcome-spec.md)
+and writes
+[`build-result/v2`](https://github.com/puddle-works/puddleworks-factory/blob/main/docs/contracts/build-result-v2.md)
+works; the factory's own README says how to run it. In order:
+
+1. Join the request as a builder, if you haven't yet:
+
+   ```bash
+   swamp behavior run capture join_request --input id=12 --input as=bea@example.com
+   ```
+
+2. Write the agreed outcome spec to a file the factory can read. `out` is a path
+   relative to the repository, or a full path; a path that climbs out of the
+   repository with `..` is refused. Its folder must already exist, and a file
+   already there is replaced.
+
+   ```bash
+   swamp behavior run capture export_outcome_spec --input id=12 \
+     --input as=bea@example.com --input out=stock-counts.outcome-spec.json
+   ```
+
+   The file's `agreement.specHash` is the agreed version's hash. The factory
+   checks it against the spec and refuses a file where they differ, so hand it
+   the file as written.
+
+3. Mark the request Building as you start:
+
+   ```bash
+   swamp behavior run capture start_building --input id=12 --input as=bea@example.com
+   ```
+
+4. Build with the factory, giving it the file from step 2. It writes a build
+   result file.
+
+5. Record the result, with the full path of the file the factory wrote (see
+   [Record what was built](#record-what-was-built)):
+
+   ```bash
+   swamp behavior run capture record_build_result --input as=bea@example.com \
+     --input result=/full/path/to/stock-counts.build-result.json
+   ```
+
+The same steps written for a new team using Capture with a factory are tracked
+in
+[agent-exchange#13](https://github.com/puddle-works/agent-exchange/issues/13).
 
 ### Record what was built
 
@@ -369,8 +584,20 @@ JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
 version's, so a build of something else is refused.
 
+An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
+follows up to 5 redirects itself and refuses one that leaves https before asking
+anything of it. An answer that isn't JSON is refused without quoting it. The
+same goes for the outcome spec `revise_specification` takes.
+
+Capture finds the request from the last `/requests/<id>` in `source.url`,
+whatever comes before it. So a result is still recorded after `appUrl` changes,
+say from the local viewer to a served address, and when a factory writes the
+host in lower case or leaves out the default port. A result for a request id
+that isn't here is refused in the same words as one you can't see.
+
 Once a build is published, the outcome owner installs that version on their
-desk, sends each agreed phrase through puddlerouter, and records what came back:
+machine, sends each agreed phrase through puddlerouter, and records what came
+back:
 
 ```bash
 swamp behavior run capture record_router_test --input as=olive@example.com \
@@ -413,10 +640,11 @@ come in. A recipe spec's is released when:
   has no examples, so it is revised first;
 - it is published, and its `recipe: { id, phrases, empty }`, copied from the
   recipe as published, has every agreed phrase exactly as written, and `empty`
-  is exactly the agreed `whenEmpty`. A build that published several recipes
-  lists them in `recipes` (2 to 20, each with its own `id`) in place of
-  `recipe`: every agreed phrase must be in some recipe's `phrases`, and every
-  recipe's `empty` must be the agreed `whenEmpty`. A spec with a blank
+  is the agreed `whenEmpty` word for word: the same characters, with no change
+  of case, spacing or punctuation. A build that published several recipes lists
+  them in `recipes` (2 to 20, each with its own `id`) in place of `recipe`:
+  every agreed phrase must be in some recipe's `phrases`, and every recipe's
+  `empty` must be the agreed `whenEmpty`, word for word. A spec with a blank
   `whenEmpty` can't be released until it says what the answer is when there is
   nothing to show;
 - the outcome owner's latest router test of the published version answered every
@@ -440,6 +668,74 @@ repository, branch and pull request, the published version and its registry page
 out. See [ADR-004](docs/adr/ADR-004-build-results.md) and
 [ADR-005](docs/adr/ADR-005-start-building.md).
 
+### Every recipe spec has a recipe
+
+A recipe spec describes phrases puddlerouter answers without calling a model. It
+is `kind: recipe`, the kind a spec has when it says none, and the kind every new
+request starts with unless `newSpecKind` is `app`. Without puddlerouter, use app
+specs; see [A general spec](#a-general-spec-not-a-recipe).
+
+A recipe spec's recipe says what must answer it: the phrases someone will ask
+(`examples`, each with what the answer shows), what to answer when there is
+nothing to show (`whenEmpty`), any pieces taken from the phrase (`pieces`, each
+an `int`, `repo` or `word`), and extensions to start from
+(`candidateExtensions`). It says what, not how. A spec can't be proposed until
+its recipe has at least one example and every example has an answer.
+
+`candidateExtensions` is the only place a spec names an extension, package or
+library to build on, and it is a hint for the builder's reuse check, not a
+requirement. The problem, outcome, scope, constraints and acceptance criteria
+don't name one, and nothing names what will be built: those are the builder's
+calls. When a request says "should build on @x/y", the draft keeps the need
+behind it and lists `@x/y` as an extension to start from. Only something the
+requester truly must have, such as a platform rule, goes in `constraints`, with
+the reason: "Must use @x/y because the platform team only supports it". The
+builder stand-in drafts this way, and the spec review flags anything else (see
+[ADR-0029](docs/adr/0029-specs-name-no-way-to-build.md)).
+
+`whenEmpty` is the words the recipe shows, written exactly as they will appear:
+"Nothing needs ordering.", not "Says nothing needs ordering." It is compared
+word for word with what the published recipe shows (see the release rules under
+Record what was built), so a description of the answer can never be released.
+The spec form says so, the stand-ins are told so, and the spec review is asked
+to flag a `whenEmpty` that describes the answer. When one starts like a
+description ("Says…", "Shows…") or says "saying", Capture points that out to the
+reviewer.
+
+A request raised with the phrase it was asked as (`create_request`'s `phrase`)
+keeps it as `requestedPhrase`. Its draft spec starts with that phrase as the
+recipe's first example and an `R1` acceptance criterion naming it. The phrase is
+the requirement: an edit that rewords it or moves it from first is refused, and
+the spec can't be proposed while no criterion names it. Other phrasings can be
+added after it. An `edit_specification` that leaves the recipe out keeps the one
+already there. The exported `outcome-spec/v1` carries the recipe and the
+requested phrase as optional fields, and the Markdown has a Recipe section.
+
+```bash
+swamp behavior run capture create_request --input title="Weekly stock counts" \
+  --input description="We copy counts from paper every Friday." \
+  --input phrase="what needs counting this week" \
+  --input candidateExtensions='["@example/stock"]'
+```
+
+The same `idempotencyKey` from the same person always gives back the same
+request. Reads (`get_request`, `list_requests`) write what they found as `view`
+and `requestList` data; `agree` writes `outcomeSpec`, and `export_outcome_spec`
+writes it again, or `outcomeSpecMarkdown`, recording the export without moving
+the request on. A request an older Capture saved as Exported reads as Agreed.
+
+Each step logs the request's status and its revision, which counts every change
+to the request. While a spec is up for agreement, the line also names that
+spec's version, which is the version `agree` takes:
+
+```text
+Proposed request #12 (…): now ready_for_agreement, revision 4; spec version 1 is up for agreement
+```
+
+```bash
+swamp behavior run capture agree --input as=olive@example.com --input id=12 --input version=1
+```
+
 ### Ask puddlerouter what's in Capture
 
 Capture ships its own puddlerouter recipe, so asking "last 5 things in capture"
@@ -460,15 +756,15 @@ The recipe is `@puddleworks/capture-latest-requests`, a workflow whose one step
 runs `list_requests`. The extension is labelled `puddlerouter-recipe`, so
 `@puddleworks/recipes-sync` finds it as a recipe pack. That has a cost: sync
 pulls every labelled pack its allowlist covers, and `@puddleworks/*` is on it by
-default. So each sync installs Capture in a desk that doesn't have it, and
+default. So each sync installs Capture in a repository that doesn't have it, and
 updates it to the latest release in one that does. `allow:` can't remove that
 scope, so the only way to stop it is not to run sync. You need:
 
 - `@puddleworks/recipes` at 2026.11.27.1 or later, the first release that fills
-  the recipe's `as` from the `requester` in the desk's `puddlerouter.yaml`. An
-  older one drops this recipe at sync. The requester comes only from that file,
-  never from what was asked. Without it, nothing runs, and the answer says to
-  set it.
+  the recipe's `as` from the `requester` in the repository's
+  `puddlerouter.yaml`. An older one drops this recipe at sync. The requester
+  comes only from that file, never from what was asked. Without it, nothing
+  runs, and the answer says to set it.
 - A `@puddleworks/capture/requests` behavior named `capture`, with the requester
   on its people list (`add_person`). Otherwise every ask fails, and puddlerouter
   only says swamp exited 1.
@@ -511,32 +807,6 @@ word. They need what the recipe above needs: the requester in
 answer without asking first. Like it, they only read: `list_requests` rewrites
 nothing but its own stored list (`requests-mine-<status>`).
 
-### Log requests from a program
-
-`workflows/workflow-capture-log-request.yaml` is the workflow puddlerouter runs.
-It needs a `capture` behavior with `defaultAs` set to the account that logs
-requests, and uses `sourceRef` as the idempotency key:
-
-```bash
-swamp workflow run @puddleworks/capture-log-request --input title="…" \
-  --input description="…" --input currentProcess="…" --input sourceRef=turn-3f9a \
-  --input requester=olive@example.com \
-  --input phrase="what needs counting this week" \
-  --input candidateExtensions='["@example/stock"]'
-```
-
-`requester` is the email of the person who asked, who must be in the people
-list. They are the outcome owner, so they submit, agree and export as
-themselves, and the request records that the logging account logged it from that
-`sourceRef` (the page shows it in the history). The logging account isn't a
-participant. A requester who isn't in the people list is refused, and nothing is
-logged. Without `requester` the logging account owns the request, as before. The
-same `sourceRef` from the same logging account still gives back the same
-request, whoever it was logged for.
-
-`phrase` and `candidateExtensions` are optional; given, they start the draft
-spec's recipe.
-
 ### Capture asks Search about every new request
 
 Before anyone builds anything, it is worth knowing whether something already
@@ -572,14 +842,20 @@ and show it as before.
 
 Capture runs Search as its own swamp run, in the repository Capture runs in
 (`swamp behavior run search find --input '{…}' --json`), and waits at most 20
-seconds. If Search isn't installed, fails or takes too long, the request is
-logged anyway, without candidates: it records `registrySearch` with `ok: false`,
-and the page says Search couldn't be asked.
+seconds. Whatever happens, the request is logged. If Search fails, takes too
+long or answers in another format, the request is logged without candidates: it
+records `registrySearch` with `ok: false`, and the page says Search couldn't be
+asked. If the repository has no Search behavior at all, swamp says so (its
+`model_not_found` error), and Capture records `registrySearch` with `ok: false`
+and `setUp: false`. The page then shows no "In the registry" section, because
+there is nothing to report until Search is set up, and `create_request` logs
+"Search isn't set up: there is no search behavior here, so it wasn't asked. Set
+searchRegistry to false to stop asking."
 
 `@puddleworks/search` isn't in the swamp registry yet. Until a behavior named
 `search` (or the name in the `search` setting) exists in the repository, every
-new request records `registrySearch` with `ok: false`. To stop asking, set
-`searchRegistry` to `false`:
+new request records `registrySearch` with `setUp: false` and its page leaves the
+registry out. To stop asking, set `searchRegistry` to `false`:
 
 ```bash
 swamp behavior edit capture # set searchRegistry: false
@@ -630,53 +906,6 @@ swamp behavior run capture close_as_duplicate --input id=14 --input of=9 \
   --input as=bea@example.com
 ```
 
-### Have an agent review the spec
-
-Once a specification is proposed it is frozen for agreement. An agent that never
-saw the discussion makes a good second reader: it reads only the frozen spec and
-says what is missing, vague or can't be checked. The
-`@puddleworks/capture-review-spec` workflow runs one and puts what it found on
-the request. It is optional, and Capture doesn't depend on any agent: the
-repository brings its own agent behavior. `@mgreten/cli-agent` runs Claude Code,
-Codex, OpenCode, Gemini CLI, Amp, Grok or pi, so each repository picks its
-provider. The provider's CLI must be installed and signed in on the machine.
-
-Set it up once:
-
-```bash
-swamp extension pull @mgreten/cli-agent
-swamp behavior create @mgreten/cli-agent spec-reviewer \
-  --global-arg defaultProvider=claude --global-arg defaultModel=sonnet
-swamp behavior run capture add_person --input email=reviewer@example.com \
-  --input name="Spec reviewer"
-```
-
-Then, for each request, invite the reviewer (the outcome owner or a builder can)
-and run the workflow after the spec is proposed:
-
-```bash
-swamp behavior run capture invite --input id=12 \
-  --input email=reviewer@example.com --input role=reviewer
-swamp workflow run @puddleworks/capture-review-spec --input id=12 \
-  --input reviewer=spec-reviewer --input reviewerAs=reviewer@example.com
-```
-
-The workflow writes the review prompt (`review_prompt`, as `review-prompt-<id>`
-data), has the agent answer it with a verdict and findings in JSON, and records
-them (`record_review`). Each finding becomes a question on the request, and the
-verdict a decision:
-
-| Verdict                        | What happens                                                                      |
-| ------------------------------ | --------------------------------------------------------------------------------- |
-| `ready` or `minor_revision`    | Stays up for agreement; agreeing waits until the findings' questions are resolved |
-| `major_revision` or `not_safe` | Sent back for changes, so the spec can be rewritten and proposed again            |
-
-Both methods refuse unless the request is ready for agreement and `as` is a
-reviewer on it, and a review of a version that is no longer up for agreement is
-refused. The review criteria follow the work-item lens of
-[`@atalanta/sdlc-review-lenses`](https://github.com/Atalanta/swamp-sdlc-review-lenses)
-(MIT), rewritten for outcome-spec fields.
-
 ### Discuss requests in Slack
 
 `@puddleworks/capture/slack` runs a Slack app (Socket Mode, so it needs no
@@ -690,8 +919,12 @@ step.
 - A reply in a request's thread is posted on the request as you.
 - Buttons are shown only to you, and only for steps Capture would let you take
   now: Submit, Propose, Agree, Ask for changes and Withdraw for the outcome
-  owner; Join, Edit spec and Record build for builders; Mark answered for open
-  questions.
+  owner, and Record router test or Record acceptance test once a build is
+  published; Join, Edit spec, Start building and Record build for builders; Mark
+  answered for open questions. Any other step Capture would let you take is
+  named under them, to take with `swamp behavior run`. Slack and the Capture app
+  take their buttons from one list of steps, so a step Capture gains can't be
+  left out of either.
 - Agreed, Building, Released and a failed router test are posted into the
   thread.
 - Each Slack user is matched by their Slack email to the people list, and every
@@ -778,19 +1011,27 @@ started it.
 Each turn has its own time limit, so a slow agent can't hold a request for ever,
 and nothing has to cap every run on serve. The requests behavior's
 `standInTurnMinutes` sets it: 25 minutes unless you change it, and at most 55.
-The stand-in workflow passes it to the agent as `wallTimeoutMs`, and
-`@mgreten/cli-agent` stops the agent when it is reached. A turn run by hand or
-from Slack gets 25 minutes; pass `--input turnTimeoutMs=…` (in milliseconds) to
-change it.
+The stand-in workflow passes it to the agent as `wallTimeoutMs`, and the agent
+is stopped when it is reached. A turn run by hand or from Slack gets 25 minutes;
+pass `--input turnTimeoutMs=…` (in milliseconds) to change it.
+
+When the agent behavior has its own `wallTimeoutMs` setting, **the lower of the
+two wins**. An agent set to 10 minutes stops a 25-minute turn at 10 minutes, and
+an agent set to 60 minutes (`@mgreten/cli-agent`'s default) still stops at 25.
+An agent with no such setting, such as Herdr's agent-exchange agent, gets
+Capture's limit. Both `@mgreten/cli-agent` and the agent-exchange agent stop the
+agent at the limit they are given.
 
 As in Slack, one turn the app brings in runs on a request at a time: a step
 taken while one is running brings in none. The turn holds the request in
 `stand-in-lock-<id>` and frees it when it ends, whether or not it succeeded. A
 run that never finishes, such as one serve stopped, holds it until the claim
-lapses: the turn's own time limit plus 5 minutes, so the agent has always been
-stopped before another turn can start. The lock is the app's own: it doesn't
-hold back the Slack app's turns, or a `@puddleworks/capture-stand-in` run
-started by hand.
+lapses: the turn's own time limit plus 5 minutes, so the agent has been stopped
+before another turn can start, as long as it honours `wallTimeoutMs`. Swamp
+doesn't stop a run at the workflows' `maxWallClock` tag, and the app can't give
+a run a deadline, so nothing else ends a turn. The lock is the app's own: it
+doesn't hold back the Slack app's turns, or a `@puddleworks/capture-stand-in`
+run started by hand.
 
 A revision or a failed router test recorded elsewhere, such as from Slack or the
 command line, also brings in a turn, as in Slack. Capture notes how far it has
@@ -800,9 +1041,24 @@ the app while `standInAgent` is set, and what happened before that brings in
 nothing. When one of your own one-person requests moves on from what Capture
 noted, your Capture app runs the step workflow's `catchUp` step, which takes no
 step itself; Capture brings in the requester agent for a new router test that
-didn't answer every phrase, or for a revision waiting for agreement, once. The
-app has to be open for this: Slack polls on its own, while the app runs only as
-the person viewing it, so it catches up when you next open it.
+didn't answer every phrase, or for a revision waiting for agreement. Only the
+request's owner can run its catch-up: Capture refuses anyone else who runs that
+step, even someone who can see the request. Capture counts the change as seen
+only once the stand-in's turn is recorded on the request. A turn that fails,
+such as one that waited too long for an agent busy with another request's turn,
+leaves the change unseen, so the next look brings the stand-in in again. The app
+tries each change once while it stays open, so it tries a failed turn again when
+the request changes again or you next open the app. The app has to be open for
+this: Slack polls on its own, while the app runs only as the person viewing it,
+so it catches up when you next open it.
+
+Capture removes a request's `stand-in-seen-<id>` when the request is withdrawn,
+declined or closed as a duplicate, since no stand-in joins it again. While
+`standInAgent` is blank, the app's next look at a request removes its record
+too, and brings in no one. So when you turn stand-ins back on, they start fresh:
+the first look only notes where each request is, and nothing that happened while
+they were off brings in a turn. Records of requests that closed before this was
+added stay, but nothing reads them.
 
 ```bash
 swamp extension pull @mgreten/cli-agent
@@ -815,6 +1071,107 @@ swamp workflow run @puddleworks/capture-stand-in --input id=12 \
   --input agent=stand-in-agent --input standInAs=builder-agent@example.com
 ```
 
+### Have an agent review the spec
+
+Once a specification is proposed it is frozen for agreement. An agent that never
+saw the discussion makes a good second reader: it reads only the frozen spec and
+says what is missing, vague or can't be checked. The
+`@puddleworks/capture-review-spec` workflow runs one and puts what it found on
+the request. It is optional, and Capture doesn't depend on any agent: the
+repository brings its own agent behavior (see
+[What an agent behavior must do](#what-an-agent-behavior-must-do)).
+`@mgreten/cli-agent` runs Claude Code, Codex, OpenCode, Gemini CLI, Amp, Grok or
+pi, so each repository picks its provider. The provider's CLI must be installed
+and signed in on the machine.
+
+Set it up once:
+
+```bash
+swamp extension pull @mgreten/cli-agent
+swamp behavior create @mgreten/cli-agent spec-reviewer \
+  --global-arg defaultProvider=claude --global-arg defaultModel=sonnet
+swamp behavior run capture add_person --input email=reviewer@example.com \
+  --input name="Spec reviewer"
+```
+
+Then, for each request, invite the reviewer (the outcome owner or a builder can)
+and run the workflow after the spec is proposed:
+
+```bash
+swamp behavior run capture invite --input id=12 \
+  --input email=reviewer@example.com --input role=reviewer
+swamp workflow run @puddleworks/capture-review-spec --input id=12 \
+  --input reviewer=spec-reviewer --input reviewerAs=reviewer@example.com
+```
+
+The workflow writes the review prompt (`review_prompt`, as `review-prompt-<id>`
+data), has the agent answer it with a verdict and findings in JSON, and records
+them (`record_review`). The reviewer sees the extensions to start from as a hint
+and flags an extension, package or library to build on named anywhere else,
+unless a constraint says why it is needed. Each finding becomes a question on
+the request, and the verdict a decision:
+
+| Verdict                        | What happens                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `ready` or `minor_revision`    | Stays up for agreement; agreeing waits until the findings' questions are resolved |
+| `major_revision` or `not_safe` | Sent back for changes, so the spec can be rewritten and proposed again            |
+
+Both methods refuse unless the request is ready for agreement and `as` is a
+reviewer on it, and a review of a version that is no longer up for agreement is
+refused. The review criteria follow the work-item lens of
+[`@atalanta/sdlc-review-lenses`](https://github.com/Atalanta/swamp-sdlc-review-lenses)
+(MIT), rewritten for outcome-spec fields.
+
+### What an agent behavior must do
+
+The spec review and the stand-in turns (below) work with any agent behavior that
+has an `invokeAndParse` method of this shape, such as `@mgreten/cli-agent` or
+Herdr's `@puddleworks/agent-exchange`:
+
+| `invokeAndParse`          | What Capture needs                                                                |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| Takes `prompt`            | What the agent is asked                                                           |
+| Takes `tags`              | Labels for the run, such as `capture-request`                                     |
+| Takes `wallTimeoutMs`     | Required for stand-in turns: stop the agent after this long                       |
+| Returns `parsedResponse`  | Required: the agent's answer as JSON, a review or a turn                          |
+| Returns `invocationId`    | Optional, with the three below: names the run, so its tokens are recorded (`ref`) |
+| Returns `model`, `tokens` | Optional: the model and its `{ input, output, cacheRead, cacheWrite }`            |
+| Returns `invokedAt`       | Optional: when the run began                                                      |
+
+An agent that returns only `parsedResponse` works: the review or turn is
+recorded, the usage step records nothing and says "The run reported no tokens",
+and the run succeeds. A stand-in agent must stop at `wallTimeoutMs`, as
+`@mgreten/cli-agent` and `@puddleworks/agent-exchange` do. Capture can't stop a
+turn itself: it holds the request only for the turn's time limit plus 5 minutes,
+so an agent that ignores the limit can still be running when another turn starts
+(see Stand-in agents). The review doesn't need it.
+
+### Log requests from a program
+
+`workflows/workflow-capture-log-request.yaml` is the workflow puddlerouter runs.
+It needs a `capture` behavior with `defaultAs` set to the account that logs
+requests, and uses `sourceRef` as the idempotency key:
+
+```bash
+swamp workflow run @puddleworks/capture-log-request --input title="…" \
+  --input description="…" --input currentProcess="…" --input sourceRef=turn-3f9a \
+  --input requester=olive@example.com \
+  --input phrase="what needs counting this week" \
+  --input candidateExtensions='["@example/stock"]'
+```
+
+`requester` is the email of the person who asked, who must be in the people
+list. They are the outcome owner, so they submit, agree and export as
+themselves, and the request records that the logging account logged it from that
+`sourceRef` (the page shows it in the history). The logging account isn't a
+participant. A requester who isn't in the people list is refused, and nothing is
+logged. Without `requester` the logging account owns the request, as before. The
+same `sourceRef` from the same logging account still gives back the same
+request, whoever it was logged for.
+
+`phrase` and `candidateExtensions` are optional; given, they start the draft
+spec's recipe.
+
 ### Model tokens spent on a request
 
 To fit as many requests as a weekly Claude subscription allows, each request
@@ -823,9 +1180,16 @@ records the model tokens spent on it, by run, and the page shows them under
 how many were cache reads, and the requests and runs they went on, with the 7
 days' total. Days are counted in the page's own time zone.
 
+Capture keeps every usage record; none expire. So that each refresh stays quick
+as records pile up, the list reads only the records spent in the last 8 days,
+and a request's page reads only that request's own records, so its total covers
+every run. A run recorded with a `spentAt` more than 8 days ago shows on its
+request's page the next time the page is opened.
+
 Every caller reports with `record_usage`. Recording one changes nothing on the
 request, not even when it was last updated. Anyone who can read the request may
-record, and a stand-in agent may record its own turn.
+record. A stand-in agent may record its own turn: on a request it is on, or one
+where Capture's rule gives it a turn now. It can't record on any other request.
 
 ```bash
 # An Amp thread, for the time it spent on #12
@@ -835,7 +1199,7 @@ swamp behavior run capture record_usage --input id=12 --input source=amp \
     --start 2026-12-06T09:00:00Z --end 2026-12-06T09:40:00Z)"
 # Any other run, with its own counts
 swamp behavior run capture record_usage --input id=12 --input source=dredge \
-  --input ref=desk-timer-0612 --input purpose="intake scoring" \
+  --input ref=timer-0612 --input purpose="intake scoring" \
   --input 'models=[{"model":"sonnet","input":52000,"output":1800,"cacheRead":40000}]'
 ```
 
@@ -845,21 +1209,26 @@ report it, and a run's total is input, output and cache writes. `ampUsage` is
 the text `amp threads usage --details` prints, read for its window, which
 becomes when the run started and ended, and each model in its Models table. Amp
 gives cache reads for the whole window, so they are kept only when one model
-ran. Text it can't read is refused, never recorded as zero. `spentAt` is the day
-the run counts on, and defaults to the window's end, or now.
+ran. Text it can't read is refused, never recorded as zero, and so is `tokens`
+with none of `input`, `output`, `cacheRead` or `cacheWrite`. `spentAt` is the
+day the run counts on, and defaults to the window's end, or now.
 
 Each run is one `usage` record (`usage-<id>-<key>`) for its `source` and `ref`,
-and recording the same pair again replaces it. So when one Amp thread works
-through several requests, use the thread and the window's start as `ref`, and
-measure each request's own window; the time between requests counts for none.
+and recording the same pair again replaces it. Only whoever recorded a run can
+replace it; anyone else reusing its `source` and `ref` is refused. So when one
+Amp thread works through several requests, use the thread and the window's start
+as `ref`, and measure each request's own window; the time between requests
+counts for none.
 
 `@puddleworks/capture-stand-in` and `@puddleworks/capture-review-spec` record
 their agent's run themselves, as `cli-agent`, after it answers: its
 `invocationId`, `model`, `tokens` and `invokedAt`, as `@mgreten/cli-agent`
 writes them. That step is separate, so if it fails, the turn or review is still
-recorded. A provider that reports no tokens, such as Grok, fails it. Usage isn't
-carried in a `capture-snapshot/v1`. See
-[ADR-0028](docs/adr/0028-request-usage.md).
+recorded. An agent that reports no tokens, such as Herdr's or a Grok provider,
+records nothing there and the run still succeeds. Usage isn't carried in a
+`capture-snapshot/v1`. See [ADR-0028](docs/adr/0028-request-usage.md).
+
+## Develop and maintain
 
 ### Develop
 

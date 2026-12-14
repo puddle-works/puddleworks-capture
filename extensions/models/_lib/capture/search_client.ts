@@ -6,7 +6,8 @@
  * holds Capture's own copy of the result contract.
  *
  * A Search that fails, times out or isn't installed is recorded as such
- * (`ok: false`) and never stops a request being logged.
+ * (`ok: false`, with `setUp: false` when it isn't installed) and never stops a
+ * request being logged.
  *
  * @module
  */
@@ -123,7 +124,9 @@ export async function askSearch(
       "--literal-inputs",
       "--json",
     ], repoDir);
-    if (res.code !== 0) return failed;
+    if (res.code !== 0) {
+      return notFound(res.stderr) ? { ...failed, setUp: false } : failed;
+    }
     const out = JSON.parse(res.stdout) as { dataArtifacts?: unknown };
     const artifact = Array.isArray(out.dataArtifacts)
       ? out.dataArtifacts.find((a) => a?.name === "result")
@@ -131,6 +134,18 @@ export async function askSearch(
     return parseSearchResult(artifact?.attributes);
   } catch {
     return failed;
+  }
+}
+
+/**
+ * Whether swamp's error output says the behavior doesn't exist: it prints
+ * `{"error": "Behavior not found: …", "code": "model_not_found"}`.
+ */
+function notFound(stderr: string): boolean {
+  try {
+    return JSON.parse(stderr)?.code === "model_not_found";
+  } catch {
+    return false;
   }
 }
 

@@ -30,7 +30,11 @@ const repoPath = z.string().min(1).refine(
   "must be relative to the repository root and stay inside it",
 );
 
-const packageName = z.string().regex(/^@[a-z0-9-]+\/[a-z0-9-]+$/);
+/**
+ * A registry package name: a scope, then one or more parts, such as
+ * `@puddleworks/capture` or `@swamp/aws/ec2`. No part is empty.
+ */
+const packageName = z.string().regex(/^@[a-z0-9-]+(\/[a-z0-9-]+)+$/);
 
 const example = z.object({
   phrase: z.string().trim().min(1).max(500),
@@ -133,6 +137,27 @@ export type BuildResultV2 = z.infer<typeof BuildResultV2Schema>;
 
 export type BuildResult = BuildResultV1 | BuildResultV2;
 
+/** What a delivery recorded by hand says it is, where a build result says its apiVersion. */
+export const DELIVERY = "capture/delivery";
+
+/**
+ * A version a builder delivered and recorded by hand, with no factory and no
+ * build result (#132). Capture keeps it with build results, so it stands for
+ * the agreed version as a published build does, and the outcome owner's
+ * acceptance test of `published.version` releases it. It is Capture's own
+ * record, never read from a file: no factory writes one.
+ */
+export interface Delivery {
+  apiVersion: typeof DELIVERY;
+  source: { version: number; specHash: string };
+  published: { version: string };
+  /** Where to see it, such as a pull request or a deployed page. */
+  link?: string;
+  note?: string;
+  /** When it was recorded. */
+  builtAt: string;
+}
+
 /**
  * The recipes a build result says were published: its `recipes`, or its one
  * `recipe`. None for v1, which doesn't carry them.
@@ -163,4 +188,26 @@ export function parseBuildResult(
         : `${where}: ${issue.message}`;
     }),
   };
+}
+
+/**
+ * The request a build result's `source.url` names: the id in the last
+ * `/requests/<id>` of its path, whatever comes before it. That page's
+ * address can change, or be written another way, after the outcome spec is
+ * agreed; the result's version and spec hash show what it was built from.
+ */
+export function requestIdOf(url: string): string | null {
+  let path: string;
+  try {
+    path = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const id = /\/requests\/([^/]+)\/?$/.exec(path)?.[1];
+  if (!id) return null;
+  try {
+    return decodeURIComponent(id);
+  } catch {
+    return null;
+  }
 }

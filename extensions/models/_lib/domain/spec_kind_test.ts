@@ -7,9 +7,11 @@ import {
   propose,
   recordAcceptanceTest,
   recordBuildResult,
+  recordDelivery,
   recordRouterTest,
   releaseProblems,
   type Request,
+  revise,
   specHashInput,
   type SpecificationContent,
   specificationProblems,
@@ -107,7 +109,10 @@ describe("a spec's kind", () => {
     expect(specHashInput(appSpec) === specHashInput(noRecipe)).toBe(false);
     const doc = toOutcomeSpecV1(agreedApp(), T3, "http://x/requests/r-1");
     expect(doc.specification.kind).toBe("app");
-    expect(toMarkdown(doc)).toContain("## Kind\n\nAn app, not a recipe");
+    expect(toMarkdown(doc)).toContain(
+      "## Kind\n\nGeneral requirements (kind app), not a recipe",
+    );
+    expect(toMarkdown(doc)).not.toContain("An app");
     expect(toMarkdown(doc)).not.toContain("## Recipe");
   });
 });
@@ -196,5 +201,107 @@ describe("releasing an app spec", () => {
       expect.objectContaining({ code: "invalid_state" }),
     );
     expect(routerTested(r).status).toBe("released");
+  });
+});
+
+describe("a delivery recorded by hand, with no factory (#132)", () => {
+  const DELIVERED = "login fix, 12 Dec";
+  const delivered = (request = agreedApp(), version = DELIVERED) =>
+    recordDelivery(request, builder, {
+      version,
+      link: "https://example.com/changes/42",
+      note: "Deployed to the shop tablets",
+    }, T3);
+
+  it("moves an agreed general spec to building, and the owner's acceptance test of that version releases it", () => {
+    const r = delivered();
+    expect(r.status).toBe("building");
+    expect(r.transitions.at(-1)).toMatchObject({
+      action: "build",
+      by: builder.userId,
+    });
+    expect(releaseProblems(r, currentBuild(r)!)).toEqual([
+      `The outcome owner hasn't recorded an acceptance test of version ${DELIVERED}.`,
+    ]);
+    expect(allowedActions(r, owner)).toContain("recordAcceptanceTest");
+    const released = tried(r, { AC1: "passed", AC2: "passed" }, DELIVERED);
+    expect(released.status).toBe("released");
+    expect(currentBuild(released)?.result).toMatchObject({
+      published: { version: DELIVERED },
+      link: "https://example.com/changes/42",
+      note: "Deployed to the shop tablets",
+    });
+  });
+
+  it("is offered to builders on an agreed general spec, and not on a recipe spec", () => {
+    expect(allowedActions(agreedApp(), builder)).toContain("recordDelivery");
+    expect(allowedActions(agreedApp(), owner)).not.toContain("recordDelivery");
+    expect(allowedActions(agreedRequest(), builder)).not.toContain(
+      "recordDelivery",
+    );
+  });
+
+  it("refuses a recipe spec, the outcome owner, and a request not yet agreed", () => {
+    expect(() => delivered(agreedRequest())).toThrowError(
+      expect.objectContaining({
+        code: "invalid_state",
+        message: expect.stringContaining("record_build_result"),
+      }),
+    );
+    expect(() => recordDelivery(agreedApp(), owner, { version: DELIVERED }, T3))
+      .toThrowError(expect.objectContaining({ code: "not_allowed" }));
+    expect(() => delivered(discussingRequest())).toThrowError(
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+  });
+
+  it("changes nothing when recorded twice, and a newer version takes a released request back to building", () => {
+    const once = delivered();
+    expect(delivered(once)).toBe(once);
+    const released = tried(once, { AC1: "passed", AC2: "passed" }, DELIVERED);
+    const again = recordDelivery(released, builder, { version: "second" }, T3);
+    expect(again.status).toBe("building");
+    expect(() => tried(again, { AC1: "passed" }, DELIVERED)).toThrowError(
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+  });
+
+  // The 2026.12.12.1 review (#138): an acceptance test counts for a version
+  // label, so a label already used must not stand for something else.
+  it("refuses a different delivery under a label the owner already passed", () => {
+    const released = tried(
+      delivered(),
+      { AC1: "passed", AC2: "passed" },
+      DELIVERED,
+    );
+    expect(() =>
+      recordDelivery(released, builder, {
+        version: DELIVERED,
+        link: "https://example.com/changes/43",
+      }, T3)
+    ).toThrowError(
+      expect.objectContaining({
+        code: "invalid_input",
+        message: expect.stringContaining(DELIVERED),
+      }),
+    );
+    // The same delivery again is still a harmless retry.
+    expect(delivered(released)).toBe(released);
+  });
+
+  it("refuses a revision's delivery under the label tested for the version before", () => {
+    const released = tried(
+      delivered(),
+      { AC1: "passed", AC2: "passed" },
+      DELIVERED,
+    );
+    let r = revise(released, builder, T3);
+    r = propose(r, builder, T3);
+    r = agree(r, owner, { version: 2, specHash: "hash-v2" }, T3);
+    expect(() => delivered(r)).toThrowError(
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    const fresh = delivered(r, "login fix, 13 Dec");
+    expect(fresh.status).toBe("building");
   });
 });

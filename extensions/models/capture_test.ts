@@ -8,11 +8,16 @@ import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
 
-function setup(globalArgs: Record<string, unknown> = {}) {
-  const swamp = new FakeSwamp();
+/** `swamp` is another run's data, to change the settings over it. */
+function setup(
+  globalArgs: Record<string, unknown> = {},
+  repoDir?: string,
+  swamp = new FakeSwamp(),
+) {
   // No registry search unless a test asks for one, so none runs swamp.
   const context = swamp.context(
     model.globalArguments.parse({ searchRegistry: false, ...globalArgs }),
+    repoDir,
   );
   async function run(method: MethodName, input: Record<string, unknown> = {}) {
     const m = model.methods[method];
@@ -94,11 +99,11 @@ describe("@puddleworks/capture/requests", () => {
     const id = String(swamp.data(created.dataHandles[0].name)!.id);
     await run("submit", { id: "#1" });
     expect(swamp.logs.at(-1)).toBe(
-      `Submitted request #1 (${id}): now discussing, version 2`,
+      `Submitted request #1 (${id}): now discussing, revision 2`,
     );
     await run("post_message", { id: "#1", body: "Which stockroom?" });
     expect(swamp.logs.at(-1)).toBe(
-      `Posted a message on request #1 (${id}): now discussing, version 3`,
+      `Posted a message on request #1 (${id}): now discussing, revision 3`,
     );
   });
 
@@ -256,6 +261,78 @@ describe("@puddleworks/capture/requests", () => {
     }
   });
 
+  it("logs whether Search ran and found nothing, isn't set up, or couldn't be asked, as the page does", async () => {
+    const { swamp, run } = setup({ searchRegistry: true });
+    await people(run);
+    const real = searchCli.exec;
+    const answered = (ok: boolean) =>
+      Promise.resolve({
+        code: 0,
+        stdout: JSON.stringify({
+          dataArtifacts: [{
+            name: "result",
+            attributes: {
+              format: "puddleworks.dev/search-result/v1",
+              ref: null,
+              query: "stock counts",
+              scope: { collectives: [], registry: true },
+              filters: { label: "", contentType: "", licensed: false },
+              searchedAt: "2026-12-01T09:00:00.000Z",
+              ok,
+              found: [],
+              hint: null,
+            },
+          }],
+        }),
+        stderr: "",
+      });
+    const cases: [string, typeof searchCli.exec, string][] = [
+      [
+        "ran",
+        () => answered(true),
+        'Search for "stock counts" found nothing to go on: it failed, isn\'t installed, or there were no words to search for.',
+      ],
+      [
+        "timed out",
+        () => Promise.reject(new DOMException("timed out", "TimeoutError")),
+        "Search couldn't be asked or couldn't search for \"Stock counts\": it isn't installed, failed, took too long, or there were no words to search for.",
+      ],
+      [
+        "not set up",
+        // What swamp answers when no behavior has that name.
+        () =>
+          Promise.resolve({
+            code: 1,
+            stdout: "",
+            stderr: JSON.stringify({
+              error: "Behavior not found: search",
+              code: "model_not_found",
+            }),
+          }),
+        "Search isn't set up: there is no search behavior here, so it wasn't asked. Set searchRegistry to false to stop asking.",
+      ],
+      [
+        "said it couldn't",
+        () => answered(false),
+        "Search couldn't be asked or couldn't search for \"stock counts\": it isn't installed, failed, took too long, or there were no words to search for.",
+      ],
+    ];
+    try {
+      for (const [title, exec, logged] of cases) {
+        searchCli.exec = exec;
+        await run("create_request", {
+          as: "olive@example.com",
+          title,
+          description: "",
+          phrase: "Stock counts",
+        });
+        expect(swamp.logs.at(-1)).toBe(logged);
+      }
+    } finally {
+      searchCli.exec = real;
+    }
+  });
+
   it("logs a request for the person who asked, who then owns it and agrees it themselves", async () => {
     const { swamp, run } = setup({ defaultAs: "intake-bot@example.com" });
     await people(run);
@@ -399,7 +476,17 @@ describe("@puddleworks/capture/requests", () => {
 
   it("records what each run spent on a request beside it, once per source and ref, without changing the request", async () => {
     const { swamp, run } = setup();
-    await people(run);
+    // Olive is both requester and builder, so a stand-in takes part.
+    await run("add_person", {
+      email: "olive@example.com",
+      name: "Olive Owner",
+      builder: "true",
+    });
+    await run("add_person", {
+      email: "bea@example.com",
+      name: "Bea Builder",
+      builder: "true",
+    });
     await run("add_person", {
       email: "builder-agent@example.com",
       name: "Builder agent",
@@ -412,7 +499,6 @@ describe("@puddleworks/capture/requests", () => {
     });
     const request = () =>
       swamp.latest().find((r) => r.specName === "request")!.attributes;
-    const before = request();
     const usage = () => swamp.latest().filter((r) => r.specName === "usage");
 
     const amp = (output: string) =>
@@ -439,8 +525,8 @@ describe("@puddleworks/capture/requests", () => {
     await run("record_usage", { ...ampRun, ampUsage: amp("17,848") });
     // Measured again with a longer window: it replaces, not adds.
     await run("record_usage", { ...ampRun, ampUsage: amp("20,000") });
-    // A stand-in reports its own turn, though it isn't on the request.
-    await run("record_usage", {
+
+    const standInRun = {
       as: "builder-agent@example.com",
       id: "1",
       source: "cli-agent",
@@ -448,7 +534,33 @@ describe("@puddleworks/capture/requests", () => {
       purpose: "builder stand-in turn",
       model: "sonnet",
       tokens: '{"input":1200,"output":300,"cacheRead":1000,"cacheWrite":50}',
-    });
+    };
+    // A draft has no discussion, so no stand-in turn to report.
+    await expect.rejects(
+      run("record_usage", standInRun),
+      expect.objectContaining({
+        message: expect.stringContaining("no discussion to join"),
+      }),
+    );
+    // A builder can't see Olive's draft, so can't record on it either.
+    await expect.rejects(
+      run("record_usage", {
+        as: "bea@example.com",
+        id: "1",
+        source: "amp",
+        ref: "T-other",
+        models: '[{"model":"Opus 5.5","input":1,"output":1}]',
+      }),
+      expect.objectContaining({
+        message: expect.stringContaining("isn't shared with you"),
+      }),
+    );
+    expect(usage()).toHaveLength(1);
+
+    await run("submit", { as: "olive@example.com", id: "1" });
+    const before = request();
+    // A stand-in reports its own turn, though it isn't on the request yet.
+    await run("record_usage", standInRun);
 
     expect(usage().map((r) => [r.attributes.source, r.version])).toEqual([
       ["amp", 2],
@@ -476,20 +588,73 @@ describe("@puddleworks/capture/requests", () => {
     expect(usage()[1].attributes.recordedByName).toBe("Builder agent");
     expect(request()).toEqual(before);
 
-    // A builder can't see Olive's draft, so can't record on it either.
+    // Bea can read the submitted request, but Olive's run is Olive's.
     await expect.rejects(
       run("record_usage", {
+        ...ampRun,
         as: "bea@example.com",
-        id: "1",
-        source: "amp",
-        ref: "T-other",
-        models: '[{"model":"Opus 5.5","input":1,"output":1}]',
+        ampUsage: amp("1"),
       }),
       expect.objectContaining({
-        message: expect.stringContaining("isn't shared with you"),
+        message: expect.stringContaining("Olive Owner recorded"),
       }),
     );
-    expect(usage()).toHaveLength(2);
+    expect(usage()[0]).toMatchObject({
+      version: 2,
+      attributes: { models: [{ output: 20_000 }] },
+    });
+
+    // An agent that reports no tokens: Herdr's, whose output has none of
+    // them, so the workflows pass null, or a cli-agent provider that names
+    // its model but no tokens. Nothing is recorded, and the log says so.
+    const written = swamp.written.length;
+    for (const [ref, model] of [[null, null], ["inv-8", "grok-4"]]) {
+      await run("record_usage", {
+        as: "builder-agent@example.com",
+        id: "1",
+        source: "cli-agent",
+        ref,
+        purpose: "builder stand-in turn",
+        model,
+        tokens: null,
+        startedAt: null,
+      });
+      expect(swamp.written.length).toBe(written);
+      expect(swamp.logs.at(-1)).toBe(
+        `The run reported no tokens, so nothing was recorded on request #1 (${before.id})`,
+      );
+    }
+  });
+
+  it("takes a stand-in's usage only on a request its turn could be on", async () => {
+    const { swamp, run } = setup();
+    await people(run);
+    await run("add_person", {
+      email: "builder-agent@example.com",
+      name: "Builder agent",
+      standIn: "builder",
+    });
+    await run("create_request", {
+      as: "olive@example.com",
+      title: "Stock counts",
+      description: "",
+    });
+    await run("submit", { as: "olive@example.com", id: "1" });
+    // Olive isn't a builder, so Bea builds and no stand-in takes part.
+    await expect.rejects(
+      run("record_usage", {
+        as: "builder-agent@example.com",
+        id: "1",
+        source: "cli-agent",
+        ref: "inv-9",
+        model: "sonnet",
+        tokens: '{"input":10,"output":5}',
+      }),
+      expect.objectContaining({
+        message: expect.stringContaining("no stand-in agent joins"),
+      }),
+    );
+    expect(swamp.latest().filter((r) => r.specName === "usage")).toEqual([]);
   });
 
   it("refuses to act without knowing who for", async () => {
@@ -521,6 +686,10 @@ describe("@puddleworks/capture/requests", () => {
       specification: JSON.stringify(goodSpec),
     });
     await run("propose", bea);
+    // The request's revision isn't the version agree takes: the spec's is.
+    expect(swamp.logs.at(-1)).toBe(
+      `Proposed request #1 (${id}): now ready_for_agreement, revision 5; spec version 1 is up for agreement`,
+    );
     const agreed = await run("agree", { ...olive, version: "1" });
     expect(agreed.dataHandles.map((h) => h.name)).toEqual([
       `request-${id}`,
@@ -548,6 +717,62 @@ describe("@puddleworks/capture/requests", () => {
       requestId: id,
       format: "markdown",
     });
+  });
+
+  it("writes the outcome spec to a file for a factory, inside the repository or by full path", async () => {
+    const root = await Deno.makeTempDir();
+    const repo = `${root}/repo`;
+    await Deno.mkdir(`${repo}/handoff`, { recursive: true });
+    try {
+      const { swamp, run } = setup({}, repo);
+      await people(run);
+      const created = await run("create_request", {
+        as: "olive@example.com",
+        title: "Stock counts",
+        description: "",
+      });
+      const id = String(swamp.data(created.dataHandles[0].name)!.id);
+      const olive = { as: "olive@example.com", id };
+      const bea = { as: "bea@example.com", id };
+      await run("submit", olive);
+      await run("join_request", bea);
+      await run("edit_specification", {
+        ...bea,
+        specification: JSON.stringify(goodSpec),
+      });
+      await run("propose", bea);
+      await run("agree", { ...olive, version: "1" });
+      const agreed = swamp.data(`request-${id}`)!.agreements as {
+        specHash: string;
+      }[];
+
+      await run("export_outcome_spec", { ...bea, out: "handoff/spec.json" });
+      const doc = JSON.parse(
+        await Deno.readTextFile(`${repo}/handoff/spec.json`),
+      );
+      expect(doc.format).toBe("puddleworks.dev/outcome-spec/v1");
+      expect(doc.agreement.specHash).toBe(agreed[0].specHash);
+      expect(doc).toEqual(swamp.data(`outcome-spec-${id}`));
+
+      await run("export_outcome_spec", {
+        ...bea,
+        format: "markdown",
+        out: `${root}/spec.md`,
+      });
+      expect(await Deno.readTextFile(`${root}/spec.md`)).toBe(
+        swamp.data(`outcome-spec-md-${id}`)!.markdown,
+      );
+
+      await expect.rejects(
+        run("export_outcome_spec", { ...bea, out: "../outside.json" }),
+        expect.objectContaining({
+          message: expect.stringContaining("outside the repository"),
+        }),
+      );
+      await expect.rejects(Deno.stat(`${root}/outside.json`));
+    } finally {
+      await Deno.remove(root, { recursive: true });
+    }
   });
 
   it("takes the app's steps as the person a swamp login is, and no one else", async () => {
@@ -1023,7 +1248,7 @@ describe("@puddleworks/capture/requests", () => {
       }),
     });
     expect(swamp.logs.at(-1)).toBe(
-      `Recorded a review of request #1 (${id}): now ready_for_agreement, version 7`,
+      `Recorded a review of request #1 (${id}): now ready_for_agreement, revision 7; spec version 1 is up for agreement`,
     );
     const after = swamp.data(`request-${id}`)! as {
       messages: { kind: string; body: string }[];
@@ -1128,7 +1353,7 @@ describe("@puddleworks/capture/requests", () => {
       expect(first.dataHandles.map((h) => h.name)).toEqual([`request-${id}`]);
       expect(swamp.data(`request-${id}`)).toMatchObject({ status: "building" });
       expect(swamp.logs.at(-1)).toBe(
-        `Recorded a build result for request #1 (${id}): now building, version 7`,
+        `Recorded a build result for request #1 (${id}): now building, revision 7`,
       );
       await run("record_build_result", {
         as: "bea@example.com",
@@ -1411,7 +1636,7 @@ describe("@puddleworks/capture/requests", () => {
     await run("start_building", bea);
     expect(swamp.data(`request-${id}`)).toMatchObject({ status: "building" });
     expect(swamp.logs.at(-1)).toBe(
-      `Started building request #1 (${id}): now building, version 7`,
+      `Started building request #1 (${id}): now building, revision 7`,
     );
     await expect.rejects(
       run("start_building", bea),
@@ -1743,8 +1968,9 @@ describe("arguments given as JSON text", () => {
 
 // Olive is both requester and builder, signed in as user:alice, with both
 // stand-in agents listed and named, as the Slack app names them. `next` asks
-// app_stand_in after a step and frees the request again, so each step is
-// judged on its own.
+// app_stand_in after a step, records the stand-in's turn when one is due, as
+// the stand-in workflow does, unless `answered` is false, as when its agent
+// fails, and frees the request again, so each step is judged on its own.
 async function soloOwner(globalArgs: Record<string, unknown> = {}) {
   const { swamp, run } = setup({ ...STAND_INS, ...globalArgs });
   await run("add_person", {
@@ -1768,7 +1994,7 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     await app({ step: "submit", id });
     return id;
   };
-  const next = async (step: string, id: string) => {
+  const next = async (step: string, id: string, { answered = true } = {}) => {
     const out = await run("app_stand_in", {
       principal: "user:alice",
       step,
@@ -1777,6 +2003,14 @@ async function soloOwner(globalArgs: Record<string, unknown> = {}) {
     const found = swamp.data(
       out.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!.name,
     )!;
+    if (found.due && answered) {
+      await run("record_stand_in_turn", {
+        as: found.standInAs,
+        id,
+        point: found.point,
+        turn: { messages: [{ kind: "comment", body: "Noted." }] },
+      });
+    }
     if (found.lock) {
       await run("app_stand_in_done", {
         principal: "user:alice",
@@ -1974,6 +2208,197 @@ describe("stand-in turns after the Capture app's steps", () => {
     expect(await next("catchUp", id)).toMatchObject({ due: false });
   });
 
+  it("forgets how far it followed a request once the request closes", async () => {
+    const { swamp, app, raise, next } = await soloOwner();
+    const kept = await raise("Supplier invoices");
+    const id = await raise("Stock counts");
+    for (const r of [kept, id]) await next("catchUp", r);
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({ requestId: id });
+    await app({ step: "withdraw", id, reason: "Not needed." });
+    expect(swamp.data(`request-${id}`)).toMatchObject({ status: "withdrawn" });
+    expect(swamp.data(`stand-in-seen-${id}`)).toBe(undefined);
+    // Another request's record stays.
+    expect(swamp.data(`stand-in-seen-${kept}`)).toMatchObject({
+      requestId: kept,
+    });
+  });
+
+  it("forgets how far it followed a request while stand-ins are off, so they start fresh", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    const id = await raise("Stock counts");
+    await app({
+      step: "editSpecification",
+      id,
+      specification: JSON.stringify(goodSpec),
+    });
+    await app({ step: "propose", id });
+    await app({ step: "agree", id, version: 1 });
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({ requestId: id });
+
+    // Stand-ins off, then a failed router test recorded elsewhere.
+    const off = setup({ standInAgent: "" }, undefined, swamp);
+    const agreed = swamp.data(`request-${id}`)!;
+    await run("record_build_result", {
+      as: "olive@example.com",
+      result: JSON.stringify(releasingResult({
+        source: {
+          url: `http://127.0.0.1:3002/requests/${id}`,
+          version: 1,
+          specHash: (agreed.agreements as { specHash: string }[])[0].specHash,
+        },
+      })),
+    });
+    await run("record_router_test", {
+      as: "olive@example.com",
+      id,
+      version: "2026.10.23.1",
+      results: [{
+        phrase: "what should I order this week",
+        outcome: "not-answered",
+      }],
+    });
+    // The app's catch-up finds it moved on; with stand-ins off it only
+    // forgets the request, and brings in no one.
+    const caught = await off.run("app_stand_in", {
+      principal: "user:alice",
+      step: "catchUp",
+      id,
+    });
+    expect(swamp.data(`stand-in-seen-${id}`)).toBe(undefined);
+    expect(
+      swamp.data(
+        caught.dataHandles.find((h) => h.name.startsWith("stand-in-next-"))!
+          .name,
+      ),
+    ).toMatchObject({ due: false });
+
+    // Back on, the first look only notes where the request is: what happened
+    // while they were off brings in no turn.
+    expect(await next("catchUp", id)).toMatchObject({ due: false });
+    expect(swamp.data(`stand-in-seen-${id}`)).toMatchObject({
+      requestId: id,
+      routerTests: 1,
+    });
+  });
+
+  it("says how to set up a stand-in or a reviewer when one is missing", async () => {
+    const { run, raise } = await soloOwner();
+    const id = await raise("Stock counts");
+    // Someone not in the people list, as with the README's example address.
+    await expect.rejects(
+      run("stand_in_prompt", { as: "nobody-agent@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "add_person with standIn=builder or standIn=requester",
+        ),
+      }),
+    );
+    // A person who isn't a stand-in agent.
+    await expect.rejects(
+      run("stand_in_prompt", { as: "olive@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "Olive Owner isn't a stand-in agent. Add one with add_person with standIn=builder or standIn=requester",
+        ),
+      }),
+    );
+    // The outcome owner can't review their own request.
+    await expect.rejects(
+      run("review_prompt", { as: "olive@example.com", id }),
+      expect.objectContaining({
+        message: expect.stringContaining(
+          "invite them with invite and role=reviewer",
+        ),
+      }),
+    );
+  });
+
+  it("runs a request's catch-up only for its owner, though others can see it", async () => {
+    const { swamp, run, raise } = await soloOwner();
+    await run("add_person", {
+      email: "bea@example.com",
+      name: "Bea Builder",
+      builder: "true",
+      principal: "user:bea",
+    });
+    const id = await raise("Stock counts");
+    const written = swamp.written.length;
+    for (const method of ["app_step", "app_stand_in"] as const) {
+      await expect.rejects(
+        run(method, { principal: "user:bea", step: "catchUp", id }),
+        expect.objectContaining({
+          message: expect.stringContaining(
+            "Only Olive Owner, the request's owner, runs its catch-up.",
+          ),
+        }),
+      );
+    }
+    expect(swamp.written.length).toBe(written);
+    // Bea can still see it, and app_stand_in still answers after her steps.
+    await run("app_stand_in", { principal: "user:bea", step: "reply", id });
+  });
+
+  it("brings a catch-up's stand-in in again until its turn is recorded, as when two are due at once", async () => {
+    const { swamp, run, app, raise, next } = await soloOwner();
+    // An agreed request, first looked at by the app, then a failed router
+    // test recorded elsewhere.
+    const failedElsewhere = async (title: string) => {
+      const id = await raise(title);
+      await app({
+        step: "editSpecification",
+        id,
+        specification: JSON.stringify(goodSpec),
+      });
+      await app({ step: "propose", id });
+      await app({ step: "agree", id, version: 1 });
+      expect(await next("catchUp", id)).toMatchObject({ due: false });
+      const agreed = swamp.data(`request-${id}`)!;
+      await run("record_build_result", {
+        as: "olive@example.com",
+        result: JSON.stringify(releasingResult({
+          source: {
+            url: `http://127.0.0.1:3002/requests/${id}`,
+            version: 1,
+            specHash: (agreed.agreements as { specHash: string }[])[0]
+              .specHash,
+          },
+        })),
+      });
+      await run("record_router_test", {
+        as: "olive@example.com",
+        id,
+        version: "2026.10.23.1",
+        results: [{
+          phrase: "what should I order this week",
+          outcome: "not-answered",
+        }],
+      });
+      return id;
+    };
+    const first = await failedElsewhere("Stock counts");
+    const second = await failedElsewhere("Supplier invoices");
+    const routerTestTurn = {
+      due: true,
+      standInAs: "requester-agent@example.com",
+      point: "router_test",
+    };
+    // The app takes both catch-ups one after the other. The second turn's
+    // agent is still busy with the first, so its turn ends unrecorded.
+    expect(await next("catchUp", first)).toMatchObject(routerTestTurn);
+    expect(await next("catchUp", second, { answered: false })).toMatchObject(
+      routerTestTurn,
+    );
+    expect(await next("catchUp", first)).toMatchObject({ due: false });
+    // A later catch-up brings the second request's stand-in in again, and
+    // once its turn is recorded, not after that.
+    expect(await next("catchUp", second)).toMatchObject({
+      ...routerTestTurn,
+      id: second,
+    });
+    expect(await next("catchUp", second)).toMatchObject({ due: false });
+  });
+
   it("brings in no stand-in on instances whose settings predate standInAgent", () => {
     const old = { appUrl: "http://127.0.0.1:3002", defaultAs: "a@example.com" };
     const upgraded = model.upgrades.at(-1)!.upgradeAttributes(old);
@@ -1985,6 +2410,8 @@ describe("stand-in turns after the Capture app's steps", () => {
       requesterAgentAs: "",
       searchRegistry: true,
       search: "search",
+      // An existing desk's new requests stay recipes (#131).
+      newSpecKind: "recipe",
     });
   });
 

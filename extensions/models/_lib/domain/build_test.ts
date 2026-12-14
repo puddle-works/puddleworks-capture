@@ -197,6 +197,30 @@ describe("reading a build result", () => {
     });
   });
 
+  // The contract takes nested registry names, as the writer's copy does.
+  it("reads an extension and entry point with nested names, and refuses an empty part", () => {
+    const nested = {
+      extension: "@swamp/aws/ec2",
+      entryPointRef: "@acme/aws/ec2-amis",
+    };
+    for (const result of [buildResult(nested), releasingResult(nested)]) {
+      const parsed = parseBuildResult(result);
+      expect(parsed.ok ? [] : parsed.problems).toEqual([]);
+    }
+    expect(registryUrl("@swamp/aws/ec2")).toBe(
+      "https://swamp-club.com/extensions/@swamp/aws/ec2",
+    );
+    for (const name of ["@swamp", "@swamp/", "@swamp/aws/", "@swamp//ec2"]) {
+      const parsed = parseBuildResult(
+        releasingResult({ extension: name, entryPointRef: name }),
+      );
+      const problems = parsed.ok ? [] : parsed.problems.join(" ");
+      expect(parsed.ok).toBe(false);
+      expect(String(problems)).toContain("extension");
+      expect(String(problems)).toContain("entryPointRef");
+    }
+  });
+
   it("takes only https links, since the page links to them", () => {
     const parsed = parseBuildResult(
       buildResult({ pullRequest: "javascript:alert(1)" }),

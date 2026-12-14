@@ -51,9 +51,11 @@ import {
   PRINCIPAL_PATTERN,
   releaseProblems,
   REQUEST_STATUSES,
+  requireSameRecorder,
   REVIEW_VERDICTS,
   ROLES,
   ROUTER_TEST_OUTCOMES,
+  SPEC_KINDS,
   SpecificationContentSchema,
   STAND_IN_ROLES,
   StandInTurnSchema,
@@ -91,6 +93,9 @@ export const GlobalArgsSchema = z.object({
   ),
   searchRegistry: z.boolean().default(true).describe(
     "Ask Search (@puddleworks/search) about every new request, adding what it finds to the request's candidate extensions, with each one's adoption barriers and a reuse, smoosh or create hint. false: Search isn't asked.",
+  ),
+  newSpecKind: z.enum(SPEC_KINDS).default("recipe").describe(
+    "The kind of spec a new request starts with. recipe: the phrases puddlerouter answers, as before. app: released on its acceptance criteria, with no recipe, for a tracker without puddlerouter. A request raised with a phrase starts as a recipe either way, and existing specs keep their kind.",
   ),
   search: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/)
     .default("search").describe(
@@ -199,6 +204,7 @@ async function run(
     clock: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
+    newSpecKind: globalArgs.newSpecKind,
     ...(globalArgs.searchRegistry && {
       search: (text: string, ref: string, at: string) =>
         askSearch(
@@ -278,14 +284,21 @@ function change<A extends { as?: string; id: string }>(
           store,
         );
         const stored = "stored" in out ? out.stored : out;
+        // The revision counts every change to the request; agree takes the
+        // spec's version, so the line names the one up for agreement (#124).
+        const proposed = stored.request.specifications.find((s) =>
+          s.status === "proposed"
+        );
         context.logger.info(
-          "{done} request #{number} ({id}): now {status}, version {version}",
+          "{done} request #{number} ({id}): now {status}, revision {revision}" +
+            (proposed ? "; spec version {spec} is up for agreement" : ""),
           {
             done,
             number: stored.number,
             id: stored.request.id,
             status: stored.request.status,
-            version: stored.version,
+            revision: stored.version,
+            spec: proposed?.version,
           },
         );
       }),
@@ -295,7 +308,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.06.2",
+  version: "2026.12.12.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -469,6 +482,26 @@ export const model = {
         "record_usage and usage data: the model tokens each run spent on a request; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "A stand-in turn now stops at the lower of standInTurnMinutes and the agent behavior's own wallTimeoutMs, so an agent set lower than Capture's limit stops sooner. " +
+        "record_usage run by hand with no tokens now records nothing and says so, where it used to be refused. " +
+        "Also: export_outcome_spec out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
+        "No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.12.1",
+      description:
+        "Adds newSpecKind, default recipe, so new requests start as they did; set it to app and a new request starts as a general spec, proposed on its acceptance criteria with no recipe. Existing settings are kept and nothing stored is read differently. " +
+        "Also: record_delivery, so with no factory a builder records the version delivered and the outcome owner's acceptance test releases it, each version label used once per request. " +
+        "With no Search behavior, registrySearch records setUp false (still ok false), the page leaves the registry out and the log says Search isn't set up. " +
+        "record_usage now refuses tokens with no counts, and a replacement by anyone but whoever recorded it; usage records are tied to their run. " +
+        "Only a request's owner runs its catch-up. stand-in-seen records are deleted when a request closes, and by app_stand_in while standInAgent is blank. " +
+        "Clearer setup messages.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
   ],
   resources: {
     request: {
@@ -532,7 +565,7 @@ export const model = {
     },
     standInSeen: {
       description:
-        "How far the Capture app has followed a request, as the Slack app's thread record does: its status and router test count when last looked at, so a revision or failed router test recorded elsewhere brings in one stand-in turn (stand-in-seen-<id>).",
+        "How far the Capture app has followed a request, as the Slack app's thread record does: its status and router test count when last looked at, so a revision or failed router test recorded elsewhere brings in one stand-in turn (stand-in-seen-<id>). Removed when the request closes, and by app_stand_in while standInAgent is blank.",
       schema: z.object({
         requestId: z.string(),
         status: z.string(),
@@ -543,13 +576,18 @@ export const model = {
     },
     standInLock: {
       description:
-        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). The claim lapses at until: the turn's timeout plus 5 minutes. One saved without until lapses after 30 minutes.",
+        "Whether a stand-in's turn brought in by the Capture app holds a request, so only one runs at a time, as in Slack (stand-in-lock-<id>). The claim lapses at until: the turn's timeout plus 5 minutes. One saved without until lapses after 30 minutes. seen, on a turn that answers a change recorded elsewhere, is what record_stand_in_turn notes in stand-in-seen-<id> once the turn is recorded.",
       schema: z.object({
         requestId: z.string(),
         held: z.boolean(),
         claim: z.string(),
         since: z.string(),
         until: z.string().optional(),
+        seen: z.object({
+          requestId: z.string(),
+          status: z.string(),
+          routerTests: z.number().int(),
+        }).optional(),
       }),
       lifetime: "1d",
       garbageCollection: 2,
@@ -838,12 +876,18 @@ export const model = {
           );
           const search = created ? stored.request.registrySearch : undefined;
           if (search) {
+            // Worded as the request page words it.
             context.logger.info(
               search.hint
                 ? "Search for {query}: {suggestion}. {reason}"
-                : "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for.",
+                : search.setUp === false
+                ? "Search isn't set up: there is no {behavior} behavior here, so it wasn't asked. Set searchRegistry to false to stop asking."
+                : search.ok
+                ? "Search for {query} found nothing to go on: it failed, isn't installed, or there were no words to search for."
+                : "Search couldn't be asked or couldn't search for {query}: it isn't installed, failed, took too long, or there were no words to search for.",
               {
                 query: JSON.stringify(search.query),
+                behavior: context.globalArgs.search,
                 suggestion: search.hint?.suggestion ?? "",
                 reason: search.hint?.reason ?? "",
               },
@@ -973,7 +1017,7 @@ export const model = {
       "Agreed to",
       withId.extend({
         version: z.coerce.number().int().min(1).describe(
-          "The version being agreed to.",
+          "The specification version being agreed to, as propose names it (spec version N is up for agreement); not the request's revision.",
         ),
       }),
       async (s, who, a, context, store) => {
@@ -1060,7 +1104,7 @@ export const model = {
       "Recorded an acceptance test of",
       withId.extend({
         version: z.string().trim().min(1).max(100).describe(
-          "The extension version you tried.",
+          "The version you tried: the one the build published, or the one recorded with record_delivery.",
         ),
         results: jsonOr(
           z.array(z.object({
@@ -1092,6 +1136,30 @@ export const model = {
         }
         return stored;
       },
+    ),
+    record_delivery: change(
+      "With no factory, record the version of an agreed general (app) spec you delivered, so the outcome owner can try it: a version label, with an optional link and note. Builders can, and the outcome owner when the people list marks them a builder. It moves the request to building, and the outcome owner's record_acceptance_test of that version releases it. A recipe spec is refused: record a build result for it.",
+      "Recorded a delivery of",
+      withId.extend({
+        version: z.string().trim().min(1).max(100).describe(
+          "What was delivered, as the outcome owner will name it when testing, such as 1.4 or 2026-12-12.",
+        ),
+        link: z.preprocess(
+          (v) => (v === "" ? undefined : v),
+          z.url({ protocol: /^https$/ }).max(2_000).optional(),
+        ).describe(
+          "Where to see it, such as a pull request or the deployed page: an https link. Optional.",
+        ),
+        note: reason(
+          "Anything the outcome owner should know before trying it.",
+        ),
+      }),
+      (s, who, a) =>
+        s.recordDelivery(who, a.id, {
+          version: a.version,
+          ...(a.link && { link: a.link }),
+          note: a.note,
+        }),
     ),
     withdraw: change(
       "Withdraw a request. Only its outcome owner can.",
@@ -1232,7 +1300,7 @@ export const model = {
           ...(a.outcomeSpec !== undefined && {
             outcomeSpec: await readJsonInput(a.outcomeSpec, {
               repoDir: context.repoDir,
-              fetch: (url) => globalThis.fetch(url),
+              fetch: (url, init) => globalThis.fetch(url, init),
             }, "outcome spec"),
           }),
           ...(a.basedOnVersion !== undefined &&
@@ -1242,21 +1310,30 @@ export const model = {
 
     record_usage: {
       description:
-        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. Give them one way: model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). The same source and ref again replaces the record. Anyone who can read the request may, and a stand-in agent for its own turn. The request itself doesn't change.",
+        "Record the model tokens one run spent on a request, as usage-<id>-<key>, so the request page shows them and the list a daily total. " +
+        "Give them one way: " +
+        "model and tokens (a cli-agent invocation's), models (a list of { model, input, output, cacheRead, cacheWrite }), or ampUsage (the text of amp threads usage --details with --start and --end). " +
+        "With none of them, as from an agent that reports no tokens, it records nothing and says so. " +
+        "The same source and ref again replaces the record; only whoever recorded it may. " +
+        "Tokens with none of input, output, cacheRead or cacheWrite are refused. " +
+        "Anyone who can read the request may record, and a stand-in agent for its own turn: on a request it is on, or one where the rule gives it a turn now. " +
+        "The request itself doesn't change.",
       arguments: withId.extend({
         source: z.string().describe(
           "What ran the model, in lower case: amp, cli-agent, or another such as dredge.",
         ),
-        ref: z.string().describe(
-          "The run, unique within the source: a cli-agent invocationId, or for Amp the thread and the start of the window, such as T-…@2026-12-06T09:00:00Z.",
+        ref: z.string().nullable().optional().describe(
+          "The run, unique within the source: a cli-agent invocationId, or for Amp the thread and the start of the window, such as T-…@2026-12-06T09:00:00Z. Needed with tokens; a workflow passes null when its agent reported none.",
         ),
         purpose: z.string().optional().describe(
           "What the run was for, such as builder stand-in turn or spec review.",
         ),
-        model: z.string().optional().describe(
+        model: z.string().nullable().optional().describe(
           "The model, with tokens: as a cli-agent invocation names it.",
         ),
-        tokens: jsonOr(z.unknown()).optional().describe(
+        // Token counts, not secrets: marking them sensitive would vault the counts the page shows.
+        // swamp-quality-ignore credentials-sensitive-field
+        tokens: jsonOr(z.unknown()).nullable().optional().describe(
           "A cli-agent invocation's tokens: { input, output, cacheRead, cacheWrite }, input counting cache reads.",
         ),
         models: jsonOr(z.unknown()).optional().describe(
@@ -1265,7 +1342,7 @@ export const model = {
         ampUsage: z.string().optional().describe(
           "The text amp threads usage <thread> --details --start … --end … printed for the time spent on this request.",
         ),
-        startedAt: z.string().optional().describe(
+        startedAt: z.string().nullable().optional().describe(
           "When the run began (ISO 8601). Taken from ampUsage's scope when left out.",
         ),
         spentAt: z.string().optional().describe(
@@ -1277,21 +1354,31 @@ export const model = {
         context: CaptureContext,
       ) =>
         run(context, async (services, store) => {
-          const { as: _, id: ref, ...report } = args;
+          // A workflow passes null for what its agent's output leaves out.
+          const { as: _, id: ref, ...given } = args;
+          const report = Object.fromEntries(
+            Object.entries(given).filter(([, v]) => v !== null),
+          );
           const { stored, record } = await services.usage(
             actingAs(args, context),
             ref,
             report as never,
           );
+          if (record === null) {
+            context.logger.info(
+              "The run reported no tokens, so nothing was recorded on request #{number} ({id})",
+              {
+                number: stored.number,
+                id: stored.request.id,
+              },
+            );
+            return;
+          }
           const key = (await sha256(`${record.source}\n${record.ref}`))
             .slice(0, 16);
-          store.add(
-            await context.writeResource(
-              "usage",
-              `usage-${record.requestId}-${key}`,
-              { ...record },
-            ),
-          );
+          const name = `usage-${record.requestId}-${key}`;
+          requireSameRecorder(await context.readResource(name), record);
+          store.add(await context.writeResource("usage", name, { ...record }));
           context.logger.info(
             "Recorded {tokens} tokens from {source} {ref} on request #{number} ({id})",
             {
@@ -1365,7 +1452,7 @@ export const model = {
         }),
     },
     record_stand_in_turn: change(
-      "Record a stand-in agent's turn: its comments and questions, and the builder agent's draft, proposal or revision. It joins the request first if it isn't on it. Refused unless the rule gives it the turn, as for stand_in_prompt. It can never agree, ask for changes, resolve questions, record builds or router tests, withdraw, or close a duplicate.",
+      "Record a stand-in agent's turn: its comments and questions, and the builder agent's draft, proposal or revision. It joins the request first if it isn't on it. Refused unless the rule gives it the turn, as for stand_in_prompt. It can never agree, ask for changes, resolve questions, record builds or router tests, withdraw, or close a duplicate. On a turn the Capture app brought in for a change recorded elsewhere, it also notes that change as seen (stand-in-seen-<id>).",
       "Recorded a stand-in turn on",
       withId.extend({
         point: point.describe(
@@ -1375,7 +1462,25 @@ export const model = {
           "{ messages: [{ kind: comment | question, body }], specification?, propose?, revisionReason? }, as an object or JSON text.",
         ),
       }),
-      (s, who, a) => s.recordStandInTurn(who, a.id, a.turn, a.point),
+      async (s, who, a, context, store) => {
+        const stored = await s.recordStandInTurn(who, a.id, a.turn, a.point);
+        // A turn the Capture app brought in for a change recorded elsewhere
+        // has answered it: the app notes the change as seen only now (#71).
+        const name = `stand-in-lock-${stored.request.id}`;
+        const held = await context.readResource(name);
+        if (held?.seen && lockHeld(held, new Date())) {
+          store.add(
+            await context.writeResource(
+              "standInSeen",
+              `stand-in-seen-${stored.request.id}`,
+              held.seen as Record<string, unknown>,
+            ),
+          );
+          const { seen: _seen, ...rest } = held;
+          store.add(await context.writeResource("standInLock", name, rest));
+        }
+        return stored;
+      },
     ),
     record_review: change(
       "Record a review of the specification up for agreement: each finding becomes a question, the verdict a decision, and a major revision or not_safe asks for changes. Only a reviewer on the request can.",
@@ -1401,10 +1506,13 @@ export const model = {
 
     export_outcome_spec: {
       description:
-        "Export an agreed request again as outcome-spec/v1 (or Markdown). Agreeing already wrote the outcome spec; this records another export and leaves the request agreed.",
+        "Export an agreed request again as outcome-spec/v1 (or Markdown). Agreeing already wrote the outcome spec; this records another export and leaves the request agreed. With `out`, it also writes the document to that file, for a factory to read.",
       arguments: withId.extend({
         format: z.enum(EXPORT_FORMATS).default("outcome-spec/v1+json").describe(
           "The document's format.",
+        ),
+        out: z.string().min(1).optional().describe(
+          "A file to write the document to as well: a path relative to the repository, or in full. A file already there is replaced.",
         ),
       }),
       execute: (
@@ -1412,15 +1520,36 @@ export const model = {
           as?: string;
           id: string;
           format: (typeof EXPORT_FORMATS)[number];
+          out?: string;
         },
         context: CaptureContext,
       ) =>
         run(context, async (services, store) => {
+          // Checked first, so a refused path exports nothing.
+          if (
+            args.out && !args.out.startsWith("/") &&
+            args.out.split(/[\\/]/).includes("..")
+          ) {
+            throw new DomainError(
+              "invalid_input",
+              `${args.out} is outside the repository. Give a path in it, or a full path.`,
+            );
+          }
           const { stored, document } = await services.export(
             actingAs(args, context),
             args.id,
             args.format,
           );
+          if (args.out) {
+            await Deno.writeTextFile(
+              args.out.startsWith("/")
+                ? args.out
+                : `${context.repoDir}/${args.out}`,
+              typeof document === "string"
+                ? document
+                : `${JSON.stringify(document, null, 2)}\n`,
+            );
+          }
           // Named by id, as args.id may be the request's number.
           const { id, updatedAt: exportedAt } = stored.request;
           store.add(
@@ -1446,6 +1575,9 @@ export const model = {
             id,
             format: args.format,
           });
+          if (args.out) {
+            context.logger.info("Wrote it to {out}", { out: args.out });
+          }
         }),
     },
 
@@ -1468,7 +1600,7 @@ export const model = {
         run(context, async (services, store) => {
           const raw = await readJsonInput(args.result, {
             repoDir: context.repoDir,
-            fetch: (url) => globalThis.fetch(url),
+            fetch: (url, init) => globalThis.fetch(url, init),
           });
           const stored = await services.recordBuildResult(
             actingAs(args, context),
@@ -1479,7 +1611,7 @@ export const model = {
           if (!store.wrote(stored.request.id)) await store.saveRequest(stored);
           const { request } = stored;
           context.logger.info(
-            "Recorded a build result for request #{number} ({id}): now {status}, version {version}",
+            "Recorded a build result for request #{number} ({id}): now {status}, revision {version}",
             {
               number: stored.number,
               id: request.id,
@@ -1540,6 +1672,12 @@ export const model = {
         idempotencyKey: z.string().max(200).default("").describe(
           "raise: the same key from the same person gives the same request.",
         ),
+        testVersion: z.string().max(100).default("").describe(
+          "recordRouterTest and recordAcceptanceTest: the version tried.",
+        ),
+        results: z.string().max(200_000).default("").describe(
+          "recordRouterTest and recordAcceptanceTest: one entry per line, as JSON text.",
+        ),
       }),
       execute: async (
         args: AppStepInput & { principal: string; nonce: string },
@@ -1550,7 +1688,7 @@ export const model = {
           const person = await services.signedIn(args.principal);
           // catchUp takes no step: app_stand_in looks for changes made elsewhere.
           if (args.step === "catchUp") {
-            await services.get(person.email, args.id);
+            await services.catchUp(person, args.id);
             return;
           }
           if (args.step !== "whoami") {
@@ -1593,9 +1731,9 @@ export const model = {
     app_stand_in: {
       description:
         "After a step taken in the Capture app, say whether a stand-in agent takes its turn, as the Slack app would bring one in: " +
-        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp) a revision or failed router test recorded elsewhere since the app last looked, " +
+        "on an open request one person holds both roles of, after a reply, submitting, asking for changes, editing the spec or resolving a question, or (catchUp, which only the request's owner may run) a revision or failed router test recorded elsewhere since the app last looked, " +
         "with standInAgent set and the stand-in for the role named by builderAgentAs or requesterAgentAs. " +
-        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
+        "Writes stand-in-next-<id>, and stand-in-seen-<id> while standInAgent is set; while it is blank, it removes the request's stand-in-seen-<id>, so stand-ins start fresh when turned on again, except that a change recorded elsewhere counts as seen only once record_stand_in_turn records the turn that answers it; the @puddleworks/capture-app-step workflow then runs @puddleworks/capture-stand-in when it is due. " +
         "principal must be someone in the people list.",
       arguments: z.object({
         principal: z.string().max(300).describe(
@@ -1610,6 +1748,7 @@ export const model = {
       ): Output =>
         run(context, async (services, store) => {
           const person = await services.signedIn(args.principal);
+          if (args.step === "catchUp") await services.catchUp(person, args.id);
           const { standInAgent: agent, builderAgentAs, requesterAgentAs } =
             context.globalArgs;
           const agents = {
@@ -1619,13 +1758,33 @@ export const model = {
           // As Slack's sync, after every step: a revision or failed router
           // test since the last look comes first, then the step's own point.
           let changed: DiscussionPoint | null = null;
+          // What to note as seen: now, unless a turn answers the change,
+          // when record_stand_in_turn notes it (#71).
+          let seenNow:
+            | { requestId: string; status: string; routerTests: number }
+            | null = null;
+          // With stand-ins off, forget how far the app followed the request,
+          // so they start fresh when turned on again (#74).
+          // One they can no longer see has nothing of theirs to forget.
+          if (!agent && args.id) {
+            const stored = await services.get(person.email, args.id).catch(
+              (e) => {
+                if (e instanceof DomainError) return null;
+                throw e;
+              },
+            );
+            if (stored) {
+              await context.deleteResource(
+                `stand-in-seen-${stored.request.id}`,
+              );
+            }
+          }
           if (agent && args.id) {
             const stored = await services.get(person.email, args.id);
             const { request } = stored;
-            const name = `stand-in-seen-${request.id}`;
-            const seen = await context.readResource(name) as
-              | StandInSeen
-              | null;
+            const seen = await context.readResource(
+              `stand-in-seen-${request.id}`,
+            ) as StandInSeen | null;
             if (seen || (request.status !== "draft" && !isClosed(request))) {
               changed = changedSince(seen, request);
               const now = {
@@ -1637,9 +1796,7 @@ export const model = {
                 seen?.status !== now.status ||
                 seen.routerTests !== now.routerTests
               ) {
-                store.add(
-                  await context.writeResource("standInSeen", name, now),
-                );
+                seenNow = now;
               }
             }
           }
@@ -1672,6 +1829,19 @@ export const model = {
             }
           }
           const due = next !== null && !busy;
+          // A change a turn answers counts as seen once that turn is
+          // recorded, so one whose turn fails or can't start yet is still
+          // due at the next look.
+          const answersChange = changed !== null && next !== null;
+          if (seenNow && !answersChange) {
+            store.add(
+              await context.writeResource(
+                "standInSeen",
+                `stand-in-seen-${seenNow.requestId}`,
+                seenNow,
+              ),
+            );
+          }
           const turnTimeoutMs = context.globalArgs.standInTurnMinutes * 60_000;
           store.add(
             await context.writeResource(
@@ -1701,6 +1871,7 @@ export const model = {
                   claim: lock,
                   since: since.toISOString(),
                   until: lockUntil(since, turnTimeoutMs),
+                  ...(answersChange && seenNow ? { seen: seenNow } : {}),
                 },
               ),
             );
@@ -1749,9 +1920,11 @@ export const model = {
             );
             return;
           }
+          // A change its turn didn't answer stays unseen (#71).
+          const { seen: _seen, ...rest } = held;
           store.add(
             await context.writeResource("standInLock", name, {
-              ...held,
+              ...rest,
               held: false,
             }),
           );

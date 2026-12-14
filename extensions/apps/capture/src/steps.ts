@@ -17,38 +17,26 @@ import { can, roleOf } from "../../../models/_lib/domain/permissions.ts";
 import { latestSpecification } from "../../../models/_lib/domain/specification.ts";
 import {
   FIELDS,
+  fieldsFor,
   fieldsToSpec,
+  KIND_OPTIONS,
+  kindOf,
   specToFields,
 } from "../../../models/_lib/slack/spec_form.ts";
 import { formatTime } from "../../../models/_lib/web/page/words.ts";
+import {
+  ownerTestForm,
+  ownerTestResults,
+} from "../../../models/_lib/capture/test_form.ts";
+import {
+  BUTTON_STEPS,
+  commandOnly,
+  FORM_STEPS,
+  SURFACE_STEPS,
+} from "../../../models/_lib/capture/surface_steps.ts";
 
 /** Each step's name, its method, and whether it takes more inputs. */
-export const STEPS: Record<AllowedAction, [string, string, boolean]> = {
-  submit: ["Submit", "submit", false],
-  propose: ["Propose", "propose", false],
-  agree: ["Agree", "agree", true],
-  requestChanges: ["Ask for changes", "request_changes", false],
-  revise: ["Revise", "revise", false],
-  withdraw: ["Withdraw", "withdraw", false],
-  decline: ["Decline", "decline", true],
-  build: ["Build", "start_building", false],
-  release: ["Release", "record_build_result", true],
-  join: ["Join", "join_request", false],
-  editDetails: ["Edit details", "edit_details", true],
-  editSpecification: ["Edit spec", "edit_specification", true],
-  startBuilding: ["Start building", "start_building", false],
-  recordBuildResult: ["Record build", "record_build_result", true],
-  recordRouterTest: ["Record router test", "record_router_test", true],
-  recordAcceptanceTest: [
-    "Record acceptance test",
-    "record_acceptance_test",
-    true,
-  ],
-  export: ["Export", "export_outcome_spec", false],
-  message: ["Reply", "post_message", true],
-  invite: ["Invite", "invite", true],
-  transferOwnership: ["Transfer ownership", "transfer_ownership", true],
-};
+export const STEPS = SURFACE_STEPS;
 
 /**
  * Steps that wait on this person, for "Waiting on you": the request goes no
@@ -94,7 +82,7 @@ export function stepCommand(
   person: Person,
   action: AllowedAction,
 ): string {
-  const [, method, more] = STEPS[action];
+  const { method, inputs: more } = STEPS[action];
   // record_build_result finds the request from the result it is given.
   const id = method === "record_build_result"
     ? ""
@@ -170,26 +158,8 @@ export interface PanelState {
   flash: { text: string; error: boolean } | null;
 }
 
-/** The steps the Slack app offers as buttons; the rest stay commands. */
-const BUTTONS: readonly AllowedAction[] = [
-  "submit",
-  "propose",
-  "agree",
-  "requestChanges",
-  "withdraw",
-  "join",
-  "editSpecification",
-  "recordBuildResult",
-];
-
 /** Steps that take something typed first, so they open a form. */
-const NEEDS_INPUT = new Set([
-  "requestChanges",
-  "withdraw",
-  "editSpecification",
-  "recordBuildResult",
-  "raise",
-]);
+const NEEDS_INPUT = new Set([...FORM_STEPS, "raise"]);
 
 /** The buttons this person gets on the request, as the Slack app gives them. */
 export function offeredButtons(
@@ -198,8 +168,13 @@ export function offeredButtons(
 ): AllowedAction[] {
   const ready = readyToPropose(stored.request);
   return stepsFor(stored, person).filter((a) =>
-    BUTTONS.includes(a) && (a !== "propose" || ready)
+    BUTTON_STEPS.includes(a) && (a !== "propose" || ready)
   );
+}
+
+/** This person's steps on the request the app only names, with their commands. */
+export function namedSteps(stored: Stored, person: Person): AllowedAction[] {
+  return stepsFor(stored, person).filter(commandOnly);
 }
 
 type Send = (inputs: Record<string, string | number>, done: string) => void;
@@ -233,6 +208,7 @@ function stepForm(
   state: PanelState,
   send: Send,
   onOpen: (step: string | null) => void,
+  redraw: () => void,
 ) {
   const id = stored?.request.id ?? "";
   let fields: unknown[] = [];
@@ -273,11 +249,84 @@ function stepForm(
       }),
     ];
     read = (v) => ({ result: v("result") });
+  } else if (
+    (step === "recordRouterTest" || step === "recordAcceptanceTest") && stored
+  ) {
+    // One line per agreed phrase or criterion, as in Slack.
+    const form = ownerTestForm(stored.request);
+    label = "Record";
+    if (form) {
+      fields = [
+        field(state, "test.version", "Version tried", {
+          initial: form.version,
+          multiline: false,
+          required: true,
+        }),
+        ...form.lines.map((line, i) =>
+          h(
+            "fieldset",
+            { class: "app-test-line", key: `test.${i}` },
+            h("legend", null, line.text),
+            h(
+              "select",
+              {
+                name: `test.outcome.${i}`,
+                value: state.drafts[`test.outcome.${i}`] ?? "",
+                required: true,
+                "aria-label": `Outcome: ${line.text}`,
+              },
+              h("option", { value: "" }, "Choose an outcome"),
+              form.outcomes.map((o) =>
+                h("option", { key: o.value, value: o.value }, o.label)
+              ),
+            ),
+            h("input", {
+              name: `test.note.${i}`,
+              value: state.drafts[`test.note.${i}`] ?? "",
+              placeholder: "Note, if any",
+              "aria-label": `Note: ${line.text}`,
+            }),
+          )
+        ),
+      ];
+      read = (v) => ({
+        testVersion: v("test.version").trim(),
+        results: JSON.stringify(ownerTestResults(
+          form,
+          form.lines.map((_, i) => ({
+            outcome: v(`test.outcome.${i}`),
+            note: v(`test.note.${i}`),
+          })),
+        )),
+      });
+    }
   } else if (step === "editSpecification" && stored) {
     const content = latestSpecification(stored.request)?.content;
     const values = specToFields(content);
+    const kind = state.drafts["spec.kind"] ?? kindOf(content);
     fields = [
-      ...FIELDS.map((f) =>
+      h(
+        "label",
+        { class: "app-field", key: "spec.kind" },
+        h("span", null, "Kind"),
+        h(
+          "select",
+          {
+            name: "spec.kind",
+            value: kind,
+            // An app has no recipe fields, so the form is drawn again.
+            onChange: (e: Event) => {
+              state.drafts["spec.kind"] =
+                (e.currentTarget as HTMLSelectElement).value;
+              redraw();
+            },
+          },
+          KIND_OPTIONS.map((o) =>
+            h("option", { key: o.value, value: o.value }, o.label)
+          ),
+        ),
+      ),
+      ...fieldsFor(kind).map((f) =>
         field(state, `spec.${f.id}`, f.label, {
           initial: values[f.id],
           multiline: f.multiline ?? false,
@@ -306,6 +355,7 @@ function stepForm(
         fieldsToSpec(
           Object.fromEntries(FIELDS.map((f) => [f.id, v(`spec.${f.id}`)])),
           v("spec.effects"),
+          v("spec.kind"),
         ),
       ),
     });
@@ -321,7 +371,7 @@ function stepForm(
         const v = (name: string) => String(data.get(name) ?? "");
         const name = step === "raise"
           ? "Raised"
-          : STEPS[step as AllowedAction][0];
+          : STEPS[step as AllowedAction].label;
         send({ step, id, ...read(v) }, `${name}: done.`);
       },
     },
@@ -346,6 +396,7 @@ function actionsFor(
   state: PanelState,
   send: Send,
   onOpen: (step: string | null) => void,
+  redraw: () => void,
 ) {
   const { request } = stored;
   const id = request.id;
@@ -376,13 +427,13 @@ function actionsFor(
         onClick: () =>
           NEEDS_INPUT.has(a) ? onOpen(state.open === a ? null : a) : send(
             a === "agree" ? { step: a, id, version: shown } : { step: a, id },
-            `${STEPS[a][0]}: done.`,
+            `${STEPS[a].label}: done.`,
           ),
       },
-      a === "agree" ? `Agree to version ${shown}` : STEPS[a][0],
+      a === "agree" ? `Agree to version ${shown}` : STEPS[a].label,
     )
   );
-  const others = allowed.filter((a) => !BUTTONS.includes(a) && a !== "message");
+  const others = namedSteps(stored, person);
   return h(
     Fragment,
     null,
@@ -391,7 +442,7 @@ function actionsFor(
       : questions.length === 0 &&
         h("p", { class: "empty" }, "Nothing for you to do on this request."),
     state.open && NEEDS_INPUT.has(state.open) && state.open !== "raise" &&
-      stepForm(state.open, stored, state, send, onOpen),
+      stepForm(state.open, stored, state, send, onOpen, redraw),
     questions.length > 0 &&
       h(
         "ul",
@@ -440,7 +491,7 @@ function actionsFor(
         "p",
         { class: "app-more" },
         "Also yours, from the command line: ",
-        others.map((a) => STEPS[a][0]).join(", "),
+        others.map((a) => STEPS[a].label).join(", "),
         ".",
       ),
   );
@@ -460,6 +511,8 @@ export function StepsPanel(props: {
   state: PanelState;
   send: Send;
   onOpen: (step: string | null) => void;
+  /** Draws the panel again, after a choice that changes a form's fields. */
+  redraw: () => void;
 }) {
   const { behavior, requests, people, current, acting, state } = props;
   const signedIn = acting.kind === "signedIn" ? acting.person : null;
@@ -536,7 +589,14 @@ export function StepsPanel(props: {
       { class: "my-steps" },
       h("h2", null, "Your steps"),
       signedIn
-        ? actionsFor(current, viewer, state, props.send, props.onOpen)
+        ? actionsFor(
+          current,
+          viewer,
+          state,
+          props.send,
+          props.onOpen,
+          props.redraw,
+        )
         : stepsFor(current, viewer).length === 0
         ? h("p", { class: "empty" }, "Nothing for you to do on this request.")
         : h(
@@ -546,7 +606,7 @@ export function StepsPanel(props: {
             h(
               "li",
               { key: a },
-              h("strong", null, STEPS[a][0]),
+              h("strong", null, STEPS[a].label),
               " ",
               h("code", null, stepCommand(behavior, current, viewer, a)),
             )
@@ -564,7 +624,14 @@ export function StepsPanel(props: {
       "div",
       { class: "my-steps" },
       signedIn && state.open === "raise" &&
-        stepForm("raise", null, state, props.send, props.onOpen),
+        stepForm(
+          "raise",
+          null,
+          state,
+          props.send,
+          props.onOpen,
+          props.redraw,
+        ),
       h("h2", null, "Waiting on you"),
       waiting.length === 0
         ? h("p", { class: "empty" }, "Nothing is waiting on you.")
@@ -577,7 +644,7 @@ export function StepsPanel(props: {
               { key: w.s.request.id },
               h("a", { href: href(w.s) }, label(w.s)),
               ": ",
-              w.moves.map((a) => STEPS[a][0]).join(", "),
+              w.moves.map((a) => STEPS[a].label).join(", "),
             )
           ),
         ),

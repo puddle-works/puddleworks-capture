@@ -70,9 +70,14 @@ Those are what decide whether a build is done.
 - **One method moves them: `record_build_result`.** The `build` and `release`
   transitions are taken only by recording a result, never asked for alone. The
   outcome owner or a builder may record one.
-- **The result says which request it is for.** Its `source.url` must be
-  `<appUrl>/requests/<id>`, and its `source.version` and `source.specHash` must
-  be the agreed version's. A result built from anything else is refused.
+- **The result says which request it is for.** Its `source.url` is the request's
+  page, `<appUrl>/requests/<id>`, and its `source.version` and `source.specHash`
+  must be the agreed version's. A result built from anything else is refused.
+  Since 9 Dec 2026 (#85) the request is the id in the last `/requests/<id>` of
+  that URL, whatever comes before it: `appUrl` can change after agreement, and a
+  factory may rewrite the host (lower case, no default port). The version and
+  spec hash, not the address, show what it was built from. Slack, the Capture
+  app and the method use the same rule.
 - **The latest build stands.** The one with the latest `builtAt` for the agreed
   version decides the status, whatever order results come in. The same result
   twice changes nothing.

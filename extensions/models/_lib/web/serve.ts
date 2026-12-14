@@ -59,7 +59,8 @@ export async function serveViewer(
       port: 0,
       assets,
       overview: () => source.overview(),
-      request: (id) => source.request(id),
+      // Each page reads its request's own usage, all of it.
+      request: (id) => source.readRequest(id),
       events: {
         subscribe(listener) {
           listeners.add(listener);

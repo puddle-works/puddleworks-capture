@@ -140,6 +140,39 @@ describe("usage", () => {
     expect(record.spentAt).toBe(AT);
   });
 
+  it("refuses tokens with none of the four counts, rather than record a run of zero", () => {
+    // cli-agent sends tokens only with its counts; total alone isn't one.
+    for (const tokens of [{}, { total: 2_550, reasoning: 40 }]) {
+      expect(() =>
+        usageRecord(
+          report({ source: "cli-agent", model: "sonnet", tokens }),
+          "r-1",
+          { userId: "u-1", name: "Olive" },
+          AT,
+        )
+      ).toThrowError(
+        expect.objectContaining({
+          message: expect.stringContaining("none of input, output"),
+        }),
+      );
+    }
+    // One count is enough; the others count as 0 or unsaid.
+    expect(
+      usageRecord(
+        report({ source: "cli-agent", model: "sonnet", tokens: { output: 7 } }),
+        "r-1",
+        { userId: "u-1", name: "Olive" },
+        AT,
+      ).models,
+    ).toEqual([{
+      model: "sonnet",
+      input: 0,
+      output: 7,
+      cacheRead: null,
+      cacheWrite: null,
+    }]);
+  });
+
   it("wants the tokens one way only", () => {
     expect(() =>
       usageRecord(

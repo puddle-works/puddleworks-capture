@@ -19,6 +19,7 @@ import {
   requireStandInTurn,
   resolveQuestion,
   reviseSpecification,
+  standInPrompt,
   startBuilding,
   submit,
   withdraw,
@@ -293,6 +294,33 @@ describe("stand-in agents", () => {
     expect(r.messages.at(-1)?.body).toContain("I couldn't propose it");
   });
 
+  // A published recipe's empty answer must be the agreed whenEmpty word for
+  // word, so both stand-ins treat it as the words shown, not a description.
+  it("tells both stand-ins whenEmpty is the words shown, word for word", () => {
+    for (const role of ["builder", "requester"] as const) {
+      const prompt = standInPrompt(
+        createRequest(
+          { id: "r-1", title: "Stock counts", initialDescription: "" },
+          builder,
+          T0,
+        ),
+        {
+          userId: `u-${role}-agent`,
+          name: `The ${role} agent`,
+          email: `${role}-agent@example.com`,
+          isBuilder: role === "builder",
+          standIn: role,
+        },
+        "recipe",
+        [],
+      );
+      expect(prompt).toContain(
+        "whenEmpty is the words the recipe shows when there is nothing to show, written exactly as they will appear",
+      );
+      expect(prompt.includes("say something useful")).toBe(false);
+    }
+  });
+
   it("can't be handed a request, invited, or join on its own", () => {
     expect(
       refused(() =>
@@ -325,5 +353,29 @@ describe("stand-in agents", () => {
         )
       ),
     ).toBe("not_allowed");
+  });
+});
+
+describe("the builder agent's prompt", () => {
+  it("keeps an extension to build on out of the spec, in the extensions to start from", () => {
+    const prompt = standInPrompt(
+      soloDiscussing(),
+      builderAgent,
+      "clarify",
+      [],
+    );
+    expect(prompt).toMatch(
+      /Name an extension, package, library or SDK to build on only in recipe\.candidateExtensions, as a hint for the reuse check: no other field names one/,
+    );
+    expect(prompt).toMatch(
+      /When the request says to build on one \("should build on X"\), keep the need behind it in the specification and put X in candidateExtensions/,
+    );
+    expect(prompt).toMatch(
+      /Only when the requester truly must have it, such as a platform rule, does it go in constraints, with the reason/,
+    );
+    // The requester agent challenges it instead.
+    expect(
+      standInPrompt(soloDiscussing(), requesterAgent, "clarify", []),
+    ).toMatch(/an extension, package or library to build on/);
   });
 });

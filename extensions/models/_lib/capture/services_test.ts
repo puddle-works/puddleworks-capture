@@ -11,7 +11,7 @@ const OLIVE = "olive@example.com";
 const BEA = "bea@example.com";
 const CAL = "cal@example.com";
 
-async function setup() {
+async function setup(newSpecKind?: "recipe" | "app") {
   const store = new MemoryStore();
   let n = 0;
   const services = createServices({
@@ -19,6 +19,7 @@ async function setup() {
     clock: () => "2026-10-22T09:00:00.000Z",
     newId: () => `id-${++n}`,
     appUrl: "http://127.0.0.1:3002",
+    newSpecKind,
   });
   await services.addPerson({
     email: OLIVE,
@@ -300,6 +301,75 @@ describe("requests", () => {
       null,
     );
     expect(resolved.resolvedAt).toBe("2026-10-22T09:00:00.000Z");
+  });
+});
+
+describe("the kind a new spec starts as (#131)", () => {
+  // What a tracker's builder writes on the command line: no kind, no recipe.
+  const { recipe: _, ...requirements } = goodSpec;
+
+  async function proposeRequirements(newSpecKind?: "recipe" | "app") {
+    const { services } = await setup(newSpecKind);
+    const { stored } = await services.create(OLIVE, draft);
+    const id = stored.request.id;
+    await services.submit(OLIVE, id);
+    await services.join(BEA, id);
+    await services.editSpecification(BEA, id, {
+      content: requirements,
+      basedOnMessageIds: [],
+    }, null);
+    return { services, id, propose: () => services.propose(BEA, id) };
+  }
+
+  it("is a recipe unless set, so a spec with no recipe can't be proposed", async () => {
+    const { services } = await setup();
+    const { stored } = await services.create(OLIVE, draft);
+    expect(stored.request.specifications).toEqual([]);
+    const { propose } = await proposeRequirements();
+    await expect.rejects(
+      propose(),
+      expect.objectContaining({
+        message: expect.stringContaining("The recipe has no examples"),
+      }),
+    );
+  });
+
+  it("set to app, a request is proposed and agreed on its acceptance criteria alone", async () => {
+    const { services, id, propose } = await proposeRequirements("app");
+    await propose();
+    const agreed = await services.agree(OLIVE, id, 1);
+    expect(agreed.stored.request.status).toBe("agreed");
+    expect(agreed.document).toMatchObject({
+      specification: { kind: "app" },
+    });
+    expect("recipe" in agreed.stored.request.specifications[0].content)
+      .toBe(false);
+  });
+
+  it("set to app, a request raised with a phrase still starts as a recipe", async () => {
+    const { services } = await setup("app");
+    const { stored } = await services.create(OLIVE, {
+      ...draft,
+      phrase: "what should I order this week",
+    });
+    const content = stored.request.specifications[0].content;
+    expect(content.kind).toBe(undefined);
+    expect(content.recipe?.examples).toEqual([{
+      phrase: "what should I order this week",
+      answer: "",
+    }]);
+  });
+
+  it("set to app, keeps the extensions given in the recipe block", async () => {
+    const { services } = await setup("app");
+    const { stored } = await services.create(OLIVE, {
+      ...draft,
+      candidateExtensions: ["@example/stock"],
+    });
+    expect(stored.request.specifications[0].content).toMatchObject({
+      kind: "app",
+      recipe: { examples: [], candidateExtensions: ["@example/stock"] },
+    });
   });
 });
 
@@ -779,7 +849,49 @@ describe("build results", () => {
       expect.objectContaining({
         code: "invalid_input",
         message:
-          "The build result is for https://elsewhere.example/r/1, which isn't a request here: requests here are at http://127.0.0.1:3002/requests/<id>.",
+          "The build result is for https://elsewhere.example/r/1, which isn't a request page: requests here are at http://127.0.0.1:3002/requests/<id>.",
+      }),
+    );
+  });
+
+  it("finds the request from its page's last segment, whatever appUrl was or how the host is written", async () => {
+    const { store, services, id, result } = await agreed();
+    // The outcome spec was agreed at 127.0.0.1:3002; appUrl has moved since.
+    const moved = (appUrl: string) =>
+      createServices({
+        store,
+        clock: () => "2026-10-23T09:00:00.000Z",
+        newId: () => "new",
+        appUrl,
+      });
+    const served = moved("https://Capture.example.com:443");
+    expect((await served.recordBuildResult(BEA, result)).request.buildResults)
+      .toHaveLength(1);
+    // As a factory's new URL().href writes it: host lower-cased, no :443.
+    const rewritten = releasingResult({
+      ...result,
+      builtAt: "2026-10-23T10:00:00.000Z",
+      source: {
+        ...result.source,
+        url: `https://capture.example.com/requests/${id}`,
+      },
+    });
+    expect(
+      (await served.recordBuildResult(BEA, rewritten)).request.buildResults,
+    ).toHaveLength(2);
+    await expect.rejects(
+      services.recordBuildResult(BEA, {
+        ...result,
+        source: {
+          ...result.source,
+          url: "https://capture.example.com/requests/no-such-id",
+        },
+      }),
+      expect.objectContaining({
+        code: "not_found",
+        message: (await services.recordBuildResult(CAL, result).catch((e) =>
+          e
+        )).message,
       }),
     );
   });

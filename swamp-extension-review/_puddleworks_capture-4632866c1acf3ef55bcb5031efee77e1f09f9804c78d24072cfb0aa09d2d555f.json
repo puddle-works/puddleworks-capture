@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.12.1",
+  "reviewedAt": "2026-12-12T20:04:02Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). No secrets, tokens or vault reads are added. record_delivery's link must be an https URL of at most 2,000 characters (capture.ts:1149), and the page makes a delivery link clickable only when it starts with https:// (_lib/web/page/request.ts:748). Search is still run with an argument list, never a shell line (_lib/capture/search_client.ts). Usage token counts stay unmarked on purpose, with the existing swamp-quality-ignore in _lib/domain/usage.ts. No findings."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). The change log line now names the request's revision and, when a spec is proposed, the spec version up for agreement, so agree is not given the wrong number (capture.ts:293, #124). The Search log separates not set up, ok-but-empty and failed, and names the Search behavior (capture.ts:883). record_delivery logs through the shared change() wrapper like every other change. No findings."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). recordDelivery refuses in plain words when the actor isn't allowed, the status is wrong, the spec is a recipe spec, the version is blank, or the label was already used (_lib/domain/build.ts:406-474). notFound treats stderr that isn't JSON as a plain failure (_lib/capture/search_client.ts:128, 144); I checked this against the unit test only, not real swamp output. app_stand_in's stand-in-seen cleanup ignores only DomainError and rethrows anything else (capture.ts:1765-1781). usageRecord refuses a tokens object with no counts (_lib/domain/usage.ts:115). No findings."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). Full suite at d339412: deno fmt --check (153 files), deno check --frozen, deno lint (84 files) all clean; deno test 121 passed (426 steps), 0 failed, 0 ignored. The two new tests cover a different delivery under a passed label and a revision's delivery under the previous label (_lib/domain/spec_kind_test.ts:271, 292). Untested: a build result that reuses a delivery's tested label (the LOW under api-contracts), a snapshot round-trip with a delivery, and the stand-in workflow's step order (LOW, open in #138)."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). The identical delivery again returns the request unchanged (_lib/domain/build.ts:447-453); my probe confirmed it on a released request. deleteResource is documented as a no-op when the resource is missing (swamp 20261124's bundled docs), so the delete on each save of a closed request (_lib/capture/swamp_store.ts:146-147) and in app_stand_in (capture.ts:1777) is safe to repeat. LOW, open in #138, unverified: record_usage in workflows/workflow-capture-stand-in.yaml:95-116 depends only on answer, so it can run before record_turn; the stand-in check at _lib/capture/services.ts:293 uses the request's current point, so it could refuse the run's usage. Fix: make record_usage also depend on record_turn."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). The MEDIUM from 001002a is closed for record_delivery: probes at d339412 refuse a new delivery under a tested label (also with surrounding whitespace, since the label is trimmed), with a changed note, and a revision's delivery under the previous version's label; an acceptance test before any delivery is refused (invalid_state). Legitimate cases still work: the identical retry, a first delivery, a new label after a release, and a delivery with a new label after a factory build result; reusing the factory build's label is refused (_lib/domain/build.ts:458-474). A label differing only in case (V1.0 vs 1.0) is accepted as a new label but no test counts for it, since acceptanceTestFor matches exactly (build.ts:219-225), so it is not a bypass. Recording identical delivery A again after B releases on A's earlier test; the owner tested exactly that delivery and spec version, so I treat it as the documented retry exception. LOW, new, not in #138: recordBuildResult does not apply the label check, so a builder can record a build result for an app spec whose published.version reuses a delivery label the owner already passed, and the request is released with no release problems (probe P6). The same match-by-label for build result after build result already existed at 869dcd5 (acceptanceTestFor matched only by label there), so only the delivery-to-build-result path is new. Smallest fix: run the same used-label check in recordBuildResult for app specs, or count an acceptance test only when recorded after the current build record."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). The viewer reads only 8 days of usage for the list and a request's own usage when its page is read (_lib/web/source.ts:40, 122, 191), bounding a read that grew for ever. LOW, open in #138: a readRequest that finishes after a refresh can store stale usage until the next change (_lib/web/source.ts:191, extensions/apps/capture/src/main.ts:148-158). Fix: drop results from before the latest refresh. No processes or handles are left open."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). manifest.yaml lists record_delivery (line 52) and the requirements label (line 110). The overclaim from 001002a is fixed: manifest.yaml:17-19 now says a request raised with a phrase still starts as a recipe spec, which only a factory's build result can release, matching capture.ts:97. LOW, new, not in #138: README.md:149-152 says a reused label is refused 'so a test never counts for something it didn't try', and the upgrade note says 'each version label used once per request' (capture.ts:495-503), but record_build_result doesn't enforce this (see api-contracts). Fix: enforce it in recordBuildResult, or say the rule covers deliveries only."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). newSpecKind is z.enum(SPEC_KINDS).default('recipe') (capture.ts:97). record_delivery's version is trimmed and capped at 100 characters and its link is https only (capture.ts:1140-1163). Delivery is a TypeScript interface with no zod schema; only recordDelivery creates it, and snapshot import deliberately trusts the request's shape (_lib/capture/snapshot.ts:25). RegistrySearch.setUp is optional, so stored searches without it read as before, and the page hides only setUp === false (_lib/web/page/request.ts:111). No findings."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). stand-in-seen-<id> is deleted when a request closes (_lib/capture/swamp_store.ts:146-147) and by app_stand_in while standInAgent is blank (capture.ts:1777); the resource description says so (capture.ts:568). Usage records are still kept for ever by design; only the viewer's read is bounded (_lib/web/source.ts:40). No findings."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). A delivery can be created and superseded by a newer one, which takes a released request back to building; it is shown in the request view and page (_lib/capture/views.ts:128, _lib/web/page/request.ts:30, 710). Like build results, deliveries can't be edited or deleted. A delivery with a typo in its link can't be corrected under the same label and needs a new one; that is deliberate per README.md:149-152. Only whoever recorded a usage record may replace it (_lib/domain/usage.ts:150, capture.ts:1380). No findings."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). deleteResource, which swamp forbids in pre-flight checks, runs only in saveRequest and app_stand_in's execute (_lib/capture/swamp_store.ts:147, capture.ts:1777). A missing Search is detected from swamp's model_not_found code rather than a separate probe (_lib/capture/search_client.ts:128). recordDelivery checks permission, status, spec kind and label before writing anything (_lib/domain/build.ts:406-474). No findings."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). Usage records are still named usage-<requestId>-<first 16 hex of sha256(source, ref)> (capture.ts:1377-1379). The stand-in-seen delete uses the request's stored id, not raw input (capture.ts:1777, _lib/capture/swamp_store.ts:147). No new resource kinds; deliveries live inside the request resource's buildResults. No findings."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). Only a builder on the request, or the outcome owner when the people list marks them a builder, may record a delivery (_lib/domain/build.ts:406-412, _lib/domain/permissions.ts:91); reviewers, observers and stand-ins are refused, since startBuilding isn't in STAND_IN_PERMISSIONS (permissions.ts:66). allowed.ts offers it under the same rule (_lib/domain/allowed.ts:106-111). A delivery can't release a recipe spec, both at record time (build.ts:422-427) and at release (build.ts:142). Catch-up is owner-only in app_step and app_stand_in (_lib/capture/services.ts:419, capture.ts:1691, 1751), and a stand-in not on a request needs a current turn to record usage (services.ts:293). The remaining path around the owner's test is the build-result LOW under api-contracts."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release 2026.12.12.1, reviewed at d3394124e051b6395da8b200bf2f563c23b8f1b1 (diff 869dcd5..d339412). All three behaviors move to 2026.12.12.1 with identity upgradeAttributes (capture.ts:495-503, capture_slack.ts:225, capture_web.ts:194), matching manifest.yaml. newSpecKind defaults to recipe and searchRegistry still defaults to true, so existing settings behave as before; recipe specs, factory build results and router tests take the same release path, which branches only on apiVersion === DELIVERY (_lib/domain/build.ts:142). Snapshot import uses looseObject plus upgradeRequest, which keeps buildResults (_lib/capture/snapshot.ts:25, _lib/domain/lifecycle.ts:72), so a delivery should import back; I read this, I didn't run it. The upgrade-note LOW from 001002a is fixed: capture.ts:495-503 now says setUp false (still ok false) and lists the record_usage refusals and stand-in-seen deletion. Its 'each version label used once per request' overstates the rule for build results (LOW under published-surface-hygiene)."
+    }
+  ]
+}

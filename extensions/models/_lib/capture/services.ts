@@ -25,12 +25,14 @@ import {
   OutcomeSpecV1Schema,
   parseBuildResult,
   type Participant,
+  participantOf,
   type Person,
   possibleDuplicates,
   postMessage,
   propose,
   recordAcceptanceTest,
   recordBuildResult,
+  recordDelivery,
   recordExport,
   recordReview,
   recordRouterTest,
@@ -40,6 +42,7 @@ import {
   type Request,
   requestChanges,
   type RequestDetails,
+  requestIdOf,
   type RequestStatus,
   requireStandInTurn,
   resolveQuestion,
@@ -53,6 +56,7 @@ import {
   specHashInput,
   type SpecificationContent,
   SpecificationContentSchema,
+  type SpecKind,
   standInPrompt,
   type StandInRole,
   standInRole,
@@ -88,6 +92,8 @@ export interface ServiceDeps {
    * candidates join the request's own. Absent: Search isn't asked.
    */
   search?: (text: string, ref: string, at: string) => Promise<RegistrySearch>;
+  /** The kind a new request's spec starts as. Absent: recipe. */
+  newSpecKind?: SpecKind;
 }
 
 /** Statuses a builder could still join a request in. */
@@ -136,7 +142,7 @@ function newestFirst(a: Stored, b: Stored): number {
 export type Services = ReturnType<typeof createServices>;
 
 export function createServices(
-  { store, clock, newId, appUrl, search: askSearch }: ServiceDeps,
+  { store, clock, newId, appUrl, search: askSearch, newSpecKind }: ServiceDeps,
 ) {
   async function personByEmail(email: string): Promise<Person | undefined> {
     const wanted = email.trim().toLowerCase();
@@ -154,7 +160,9 @@ export function createServices(
     if (!person) {
       throw new DomainError(
         "not_found",
-        `${email} isn't in Capture's people list. Add them with add_person, then try again.`,
+        standInTurn
+          ? `${email} isn't in Capture's people list. Add a stand-in agent with add_person with standIn=builder or standIn=requester, then try again.`
+          : `${email} isn't in Capture's people list. Add them with add_person, then try again.`,
       );
     }
     if (person.standIn && !standInTurn) {
@@ -264,18 +272,35 @@ export function createServices(
     /**
      * The usage record for a run that spent tokens on a request, checked: the
      * person reporting must be able to read it. A stand-in agent reports its
-     * own turn's usage, which decides nothing, so it may report on any
-     * request. Nothing on the request changes; the caller keeps the record.
+     * own turn's usage, on a request it is on or the rule gives it a turn on
+     * now: its turn may have been refused, or not yet put on the request.
+     * Nothing on the request changes; the caller keeps the record. A report
+     * with no tokens, from an agent that reports none, has no record.
      */
     async usage(
       as: string,
       id: string,
       report: UsageReport,
-    ): Promise<{ stored: Stored; record: UsageRecord }> {
+    ): Promise<{ stored: Stored; record: UsageRecord | null }> {
       const person = await actor(as, true);
       const stored = person.standIn ? await find(id) : await load(person, id);
       if (!stored) {
         throw new DomainError("not_found", "There is no such request.");
+      }
+      if (
+        person.standIn && !participantOf(stored.request, person.userId)
+      ) {
+        requireStandInTurn(
+          stored.request,
+          await store.allPeople(),
+          person,
+          currentPoint(stored.request),
+        );
+      }
+      // A model with no tokens counts too, as cli-agent reports some providers.
+      const { tokens, models, ampUsage } = report;
+      if ([tokens, models, ampUsage].every((v) => v === undefined)) {
+        return { stored, record: null };
       }
       const parsed = UsageReportSchema.safeParse(report);
       if (!parsed.success) {
@@ -388,6 +413,27 @@ export function createServices(
     },
 
     /**
+     * The request `person` runs the Capture app's catch-up on: only its
+     * owner, the one person who holds both roles, runs it (ADR-0024).
+     */
+    async catchUp(person: Person, id: string): Promise<Stored> {
+      const stored = await load(person, id);
+      const { request } = stored;
+      if (request.outcomeOwnerId !== person.userId) {
+        const owner = (await store.allPeople()).find((p) =>
+          p.userId === request.outcomeOwnerId
+        );
+        throw new DomainError(
+          "not_allowed",
+          `Only ${
+            owner?.name ?? "the request's owner"
+          }, the request's owner, runs its catch-up.`,
+        );
+      }
+      return stored;
+    },
+
+    /**
      * Who is signed in to swamp serve as `principal`, by the people list.
      * Anyone not on it, or on it without that login, is refused.
      */
@@ -438,7 +484,11 @@ export function createServices(
         `capture:${id}`,
         at,
       );
-      const given = input.candidateExtensions ?? [];
+      // Trimmed as they will be stored, so one Search finds too isn't
+      // listed twice (#75).
+      const given = (input.candidateExtensions ?? []).map((name) =>
+        name.trim()
+      );
       // A name that can't be a candidate is left out, so nothing Search
       // answers stops the request being logged.
       const found = (search?.found ?? []).map((f) => f.name.trim())
@@ -459,6 +509,7 @@ export function createServices(
           email: person.email,
           sourceRef: idempotencyKey ?? null,
         },
+        newSpecKind,
       );
       const stored: Stored = {
         request: search ? { ...request, registrySearch: search } : request,
@@ -522,6 +573,11 @@ export function createServices(
       id: string,
       test: Parameters<typeof recordRouterTest>[2],
     ) => mutate(as, id, (r, p, at) => recordRouterTest(r, p, test, at)),
+    recordDelivery: (
+      as: string,
+      id: string,
+      delivery: Parameters<typeof recordDelivery>[2],
+    ) => mutate(as, id, (r, p, at) => recordDelivery(r, p, delivery, at)),
     recordAcceptanceTest: (
       as: string,
       id: string,
@@ -878,14 +934,12 @@ export function createServices(
           "The build result has no source, so Capture can't tell which request it was built for.",
         );
       }
-      const pages = `${appUrl}/requests/`;
-      const id = result.source.url.startsWith(pages)
-        ? result.source.url.slice(pages.length)
-        : "";
-      if (!/^[^/?#]+$/.test(id)) {
+      // A request it can't find is answered as one the person can't see.
+      const id = requestIdOf(result.source.url);
+      if (id === null) {
         throw new DomainError(
           "invalid_input",
-          `The build result is for ${result.source.url}, which isn't a request here: requests here are at ${pages}<id>.`,
+          `The build result is for ${result.source.url}, which isn't a request page: requests here are at ${appUrl}/requests/<id>.`,
         );
       }
       return await mutate(

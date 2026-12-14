@@ -5,6 +5,7 @@
 // would let them take. Every step runs a Capture method as the person
 // whose Slack email matches the people list, so Capture's rules decide.
 import {
+  type AllowedAction,
   allowedActions,
   can,
   canRead,
@@ -17,16 +18,30 @@ import {
   type Person,
   possibleDuplicates,
   readyToPropose,
+  type Request,
   roleOf,
   standInRole,
   statusWords,
 } from "../domain/index.ts";
 import { appBuildResultProblem } from "../capture/build_result_input.ts";
+import {
+  BUTTON_STEPS,
+  commandOnly,
+  FORM_STEPS,
+  SURFACE_STEPS,
+} from "../capture/surface_steps.ts";
 import type { Stored } from "../capture/ports.ts";
+import {
+  type OwnerTestForm,
+  ownerTestForm,
+  ownerTestResults,
+} from "../capture/test_form.ts";
 import type { SlackCall } from "./api.ts";
 import type { Envelope } from "./socket.ts";
 import {
+  FIELDS,
   fieldsToSpec,
+  kindOf,
   specBlocks,
   specToFields,
   tooLong,
@@ -84,32 +99,28 @@ export interface AppDeps {
   log: (message: string, props?: Record<string, unknown>) => void;
 }
 
-/** Buttons for Capture's steps, by allowedActions name. */
-const BUTTONS: Record<string, string> = {
-  submit: "Submit",
-  propose: "Propose",
-  agree: "Agree",
-  requestChanges: "Ask for changes",
-  withdraw: "Withdraw",
-  join: "Join",
-  editSpecification: "Edit spec",
-  recordBuildResult: "Record build",
-};
-
-/** Steps that take something typed first, so they open a modal. */
-const NEEDS_INPUT = new Set([
-  "requestChanges",
-  "withdraw",
-  "editSpecification",
-  "recordBuildResult",
-]);
-
 /** Status changes posted into the thread. */
 const ANNOUNCED: Record<string, string> = {
   agreed: "Agreed",
   building: "Building",
   released: "Released",
 };
+
+/** What a modal holds when it is sent, by block, then action. */
+type ModalValues = Record<
+  string,
+  Record<
+    string,
+    {
+      value?: string | null;
+      selected_option?: { value: string } | null;
+    } | undefined
+  >
+>;
+
+/** The kind chosen in the spec modal, or blank to keep the one there. */
+const chosenKind = (values: ModalValues) =>
+  values.kind?.["capture:specKind"]?.selected_option?.value ?? "";
 
 const plain = (t: string) => ({ type: "plain_text", text: t.slice(0, 150) });
 const section = (t: string) => ({
@@ -187,12 +198,14 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const { request } = stored;
     const latest = latestSpecification(request);
     const ready = readyToPropose(request);
-    const allowed = allowedActions(request, person).filter((a) =>
-      a in BUTTONS && (a !== "propose" || ready)
+    const steps = allowedActions(request, person);
+    const allowed = steps.filter((a) =>
+      BUTTON_STEPS.includes(a) && (a !== "propose" || ready)
     );
+    const named = steps.filter(commandOnly);
     const elements = allowed.map((a) => ({
       type: "button",
-      text: plain(BUTTONS[a]),
+      text: plain(SURFACE_STEPS[a].label),
       action_id: `capture:${a}`,
       // Agree names the version shown, so a stale button can't agree to a newer one.
       value: a === "agree" ? `${request.id}|${latest?.version}` : request.id,
@@ -209,13 +222,25 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         `${intro ? `${intro}\n` : ""}*${label(stored)}* is ${
           statusWords(request.status)
         }.${
-          elements.length === 0 && questions.length === 0
+          elements.length === 0 && questions.length === 0 &&
+            named.length === 0
             ? " There is nothing for you to do on it now."
             : ""
         }`,
       ),
     ];
     if (elements.length > 0) blocks.push({ type: "actions", elements });
+    if (named.length > 0) {
+      blocks.push({
+        type: "context",
+        elements: [{
+          type: "mrkdwn",
+          text: `Also yours, from the command line: ${
+            named.map((a) => SURFACE_STEPS[a].label).join(", ")
+          }.`,
+        }],
+      });
+    }
     for (const q of questions.slice(0, 10)) {
       blocks.push({
         type: "section",
@@ -448,6 +473,22 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     }
   }
 
+  const modal = (
+    callback: string,
+    meta: string,
+    title: string,
+    blocks: unknown[],
+    submit = "Save",
+  ) => ({
+    type: "modal",
+    callback_id: callback,
+    private_metadata: meta,
+    title: plain(title.slice(0, 24)),
+    submit: plain(submit),
+    close: plain("Cancel"),
+    blocks,
+  });
+
   function openModal(
     trigger: string,
     callback: string,
@@ -458,15 +499,38 @@ export function createApp(deps: AppDeps, config: AppConfig) {
   ) {
     return slack("views.open", {
       trigger_id: trigger,
-      view: {
-        type: "modal",
-        callback_id: callback,
-        private_metadata: JSON.stringify(meta),
-        title: plain(title.slice(0, 24)),
-        submit: plain(submit),
-        close: plain("Cancel"),
-        blocks,
-      },
+      view: modal(callback, JSON.stringify(meta), title, blocks, submit),
+    });
+  }
+
+  /**
+   * The kind chosen in the spec modal: drawn again with the fields for that
+   * kind, keeping what was typed. Nothing is saved until it is sent.
+   */
+  function kindChosen(payload: Record<string, unknown>) {
+    const view = payload.view as {
+      id: string;
+      hash: string;
+      private_metadata: string;
+      state: { values: ModalValues };
+    };
+    const values = view.state.values;
+    const typed = Object.fromEntries(
+      FIELDS.map((f) => [f.id, values[f.id]?.v?.value ?? ""]),
+    );
+    return slack("views.update", {
+      view_id: view.id,
+      hash: view.hash,
+      view: modal(
+        "capture:editSpecification",
+        view.private_metadata,
+        "Edit spec",
+        specBlocks(
+          typed,
+          values.effects?.v?.selected_option?.value,
+          chosenKind(values),
+        ),
+      ),
     });
   }
 
@@ -482,6 +546,49 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     label: plain(title),
     element: { type: "plain_text_input", action_id: "v", multiline },
   });
+
+  /** The owner's test as a modal: the version, then each line's outcome and note. */
+  const testBlocks = (form: OwnerTestForm) => [
+    {
+      type: "input",
+      block_id: "version",
+      label: plain("Version tried"),
+      element: {
+        type: "plain_text_input",
+        action_id: "v",
+        initial_value: form.version,
+      },
+    },
+    ...form.lines.flatMap((line, i) => [
+      {
+        type: "input",
+        block_id: `outcome-${i}`,
+        optional: false,
+        label: plain(line.text.slice(0, 2_000)),
+        element: {
+          type: "static_select",
+          action_id: "v",
+          placeholder: plain("Outcome"),
+          options: form.outcomes.map((o) => ({
+            text: plain(o.label),
+            value: o.value,
+          })),
+        },
+      },
+      input(`note-${i}`, "Note", false, true),
+    ]),
+  ];
+
+  /** The owner's test of the request's current build, if it is this step's. */
+  function testFormFor(request: Request, step: string): OwnerTestForm {
+    const form = ownerTestForm(request);
+    if (!form || form.step !== step) {
+      throw new CaptureRefusal(
+        "There is no published build of the agreed version to test yet.",
+      );
+    }
+    return form;
+  }
 
   async function raiseModal(trigger: string) {
     await openModal(trigger, "capture:raise", {}, "Raise a request", [
@@ -504,6 +611,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const [action] = payload.actions as { action_id: string; value: string }[];
     const name = action.action_id.replace(/^capture:/, "");
     const person = await whoIs(user);
+    if (name === "specKind") return kindChosen(payload);
     const [requestId, extra] = action.value.split("|");
     if (name === "resolveQuestion") {
       const questionId = extra;
@@ -520,7 +628,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
     const stored = await find(requestId);
     const { request } = stored;
     if (name === "actions") return showActions(user, stored, person);
-    if (NEEDS_INPUT.has(name)) {
+    if (FORM_STEPS.has(name)) {
       const meta = { requestId: request.id, user };
       if (name === "requestChanges") {
         return openModal(
@@ -554,6 +662,25 @@ export function createApp(deps: AppDeps, config: AppConfig) {
           "Record",
         );
       }
+      if (name === "recordRouterTest" || name === "recordAcceptanceTest") {
+        const form = testFormFor(request, name);
+        // A modal holds at most 100 blocks: the version, and two per line.
+        if (form.lines.length > 49) {
+          throw new CaptureRefusal(
+            `That is more lines than a Slack form holds; record it with ${
+              SURFACE_STEPS[name].method
+            } instead.`,
+          );
+        }
+        return openModal(
+          trigger,
+          `capture:${name}`,
+          meta,
+          SURFACE_STEPS[name].label,
+          testBlocks(form),
+          "Record",
+        );
+      }
       const content = latestSpecification(request)?.content;
       const values = specToFields(content);
       const long = tooLong(values);
@@ -567,19 +694,14 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         "capture:editSpecification",
         meta,
         "Edit spec",
-        specBlocks(values, content?.effects?.kind),
+        specBlocks(values, content?.effects?.kind, kindOf(content)),
       );
     }
-    const method: Record<string, string> = {
-      submit: "submit",
-      propose: "propose",
-      agree: "agree",
-      join: "join_request",
-    };
-    if (!method[name]) return;
+    const step = SURFACE_STEPS[name as AllowedAction];
+    if (step?.offer !== "button") return;
     await act(
       person,
-      method[name],
+      step.method,
       name === "agree" ? { version: Number(extra) || 0 } : {},
       request.id,
       // Agreeing, joining and proposing need no agent; submitting starts the talk.
@@ -596,7 +718,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
       user,
       await find(request.id),
       person,
-      `${BUTTONS[name]}: done.`,
+      `${step.label}: done.`,
     );
   }
 
@@ -607,17 +729,7 @@ export function createApp(deps: AppDeps, config: AppConfig) {
       id: string;
       callback_id: string;
       private_metadata: string;
-      state: {
-        values: Record<
-          string,
-          {
-            v: {
-              value?: string | null;
-              selected_option?: { value: string } | null;
-            };
-          }
-        >;
-      };
+      state: { values: ModalValues };
     };
     const value = (id: string) => view.state.values[id]?.v?.value ?? "";
     const person = await whoIs(user);
@@ -664,6 +776,28 @@ export function createApp(deps: AppDeps, config: AppConfig) {
       if (problem) throw new CaptureRefusal(problem);
       await capture("record_build_result", { as: person.email, result });
       await syncAll();
+    } else if (name === "recordRouterTest" || name === "recordAcceptanceTest") {
+      const form = testFormFor((await find(requestId)).request, name);
+      let results;
+      try {
+        results = ownerTestResults(
+          form,
+          form.lines.map((_, i) => ({
+            outcome:
+              view.state.values[`outcome-${i}`]?.v?.selected_option?.value ??
+                "",
+            note: value(`note-${i}`),
+          })),
+        );
+      } catch (e) {
+        throw new CaptureRefusal((e as Error).message);
+      }
+      await act(
+        person,
+        SURFACE_STEPS[name].method,
+        { version: value("version").trim(), results },
+        requestId,
+      );
     } else if (name === "editSpecification") {
       const fields = Object.fromEntries(
         Object.keys(view.state.values).map((k) => [k, value(k)]),
@@ -674,7 +808,11 @@ export function createApp(deps: AppDeps, config: AppConfig) {
         person,
         "edit_specification",
         {
-          specification: fieldsToSpec(fields, effects),
+          specification: fieldsToSpec(
+            fields,
+            effects,
+            chosenKind(view.state.values),
+          ),
         },
         requestId,
         { standIn: true },

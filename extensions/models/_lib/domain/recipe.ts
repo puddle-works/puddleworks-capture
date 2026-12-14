@@ -36,6 +36,21 @@ export function startingSpec(
 }
 
 /**
+ * The draft a request starts with when new specs start as apps: no recipe,
+ * except to hold the extensions a router or Search found.
+ */
+export function appStartingSpec(
+  candidateExtensions: string[],
+): SpecificationContent {
+  const { recipe, ...content } = startingSpec(undefined, candidateExtensions);
+  return {
+    kind: "app",
+    ...content,
+    ...(candidateExtensions.length > 0 && { recipe }),
+  };
+}
+
+/**
  * What stops the recipe being proposed, in plain words. An app spec isn't
  * answered by a recipe, so it has none to check, requested phrase included.
  */

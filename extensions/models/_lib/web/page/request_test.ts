@@ -99,6 +99,23 @@ describe("the request page's registry section", () => {
     expect(html.includes("found nothing")).toBe(false);
   });
 
+  it("shows nothing about Search when it isn't set up", () => {
+    const html = page({
+      format: "puddleworks.dev/search-result/v1",
+      ref: "capture:r-1",
+      query: "stale branches",
+      filters: { label: "", contentType: "", licensed: false },
+      searchedAt: AT,
+      ok: false,
+      setUp: false,
+      found: [],
+      hint: null,
+    });
+    expect(html.includes("In the registry")).toBe(false);
+    expect(html.includes("Search couldn")).toBe(false);
+    expect(html).toContain("done today");
+  });
+
   it("says there may have been no words to search for when Search answers ok: false with no query", () => {
     const html = page({
       format: "puddleworks.dev/search-result/v1",
