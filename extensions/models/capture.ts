@@ -308,7 +308,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.12.1",
+  version: "2026.12.14.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -500,6 +500,15 @@ export const model = {
         "record_usage now refuses tokens with no counts, and a replacement by anyone but whoever recorded it; usage records are tied to their run. " +
         "Only a request's owner runs its catch-up. stand-in-seen records are deleted when a request closes, and by app_stand_in while standInAgent is blank. " +
         "Clearer setup messages.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.14.1",
+      description:
+        "record_build_result on an app spec now refuses a published version already used on the request for a different delivery or build, or tested for one, as record_delivery does; the same result again is still accepted. " +
+        "The stand-in workflow records a turn's usage after the turn is recorded or refused, so a stand-in's usage isn't refused for running first. " +
+        "The Capture app drops a request's usage read that a refresh overtook, and reads it again. " +
+        "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
