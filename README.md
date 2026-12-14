@@ -1262,15 +1262,19 @@ bun run check                   # typecheck, the shared page code included
 Build first: the type check reads swamp's app SDK, which `swamp app build`
 writes into `.swamp-platform/`.
 
-CI does all of this on every pull request, in its `swamp` job, with no
-swamp-club login or secret. It installs the swamp version `.swamp.yaml` names
-from swamp's GitHub release, checked against that release's checksums
-(`.github/scripts/install-swamp.sh`, which works on your machine too). Then it
-builds and typechecks the app, runs the app tests against the real build, checks
-every workflow against the requests behavior's methods
-(`swamp workflow validate`, with a behavior named `capture` made for it), and
-runs the publish dry run (`swamp extension push manifest.yaml --dry-run`). The
-dry run lists its warnings without failing; they are accepted when publishing.
+CI does all of this on every pull request, in its `swamp` job. swamp needs a
+swamp-club account in CI, so the job runs only when the repository has the
+secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`. Without them, as on a fork's
+pull request, it passes with a warning that nothing was checked. It installs the
+swamp version `.swamp.yaml` names from swamp's GitHub release, checked against
+that release's checksums (`.github/scripts/install-swamp.sh`, which works on
+your machine too). Then it builds and typechecks the app, runs the app tests
+against the real build, checks every workflow against the requests behavior's
+methods (`swamp workflow validate`, with a behavior named `capture` made for
+it), and runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The
+dry run fails on anything that would stop a publish except a version already
+published, as the version changes only in a release. It lists its warnings
+without failing; they are accepted when publishing.
 
 To try the extension from this checkout without publishing, in another swamp
 repository: `swamp extension source add <path to this checkout>`.
