@@ -487,7 +487,7 @@ export const model = {
       description:
         "A stand-in turn now stops at the lower of standInTurnMinutes and the agent behavior's own wallTimeoutMs, so an agent set lower than Capture's limit stops sooner. " +
         "record_usage run by hand with no tokens now records nothing and says so, where it used to be refused. " +
-        "Also: export_outcome_spec out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
+        "Also: export_outcome_spec's new out, the app's router and acceptance test forms (testVersion and results), a catch-up counted as seen once its turn is recorded (seen on standInLock), agents that report no tokens, fetch limits on build result URLs, and specs that name no way to build them. " +
         "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
