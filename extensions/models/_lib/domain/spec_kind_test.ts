@@ -202,6 +202,56 @@ describe("releasing an app spec", () => {
     );
     expect(routerTested(r).status).toBe("released");
   });
+
+  // The 2026.12.12.1 re-review (#138): a build result is held to the same
+  // used-label rule as a delivery, so the owner's test of one version label
+  // can't release something else recorded under it.
+  it("refuses a build result under a version the owner already passed for a delivery", () => {
+    const delivered = recordDelivery(agreedApp(), builder, {
+      version: PUBLISHED,
+      link: "https://example.com/changes/42",
+    }, T3);
+    const released = tried(delivered, { AC1: "passed", AC2: "passed" });
+    expect(released.status).toBe("released");
+    const { examples: _e, recipe: _r, ...result } = releasingResult({
+      builtAt: "2026-10-23T14:00:00.000Z",
+    });
+    expect(() => recordBuildResult(released, builder, result, T3))
+      .toThrowError(
+        expect.objectContaining({
+          code: "invalid_input",
+          message: expect.stringContaining(PUBLISHED),
+        }),
+      );
+  });
+
+  it("refuses a different build result under a version already tested, and a revision's build under the version before", () => {
+    const released = tried(builtApp(), { AC1: "passed", AC2: "passed" });
+    const { examples: _e, recipe: _r, ...result } = releasingResult({
+      pullRequest: "https://github.com/example/stock-counts/pull/2",
+      builtAt: "2026-10-23T14:00:00.000Z",
+    });
+    expect(() => recordBuildResult(released, builder, result, T3))
+      .toThrowError(expect.objectContaining({ code: "invalid_input" }));
+    // The identical result again is still a harmless retry.
+    expect(builtApp(released)).toBe(released);
+
+    let r = revise(released, builder, T3);
+    r = propose(r, builder, T3);
+    r = agree(r, owner, { version: 2, specHash: "hash-v2" }, T3);
+    const { examples: _e2, recipe: _r2, ...v2 } = releasingResult({
+      source: { ...releasingResult().source!, version: 2, specHash: "hash-v2" },
+      builtAt: "2026-10-23T14:00:00.000Z",
+    });
+    expect(() => recordBuildResult(r, builder, v2, T3)).toThrowError(
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    const fresh = recordBuildResult(r, builder, {
+      ...v2,
+      published: { version: "2026.10.24.1", visibility: "public" },
+    }, T3);
+    expect(fresh.status).toBe("building");
+  });
 });
 
 describe("a delivery recorded by hand, with no factory (#132)", () => {

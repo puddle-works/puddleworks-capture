@@ -156,7 +156,9 @@ result, as below.
 
 With a factory, the factory's `build-result/v2` file takes the place of the
 delivery: it is recorded with `record_build_result`, and the outcome owner's
-acceptance test of the version it published releases the request. See
+acceptance test of the version it published releases the request. The same rule
+applies: a build result whose published version was already used on the request
+for something else is refused. See
 [Record what was built](#record-what-was-built).
 
 ## Grow into it: optional add-ons
