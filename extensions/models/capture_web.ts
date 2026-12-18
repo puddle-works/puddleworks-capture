@@ -26,7 +26,7 @@ export type GlobalArgs = z.infer<typeof GlobalArgsSchema>;
 /** The behavior type: serves the read-only Capture page. */
 export const model = {
   type: "@puddleworks/capture/web",
-  version: "2026.12.18.2",
+  version: "2026.12.18.3",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -212,6 +212,12 @@ export const model = {
       toVersion: "2026.12.18.2",
       description:
         "Released with the requests behavior's 2026.12.18.2 changes: the page shows a step Quick Agree took as '<agent> for <owner>'; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.3",
+      description:
+        "Released with the requests behavior's 2026.12.18.3 changes: the weekly triage; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

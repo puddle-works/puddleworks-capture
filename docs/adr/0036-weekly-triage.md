@@ -3,10 +3,11 @@
 ## Status
 
 Proposed (2026-12-18). Built on branch `puck/weekly-triage`, on top of Quick
-Agree ([ADR-0034](0034-quick-agree.md)), not merged or released. Mark decided
-the rules on 18 December 2026 in his answers to the Capture backlog triage plan
-(T1 a: clear by rule and list each action on Friday; T3 b: age out after 60
-days; T5 c: a shortlist of 20), and asked for it to be built in his "1a 2a".
+Agree ([ADR-0035](0035-quick-agree.md)), merged as PR #152, to ship in Capture
+2026.12.18.3 with Quick Agree. Mark decided the rules on 18 December 2026 in his
+answers to the Capture backlog triage plan (T1 a: clear by rule and list each
+action on Friday; T3 b: age out after 60 days; T5 c: a shortlist of 20), and
+asked for it to be built in his "1a 2a".
 
 ## Context
 

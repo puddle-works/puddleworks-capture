@@ -323,7 +323,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.18.2",
+  version: "2026.12.18.3",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -536,6 +536,12 @@ export const model = {
       toVersion: "2026.12.18.2",
       description:
         "Quick Agree: a person with actsFor takes the outcome owner's submit, agree and withdraw steps with act_for, and reopen undoes its withdrawals. Adds the settings quickAgreeMaxRisk (default off, so nothing is agreed until the owner turns it on), quickAgreePerWeek (100) and quickAgreePauseAt (50); none is removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.3",
+      description:
+        "triage: the weekly triage as the Quick Agree agent, writing triage-latest (capture-triage/v1); with apply=true it withdraws or closes as a duplicate the drafts its rules clear, and reopen undoes either. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
