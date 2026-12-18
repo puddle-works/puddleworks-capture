@@ -1211,8 +1211,7 @@ Each match has its `number`, `title`, `status`, `score` (0.5 to 1) and
 `askedBy`: 1 for whoever raised it, plus its added requesters and the repeats
 closed into it. Closing a repeat loses nobody: the requesters added to it count
 on the request it repeats, and the page names them there, each source once. A
-builder searches every request, drafts included; anyone else only the ones they
-can read.
+repeat of a repeat counts on the request at the end of the chain.
 
 `add_requester` records that someone else asked for what a request asks for.
 They need not be in the people list, as a tool often names a team. The outcome

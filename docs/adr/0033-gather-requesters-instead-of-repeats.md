@@ -36,8 +36,9 @@ stand-in agent the open requests that may repeat the one it is on.
   logged with the same `sourceRef`, as its idempotency key, its logged-by
   reference or a requester added from it, scores 1. Each match says how many
   asked for it (`askedBy`), counting the requesters added to the repeats closed
-  into it, each source once, so closing a repeat loses nobody; the page counts
-  and names them the same way. It changes nothing.
+  into it, directly or through a chain of repeats, each source once, so closing
+  a repeat loses nobody; the page counts and names them the same way. It changes
+  nothing.
 - **A builder searches every request**, drafts included, as a builder may
   already close any of them as a duplicate. Anyone else searches what they can
   read.

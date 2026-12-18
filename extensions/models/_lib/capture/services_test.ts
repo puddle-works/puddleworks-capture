@@ -494,6 +494,27 @@ describe("similar requests and their requesters", () => {
     ]);
   });
 
+  it("counts a requester through a chain of repeats on the request at its end", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    await services.create(OLIVE, { ...draft, title: "Find leaked tokens" });
+    await services.create(OLIVE, { ...draft, title: "Weekly token audit" });
+    const ref = "harvester:secrets-in-history";
+    await services.addRequester(BEA, "#1", {
+      name: "Payments",
+      sourceRef: ref,
+    });
+    await services.closeAsDuplicate(BEA, "#1", "#2");
+    await services.closeAsDuplicate(BEA, "#2", "#3");
+    // #3's owner, the repeats #1 and #2, and Payments.
+    const found = await services.similar(BEA, "Something else entirely", {
+      sourceRef: ref,
+    });
+    expect(found.map((f) => [f.number, f.score, f.askedBy])).toEqual([
+      [3, 1, 4],
+    ]);
+  });
+
   it("refuses a duplicate, and someone neither its owner nor a builder, as if it were missing", async () => {
     const { services } = await setup();
     const first = await services.create(OLIVE, secrets);
