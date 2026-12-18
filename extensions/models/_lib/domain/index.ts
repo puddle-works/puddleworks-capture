@@ -13,6 +13,7 @@ export * from "./outcome_spec_v1.ts";
 export * from "./permissions.ts";
 export { recipeProblems, requestedCriterion } from "./recipe.ts";
 export {
+  addRequester,
   closeAsDuplicate,
   createRequest,
   decline,

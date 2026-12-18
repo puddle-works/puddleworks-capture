@@ -282,6 +282,61 @@ export function closeAsDuplicate(
   };
 }
 
+/**
+ * Records that someone else asked for what `request` asks for, so the need
+ * builds consensus instead of being logged again. Its outcome owner or any
+ * builder can, so a tool acting as a builder can add the people it finds
+ * asking. A request closed as a duplicate is refused: add to the one it
+ * repeats. The same sourceRef, or the same email, again changes nothing.
+ */
+export function addRequester(
+  request: Request,
+  actor: Person,
+  input: { name: string; email?: string; sourceRef: string; note?: string },
+  at: string,
+): Request {
+  refuseStandIn(actor, "add a requester");
+  if (actor.userId !== request.outcomeOwnerId && !actor.isBuilder) {
+    throw new DomainError(
+      "not_allowed",
+      "Only the outcome owner or a builder can add a requester.",
+    );
+  }
+  if (request.status === "duplicate") {
+    throw new DomainError(
+      "invalid_state",
+      "This request is closed as a duplicate; add the requester to the request it repeats.",
+    );
+  }
+  const name = input.name.trim();
+  const sourceRef = input.sourceRef.trim();
+  const email = input.email?.trim().toLowerCase() || null;
+  if (!name || !sourceRef) {
+    throw new DomainError(
+      "invalid_input",
+      "Say who asked (name) and where the ask was found (sourceRef).",
+    );
+  }
+  const already = request.requesters ?? [];
+  if (
+    already.some((r) =>
+      r.sourceRef === sourceRef || (email !== null && r.email === email)
+    )
+  ) return request;
+  return {
+    ...request,
+    requesters: [...already, {
+      name: name.slice(0, 200),
+      email,
+      sourceRef: sourceRef.slice(0, 500),
+      note: (input.note ?? "").trim().slice(0, 2_000),
+      addedBy: actor.userId,
+      addedAt: at,
+    }],
+    updatedAt: at,
+  };
+}
+
 export function requireOpen(request: Request, doing: string): void {
   if (request.status === "draft") {
     throw new DomainError(

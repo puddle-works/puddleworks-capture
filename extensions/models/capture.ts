@@ -662,6 +662,26 @@ export const model = {
       lifetime: "infinite" as const,
       garbageCollection: 10,
     },
+    similar: {
+      description:
+        "The requests that may already ask for some text, best first, as find_similar found them (similar-latest). A tool reads it before logging, to add a requester instead of a duplicate.",
+      schema: z.object({
+        format: z.literal("puddleworks.dev/capture-similar/v1"),
+        text: z.string(),
+        sourceRef: z.string().nullable(),
+        matches: z.array(z.object({
+          id: z.string(),
+          number: z.number().int().nullable(),
+          title: z.string(),
+          status: z.enum(REQUEST_STATUSES),
+          score: z.number(),
+          askedBy: z.number().int(),
+        })),
+        searchedAt: z.string(),
+      }),
+      lifetime: "infinite" as const,
+      garbageCollection: 10,
+    },
     reviewPrompt: {
       description:
         "What a reviewer is asked about the specification up for agreement, and which version it is.",
@@ -1195,6 +1215,80 @@ export const model = {
         ),
       }),
       (s, who, a) => s.closeAsDuplicate(who, a.id, a.of),
+    ),
+    find_similar: {
+      description:
+        "Find the requests that may already ask for some text, by the words of their titles and phrases, every status included; a duplicate counts for the request it repeats. A request logged with the same sourceRef matches with score 1. Writes similar-latest. A builder searches every request, anyone else the ones they can read. Changes nothing.",
+      arguments: z.object({
+        as,
+        text: z.string().trim().min(1).max(2_000).describe(
+          "What is asked for, such as a title or a need.",
+        ),
+        sourceRef: z.string().trim().max(500).default("").describe(
+          "Where the ask was found, as create_request's idempotencyKey gives it. Blank: none.",
+        ),
+        max: z.coerce.number().int().min(1).max(20).default(5).describe(
+          "The most matches to give.",
+        ),
+      }),
+      execute: (
+        args: { as?: string; text: string; sourceRef: string; max: number },
+        context: CaptureContext,
+      ) =>
+        run(context, async (services, store) => {
+          const matches = await services.similar(
+            actingAs(args, context),
+            args.text,
+            {
+              max: args.max,
+              ...(args.sourceRef && { sourceRef: args.sourceRef }),
+            },
+          );
+          store.add(
+            await context.writeResource("similar", "similar-latest", {
+              format: "puddleworks.dev/capture-similar/v1",
+              text: args.text,
+              sourceRef: args.sourceRef || null,
+              matches,
+              searchedAt: new Date().toISOString(),
+            }),
+          );
+          context.logger.info(
+            matches.length
+              ? "Found {count} similar requests; the closest is #{number} ({score})"
+              : "Found no similar request",
+            {
+              count: matches.length,
+              number: matches[0]?.number,
+              score: matches[0]?.score,
+            },
+          );
+        }),
+    },
+    add_requester: change(
+      "Record that someone else asked for what a request asks for, so the need gathers its requesters instead of being logged again. Its outcome owner or a builder can, on any request but a duplicate. They need not be in the people list. The same sourceRef or email again changes nothing.",
+      "Added a requester to",
+      withId.extend({
+        name: z.string().trim().min(1).max(200).describe(
+          "Who asked: a person or a team.",
+        ),
+        email: z.union([z.literal(""), z.email()]).default("").describe(
+          "Their email, if known. Blank: none.",
+        ),
+        sourceRef: z.string().trim().min(1).max(500).describe(
+          "Where the ask was found, such as harvester:<call id>. Unique on a request.",
+        ),
+        note: z.string().max(2_000).default("").describe(
+          "What they said, in their words.",
+        ),
+      }),
+      (s, who, a) =>
+        s.addRequester(who, a.id, {
+          name: a.name,
+          sourceRef: a.sourceRef,
+          note: a.note,
+          ...(a.email && { email: a.email }),
+        }),
     ),
 
     invite: change(

@@ -66,15 +66,19 @@ function Request({ request: r }: {
         h("span", null, "Updated ", formatTime(r.updatedAt)),
         r.openQuestionCount > 0 &&
           h("span", null, plural(r.openQuestionCount, "open question")),
-        r.duplicates.length > 0 &&
+        r.duplicates.length + r.requesters.length > 0 &&
           h(
             "span",
             null,
             "Asked ",
-            r.duplicates.length + 1,
-            " times:",
-            " ",
+            r.duplicates.length + r.requesters.length + 1,
+            " times",
+            r.duplicates.length > 0 && ": ",
             h(RequestLinks, { refs: r.duplicates }),
+            r.requesters.length > 0 &&
+              `${r.duplicates.length > 0 ? "; " : ": "}also by ${
+                r.requesters.map((q) => q.name).join(", ")
+              }`,
           ),
       ),
       r.duplicateOf &&

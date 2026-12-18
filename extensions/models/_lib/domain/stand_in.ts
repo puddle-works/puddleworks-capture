@@ -234,6 +234,76 @@ export function possibleDuplicates(
     }));
 }
 
+/** A request that may already ask for some text, and how closely. */
+export interface SimilarRequest {
+  id: string;
+  number: number | null;
+  title: string;
+  status: RequestStatus;
+  /** 1 for the same sourceRef; otherwise the share of title words in common. */
+  score: number;
+  /** Who asked: 1, plus its added requesters and the duplicates closed into it. */
+  askedBy: number;
+}
+
+/**
+ * The requests that may already ask for `text`, best first, by the same rule
+ * as possibleDuplicates: at least two title or phrase words in common, and
+ * half the shorter side's. Every status counts, as a withdrawn or declined
+ * request is an answer too. A duplicate stands for the request it repeats. A
+ * request logged with `sourceRef`, as its idempotency key or by whoever logged
+ * it for its owner, scores 1.
+ */
+export function similarRequests(
+  text: string,
+  all: {
+    number: number | null;
+    request: Request;
+    idempotencyKeys?: { key: string }[];
+  }[],
+  options: { sourceRef?: string; max?: number } = {},
+): SimilarRequest[] {
+  const mine = words(text);
+  const byId = new Map(all.map((s) => [s.request.id, s]));
+  const best = new Map<string, number>();
+  for (const { request: r, idempotencyKeys = [] } of all) {
+    const theirs = words(`${r.title} ${r.requestedPhrase ?? ""}`);
+    const shared = [...mine].filter((w) => theirs.has(w)).length;
+    let score = shared >= 2 ? shared / Math.min(mine.size, theirs.size) : 0;
+    const ref = options.sourceRef;
+    if (
+      ref &&
+      (r.loggedBy?.sourceRef === ref ||
+        idempotencyKeys.some((k) => k.key === ref))
+    ) {
+      score = 1;
+    }
+    if (score < 0.5) continue;
+    const target = r.status === "duplicate" && r.duplicateOf &&
+        byId.has(r.duplicateOf)
+      ? r.duplicateOf
+      : r.id;
+    best.set(target, Math.max(best.get(target) ?? 0, score));
+  }
+  return [...best.entries()]
+    .map(([id, score]) => {
+      const { number, request: r } = byId.get(id)!;
+      return {
+        id,
+        number,
+        title: r.title,
+        status: r.status,
+        score: Math.round(score * 100) / 100,
+        askedBy: 1 + (r.requesters?.length ?? 0) +
+          all.filter((s) => s.request.duplicateOf === id).length,
+      };
+    })
+    .sort((a, b) =>
+      b.score - a.score || (a.number ?? Infinity) - (b.number ?? Infinity)
+    )
+    .slice(0, options.max ?? 5);
+}
+
 /** What a stand-in may say and do in one turn. Anything else is refused. */
 export const StandInTurnSchema = z.object({
   messages: z.array(z.object({

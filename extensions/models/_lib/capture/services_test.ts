@@ -399,6 +399,94 @@ describe("duplicates", () => {
   });
 });
 
+describe("similar requests and their requesters", () => {
+  const secrets = {
+    title: "Scan git history for leaked secrets",
+    initialDescription: "Find tokens committed by mistake.",
+  };
+
+  it("finds a request asked in other words, and counts a repeat for the one it repeats", async () => {
+    const { services } = await setup();
+    const first = await services.create(OLIVE, secrets);
+    await services.submit(OLIVE, first.stored.request.id);
+    await services.create(CAL, { ...secrets, title: "Leaked secrets in git" });
+    await services.closeAsDuplicate(BEA, "#2", "#1");
+    // Shares only "git" with both: not enough.
+    await services.create(OLIVE, { ...draft, title: "Tidy git branches" });
+
+    const found = await services.similar(
+      BEA,
+      "Secrets leaked into our git history",
+      {},
+    );
+    expect(found.map((f) => [f.number, f.status, f.askedBy, f.score]))
+      .toEqual([[1, "discussing", 2, 1]]);
+  });
+
+  it("matches a request logged with the same sourceRef whatever its words", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, draft, "harvester:stock");
+    const found = await services.similar(BEA, "Weekly inventory", {
+      sourceRef: "harvester:stock",
+    });
+    expect(found.map((f) => [f.number, f.score])).toEqual([[1, 1]]);
+  });
+
+  it("shows a builder every draft, and anyone else only what they can read", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    expect(await services.similar(CAL, secrets.title, {})).toEqual([]);
+    expect(await services.similar(BEA, secrets.title, {})).toHaveLength(1);
+  });
+
+  it("adds a requester once per sourceRef or email, and counts them as asking", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    const added = await services.addRequester(BEA, "#1", {
+      name: "Payments team",
+      email: "Pay@Example.com",
+      sourceRef: "harvester:secrets-in-history",
+      note: "We grep by hand before each release.",
+    });
+    expect(added.version).toBe(2);
+    expect(added.request.requesters).toHaveLength(1);
+    expect(added.request.requesters![0]).toMatchObject({
+      name: "Payments team",
+      email: "pay@example.com",
+      sourceRef: "harvester:secrets-in-history",
+    });
+    const sameRef = await services.addRequester(BEA, "#1", {
+      name: "Payments",
+      sourceRef: "harvester:secrets-in-history",
+    });
+    const sameEmail = await services.addRequester(BEA, "#1", {
+      name: "Payments",
+      email: "pay@example.com",
+      sourceRef: "slack:123",
+    });
+    expect([sameRef.version, sameEmail.version]).toEqual([2, 2]);
+    expect((await services.similar(BEA, secrets.title, {}))[0].askedBy)
+      .toBe(2);
+  });
+
+  it("refuses a duplicate, and someone neither its owner nor a builder, as if it were missing", async () => {
+    const { services } = await setup();
+    const first = await services.create(OLIVE, secrets);
+    await services.submit(OLIVE, first.stored.request.id);
+    await services.create(OLIVE, secrets);
+    await services.closeAsDuplicate(OLIVE, "#2", "#1");
+    const who = { name: "Payments", sourceRef: "harvester:x" };
+    await expect.rejects(
+      services.addRequester(BEA, "#2", who),
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+    await expect.rejects(
+      services.addRequester(CAL, "#1", who),
+      expect.objectContaining({ code: "not_found" }),
+    );
+  });
+});
+
 describe("numbers", () => {
   it("numbers requests 1, 2, 3 in the order they are made", async () => {
     const { services } = await setup();

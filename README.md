@@ -1186,6 +1186,46 @@ request, whoever it was logged for.
 `phrase` and `candidateExtensions` are optional; given, they start the draft
 spec's recipe.
 
+#### Check first, and add the requester instead of a repeat
+
+A tool that finds people asking for things, such as Harvester, should ask
+Capture first whether the need is already there. If it is, it adds whoever asked
+to that request instead of logging a new draft, so one request gathers everyone
+who wants it and you can see which needs have the most support.
+
+`find_similar` lists the requests that may already ask for some text, best
+first, and changes nothing. It matches the words of titles and phrases by the
+same rule the stand-in agents use to spot repeats: at least two words in common,
+and half of the shorter title's. Every status counts, because a withdrawn or
+declined request is an answer too, and a duplicate counts as the request it
+repeats. A request logged with the same `sourceRef` always matches, with
+score 1. It writes `similar-latest` in the `puddleworks.dev/capture-similar/v1`
+shape:
+
+```bash
+swamp behavior run capture find_similar --input text="Scan git history for secrets" \
+  --input sourceRef=harvester:secrets-in-history --input as=bea@example.com --json
+```
+
+Each match has its `number`, `title`, `status`, `score` (0.5 to 1) and
+`askedBy`: 1 for whoever raised it, plus its added requesters and the repeats
+closed into it. A builder searches every request, drafts included; anyone else
+only the ones they can read.
+
+`add_requester` records that someone else asked for what a request asks for.
+They need not be in the people list, as a tool often names a team. The outcome
+owner or any builder can, on any request but a duplicate. The same `sourceRef`,
+or the same email, again changes nothing, so a tool can retry safely. The page
+counts them in "asked N times" and names them:
+
+```bash
+swamp behavior run capture add_requester --input id=9 --input name="Payments team" \
+  --input sourceRef=harvester:secrets-in-history \
+  --input note="We grep for keys by hand before each release" --input as=bea@example.com
+```
+
+Adding a requester never changes the request's status, owner or spec.
+
 ### Model tokens spent on a request
 
 To fit as many requests as a weekly Claude subscription allows, each request
