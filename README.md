@@ -176,6 +176,7 @@ needed for the others.
 | Stand-in agents and agent review | An agent plays the other side when one person asks and builds, or reviews a spec   | [Stand-in agents](#stand-in-agents), [Have an agent review the spec](#have-an-agent-review-the-spec)                                        |
 | Requests from other tools        | A program logs requests on someone's behalf, once each                             | [Log requests from a program](#log-requests-from-a-program)                                                                                 |
 | Model tokens per request         | What agents spent on each request, on its page                                     | [Model tokens spent on a request](#model-tokens-spent-on-a-request)                                                                         |
+| Several machines, one list       | Planned, not built: every machine's shared requests in one list on a hub           | [Several machines, one list](#several-machines-one-list-reservoir-planned)                                                                  |
 
 Capture is one of three separate Puddleworks applications: Capture, Factory and
 Distribution. Each runs alone and can be swapped out. They share no code, only
@@ -1320,6 +1321,40 @@ writes them. That step is separate, so if it fails, the turn or review is still
 recorded. An agent that reports no tokens, such as Herdr's or a Grok provider,
 records nothing there and the run still succeeds. Usage isn't carried in a
 `capture-snapshot/v1`. See [ADR-0028](docs/adr/0028-request-usage.md).
+
+### Several machines, one list (Reservoir, planned)
+
+**This is planned, not built.** Nothing below works yet.
+
+Each machine that runs Capture has its own requests, people and numbers.
+Reservoir puts every machine's shared requests in one list, on a hub: a swamp
+serve that shows them in the Capture app. Each machine keeps its own record and
+still works alone. The hub only holds a copy, so losing it loses no request.
+
+- **Each machine sends what changed.** Every few minutes, a sender on the
+  machine reads its request list and runs the hub's `receive` workflow on the
+  hub's swamp serve. It signs in with its own server token, so the machine opens
+  no port. On a machine without its own swamp serve, the operating system's
+  scheduler (launchd on a Mac, cron on Linux) runs the sender.
+- **Drafts stay home.** A machine shares every request once it is submitted,
+  never a draft.
+- **The hub knows which machine sent what.** It reads the machine from the run's
+  login, never from what was sent, and refuses a request sent for another
+  machine. A machine may run `receive` and nothing else on the hub.
+- **The list says where each request lives.** Requests keep their machine's
+  number, shown as "mac-desk #12". People are matched across machines by email.
+- **Everyone let into the hub sees every shared request**, as everyone who can
+  open the Capture app does today. They sign in with swamp-club.
+- **The hub is read only.** You act on a request on its own machine, as today. A
+  later phase will let the hub queue a step for that machine's next send.
+- **Likely repeats are flagged.** When two machines have a request that shares
+  most of its title or phrase words, the hub shows both. Their owners close one
+  as a duplicate, or add a requester, on their own machine.
+
+The hub is planned to run on an Amp Box, as a public app whose access is swamp
+serve's own sign-in, once a test Box shows it works. See
+[ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
+decisions and what has been tested.
 
 ## Develop and maintain
 

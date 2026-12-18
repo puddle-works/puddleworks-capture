@@ -1,4 +1,4 @@
-# ADR-0034: Quick Agree: an agent takes the owner's steps within limits
+# ADR-0035: Quick Agree: an agent takes the owner's steps within limits
 
 ## Status
 
