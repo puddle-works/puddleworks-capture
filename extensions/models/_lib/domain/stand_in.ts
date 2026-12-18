@@ -11,6 +11,7 @@ import { isClosed, statusWords } from "./lifecycle.ts";
 import {
   type Person,
   type Request,
+  type Requester,
   type RequestStatus,
   SpecificationContentSchema,
   type StandInRole,
@@ -246,6 +247,53 @@ export function possibleDuplicates(
     }));
 }
 
+/**
+ * The request `id` stands for: the one at the end of its chain of duplicates,
+ * as far as `byId` has them. A loop stops where it began.
+ */
+export function repeatedRequestId(
+  id: string,
+  byId: Map<string, Request>,
+): string {
+  const seen = new Set<string>();
+  let at = id;
+  for (;;) {
+    const r = byId.get(at);
+    if (!r || r.status !== "duplicate" || !r.duplicateOf || seen.has(at)) {
+      return at;
+    }
+    if (!byId.has(r.duplicateOf)) return at;
+    seen.add(at);
+    at = r.duplicateOf;
+  }
+}
+
+/**
+ * The repeats closed into `request`, directly or through another repeat, so
+ * a chain of duplicates counts on the request at its end.
+ */
+export function repeatsOf(request: Request, all: Request[]): Request[] {
+  const byId = new Map(all.map((r) => [r.id, r]));
+  return all.filter((r) =>
+    r.id !== request.id && r.status === "duplicate" &&
+    repeatedRequestId(r.id, byId) === request.id
+  );
+}
+
+/**
+ * Everyone added as asking for `request`, with those added to the repeats
+ * closed into it, so closing a repeat loses nobody. Each sourceRef counts once.
+ */
+export function gatheredRequesters(
+  request: Request,
+  all: Request[],
+): Requester[] {
+  const seen = new Set<string>();
+  return [request, ...repeatsOf(request, all)]
+    .flatMap((r) => r.requesters ?? [])
+    .filter((q) => !seen.has(q.sourceRef) && seen.add(q.sourceRef));
+}
+
 /** A request that may already ask for some text, and how closely. */
 export interface SimilarRequest {
   id: string;
@@ -264,7 +312,9 @@ export interface SimilarRequest {
  * half the shorter side's. Every status counts, as a withdrawn or declined
  * request is an answer too. A duplicate stands for the request it repeats. A
  * request logged with `sourceRef`, as its idempotency key or by whoever logged
- * it for its owner, scores 1.
+ * it for its owner, or with a requester added from it, scores 1. A duplicate
+ * stands for the request at the end of its chain, and askedBy counts the
+ * repeats closed into it, directly or not, and their requesters.
  */
 export function similarRequests(
   text: string,
@@ -277,6 +327,8 @@ export function similarRequests(
 ): SimilarRequest[] {
   const mine = words(text);
   const byId = new Map(all.map((s) => [s.request.id, s]));
+  const requests = all.map((s) => s.request);
+  const requestById = new Map(requests.map((r) => [r.id, r]));
   const best = new Map<string, number>();
   for (const { request: r, idempotencyKeys = [] } of all) {
     const theirs = words(`${r.title} ${r.requestedPhrase ?? ""}`);
@@ -286,15 +338,13 @@ export function similarRequests(
     if (
       ref &&
       (r.loggedBy?.sourceRef === ref ||
-        idempotencyKeys.some((k) => k.key === ref))
+        idempotencyKeys.some((k) => k.key === ref) ||
+        r.requesters?.some((q) => q.sourceRef === ref))
     ) {
       score = 1;
     }
     if (score < 0.5) continue;
-    const target = r.status === "duplicate" && r.duplicateOf &&
-        byId.has(r.duplicateOf)
-      ? r.duplicateOf
-      : r.id;
+    const target = repeatedRequestId(r.id, requestById);
     best.set(target, Math.max(best.get(target) ?? 0, score));
   }
   return [...best.entries()]
@@ -306,8 +356,8 @@ export function similarRequests(
         title: r.title,
         status: r.status,
         score: Math.round(score * 100) / 100,
-        askedBy: 1 + (r.requesters?.length ?? 0) +
-          all.filter((s) => s.request.duplicateOf === id).length,
+        askedBy: 1 + gatheredRequesters(r, requests).length +
+          repeatsOf(r, requests).length,
       };
     })
     .sort((a, b) =>

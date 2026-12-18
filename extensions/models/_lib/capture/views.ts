@@ -6,12 +6,14 @@ import {
   type BuildResultRecord,
   currentBuild,
   exampleChecks,
+  gatheredRequesters,
   latestAgreed,
   latestSpecification,
   openQuestions,
   type Person,
   registryUrl,
   releaseProblems,
+  repeatsOf,
   type Request,
   roleOf,
   specificationProblems,
@@ -95,10 +97,11 @@ export function toWebSummary(stored: Stored, all: Stored[] = []): WebSummary {
   const target = request.duplicateOf === undefined
     ? undefined
     : all.find((s) => s.request.id === request.duplicateOf);
+  const repeats = new Set(
+    repeatsOf(request, all.map((s) => s.request)).map((r) => r.id),
+  );
   const duplicates = all
-    .filter((s) =>
-      s.request.status === "duplicate" && s.request.duplicateOf === request.id
-    )
+    .filter((s) => repeats.has(s.request.id))
     .sort((a, b) => a.request.createdAt.localeCompare(b.request.createdAt))
     .map(refOf);
   return {
@@ -113,7 +116,9 @@ export function toWebSummary(stored: Stored, all: Stored[] = []): WebSummary {
     imported: before !== null,
     duplicateOf: target ? refOf(target) : null,
     duplicates,
-    requesters: (request.requesters ?? []).map((r) => ({
+    requesters: gatheredRequesters(request, all.map((s) => s.request)).map((
+      r,
+    ) => ({
       name: r.name,
       sourceRef: r.sourceRef,
       note: r.note,
