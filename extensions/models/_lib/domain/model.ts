@@ -43,6 +43,11 @@ export interface Person {
   isBuilder: boolean;
   standIn?: StandInRole;
   /**
+   * The email of the person this agent takes steps for with Quick Agree,
+   * within the limits set on the behavior. Absent: it acts for nobody.
+   */
+  actsFor?: string;
+  /**
    * Their swamp serve login, such as `user:alice`: the Capture app acts as
    * them when that login runs one of its steps. Absent: the app can't.
    */
@@ -392,6 +397,8 @@ export interface Transition {
   by: string;
   at: string;
   note: string | null;
+  /** Set when an agent took the step for the outcome owner (Quick Agree). */
+  onBehalf?: { of: string; agentName: string };
 }
 
 /**

@@ -11,6 +11,7 @@ export * from "./lifecycle.ts";
 export * from "./model.ts";
 export * from "./outcome_spec_v1.ts";
 export * from "./permissions.ts";
+export * from "./quick_agree.ts";
 export { recipeProblems, requestedCriterion } from "./recipe.ts";
 export {
   closeAsDuplicate,

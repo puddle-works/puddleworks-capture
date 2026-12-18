@@ -113,6 +113,15 @@ export const GlobalArgsSchema = z.object({
   requesterAgentAs: z.string().trim().max(200).default("").describe(
     "The requester agent's email in the people list (add_person standIn=requester), as on the Slack behavior. Blank: the app brings in no requester agent.",
   ),
+  quickAgreeMaxRisk: z.enum(["off", "low", "medium"]).default("off").describe(
+    "The highest risk of spec Quick Agree may agree for an outcome owner (an agent with actsFor set). off: it agrees nothing, though it may still submit and withdraw.",
+  ),
+  quickAgreePerWeek: z.number().int().min(0).max(1000).default(100).describe(
+    "The most requests Quick Agree may agree in any 7 days.",
+  ),
+  quickAgreePauseAt: z.number().int().min(0).max(10_000).default(50).describe(
+    "Quick Agree pauses agreeing while this many agreed requests or more are waiting to be built, and starts again once fewer are.",
+  ),
 });
 /** The settings, as the methods see them. */
 export type GlobalArgs = z.infer<typeof GlobalArgsSchema>;
@@ -205,6 +214,11 @@ async function run(
     newId: () => crypto.randomUUID(),
     appUrl: globalArgs.appUrl.replace(/\/+$/, ""),
     newSpecKind: globalArgs.newSpecKind,
+    quickAgree: {
+      maxRisk: globalArgs.quickAgreeMaxRisk,
+      perWeek: globalArgs.quickAgreePerWeek,
+      pauseAt: globalArgs.quickAgreePauseAt,
+    },
     ...(globalArgs.searchRegistry && {
       search: (text: string, ref: string, at: string) =>
         askSearch(
@@ -539,6 +553,7 @@ export const model = {
         isBuilder: z.boolean(),
         standIn: z.enum(STAND_IN_ROLES).optional(),
         principal: z.string().optional(),
+        actsFor: z.string().optional(),
       }),
       lifetime: "infinite" as const,
       garbageCollection: 10,
@@ -755,6 +770,9 @@ export const model = {
         principal: principal.optional().describe(
           "Their swamp serve login, such as user:alice, so the Capture app acts as them when they sign in. One person each; never a stand-in.",
         ),
+        actsFor: z.email().optional().describe(
+          "Makes them a Quick Agree agent for this person: it may submit, agree (within the quickAgree settings) and withdraw that person's requests for them with act_for.",
+        ),
       }),
       execute: (
         args: {
@@ -763,6 +781,7 @@ export const model = {
           builder: boolean;
           standIn?: (typeof STAND_IN_ROLES)[number];
           principal?: string;
+          actsFor?: string;
         },
         context: CaptureContext,
       ) =>
@@ -790,6 +809,9 @@ export const model = {
         principal: principal.or(z.literal("")).optional().describe(
           "Their swamp serve login, such as user:alice, so the Capture app acts as them when they sign in. Blank takes it away.",
         ),
+        actsFor: z.union([z.literal(""), z.email()]).optional().describe(
+          "The person they act for with Quick Agree. Blank stops them acting for anyone.",
+        ),
       }),
       execute: (
         args: {
@@ -797,6 +819,7 @@ export const model = {
           name?: string;
           builder?: boolean;
           principal?: string;
+          actsFor?: string;
         },
         context: CaptureContext,
       ) =>
@@ -1195,6 +1218,47 @@ export const model = {
         ),
       }),
       (s, who, a) => s.closeAsDuplicate(who, a.id, a.of),
+    ),
+
+    act_for: change(
+      "Quick Agree: an agent with actsFor set takes one of the outcome owner's steps for them: submit a draft, agree the proposed spec, or withdraw. It is recorded as the agent's, for the owner, with the rule it followed. Agreeing is refused above quickAgreeMaxRisk, beyond quickAgreePerWeek in 7 days, while quickAgreePauseAt or more agreed requests wait to be built, and unless a reviewer passed the version up for agreement. Agreeing writes the outcome spec, as agree does.",
+      "Took a step for the owner on",
+      withId.extend({
+        step: z.enum(["submit", "agree", "withdraw"]).describe(
+          "The owner's step to take.",
+        ),
+        rule: z.string().trim().min(1).max(500).describe(
+          "Which Quick Agree rule this follows, such as 'repeat of #12' or '5 sessions, low risk, review passed'. It shows on the request's history.",
+        ),
+        version: z.coerce.number().int().min(1).optional().describe(
+          "With agree: the spec version to agree. Left out: the one up for agreement.",
+        ),
+      }),
+      async (s, who, a, context, store) => {
+        const { stored, document } = await s.onBehalf(
+          who,
+          a.id,
+          a.step,
+          a.rule,
+          a.version,
+        );
+        if (document) {
+          store.add(
+            await context.writeResource(
+              "outcomeSpec",
+              `outcome-spec-${stored.request.id}`,
+              { ...document },
+            ),
+          );
+        }
+        return stored;
+      },
+    ),
+    reopen: change(
+      "Undo a withdrawal Quick Agree made, back to the step the request was at. Its outcome owner, or the agent that withdrew it, can. A request its owner withdrew stays withdrawn.",
+      "Reopened",
+      withId,
+      (s, who, a) => s.reopen(who, a.id),
     ),
 
     invite: change(

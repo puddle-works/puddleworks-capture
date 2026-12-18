@@ -926,3 +926,81 @@ describe("build results", () => {
     });
   });
 });
+
+describe("Quick Agree through the services", () => {
+  it("lets only someone in the people list be named, and not by a stand-in or themselves", async () => {
+    const { services } = await setup();
+    await expect.rejects(
+      services.addPerson({
+        email: "qa@example.com",
+        name: "QA",
+        builder: false,
+        actsFor: "nobody@example.com",
+      }),
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    await expect.rejects(
+      services.updatePerson({ email: OLIVE, actsFor: OLIVE }),
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    const qa = await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: "Olive@Example.com",
+    });
+    expect(qa.actsFor).toBe(OLIVE);
+    expect(
+      (await services.updatePerson({ email: "qa@example.com", actsFor: "" }))
+        .actsFor,
+    ).toBe(undefined);
+  });
+
+  it("submits and withdraws for the owner, reopens, and refuses an agent acting for someone else", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    await services.create(OLIVE, draft);
+    const { stored } = await services.onBehalf(
+      "qa@example.com",
+      "#1",
+      "submit",
+      "strong",
+    );
+    expect(stored.request.status).toBe("discussing");
+    const gone = await services.onBehalf(
+      "qa@example.com",
+      "#1",
+      "withdraw",
+      "repeat of #3",
+    );
+    expect(gone.stored.request.status).toBe("withdrawn");
+    expect((await services.reopen(OLIVE, "#1")).request.status).toBe(
+      "discussing",
+    );
+    await services.create(CAL, draft);
+    await expect.rejects(
+      services.onBehalf("qa@example.com", "#2", "submit", "x"),
+      expect.objectContaining({ code: "not_allowed" }),
+    );
+  });
+
+  it("refuses to agree while Quick Agree is off", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    await services.create(OLIVE, draft);
+    await expect.rejects(
+      services.onBehalf("qa@example.com", "#1", "agree", "x"),
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+  });
+});

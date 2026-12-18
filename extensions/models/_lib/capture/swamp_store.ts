@@ -89,6 +89,8 @@ export function toPerson(data: Record<string, unknown>): Person {
       { standIn: data.standIn }),
     ...(typeof data.principal === "string" && data.principal !== "" &&
       { principal: data.principal }),
+    ...(typeof data.actsFor === "string" && data.actsFor !== "" &&
+      { actsFor: data.actsFor }),
   };
 }
 

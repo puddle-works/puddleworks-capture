@@ -30,6 +30,10 @@ import {
   possibleDuplicates,
   postMessage,
   propose,
+  quickAgree,
+  type QuickAgreeLimits,
+  quickSubmit,
+  quickWithdraw,
   recordAcceptanceTest,
   recordBuildResult,
   recordDelivery,
@@ -39,6 +43,7 @@ import {
   recordStandInTurn,
   type RegistrySearch,
   removeParticipant,
+  reopen,
   type Request,
   requestChanges,
   type RequestDetails,
@@ -94,6 +99,8 @@ export interface ServiceDeps {
   search?: (text: string, ref: string, at: string) => Promise<RegistrySearch>;
   /** The kind a new request's spec starts as. Absent: recipe. */
   newSpecKind?: SpecKind;
+  /** How far Quick Agree may go. Absent: it is off. */
+  quickAgree?: QuickAgreeLimits;
 }
 
 /** Statuses a builder could still join a request in. */
@@ -142,8 +149,9 @@ function newestFirst(a: Stored, b: Stored): number {
 export type Services = ReturnType<typeof createServices>;
 
 export function createServices(
-  { store, clock, newId, appUrl, search: askSearch, newSpecKind }: ServiceDeps,
+  deps: ServiceDeps,
 ) {
+  const { store, clock, newId, appUrl, search: askSearch, newSpecKind } = deps;
   async function personByEmail(email: string): Promise<Person | undefined> {
     const wanted = email.trim().toLowerCase();
     return (await store.allPeople()).find((p) => p.email === wanted);
@@ -249,6 +257,35 @@ export function createServices(
    * A swamp serve login for `person`, checked: one person each, and never a
    * stand-in, which acts only through its turn. "" means none.
    */
+  /** The email an agent may act for: someone else in the people list, not a stand-in. */
+  async function checkActsFor(
+    actsFor: string,
+    email: string,
+    standIn?: StandInRole,
+  ): Promise<string> {
+    const forEmail = actsFor.trim().toLowerCase();
+    if (standIn) {
+      throw new DomainError(
+        "invalid_input",
+        "A stand-in agent can't act for anyone with Quick Agree.",
+      );
+    }
+    if (forEmail === email) {
+      throw new DomainError(
+        "invalid_input",
+        "Someone can't act for themselves.",
+      );
+    }
+    const owner = await personByEmail(forEmail);
+    if (!owner || owner.standIn) {
+      throw new DomainError(
+        "invalid_input",
+        `${forEmail} isn't a person in the people list.`,
+      );
+    }
+    return forEmail;
+  }
+
   async function checkPrincipal(principal: string, person: Person) {
     if (principal === "") return;
     if (person.standIn) {
@@ -330,6 +367,7 @@ export function createServices(
         builder: boolean;
         standIn?: StandInRole;
         principal?: string;
+        actsFor?: string;
       },
     ): Promise<Person> {
       const email = input.email.trim().toLowerCase();
@@ -346,6 +384,8 @@ export function createServices(
         isBuilder: input.builder,
         ...(input.standIn && { standIn: input.standIn }),
         ...(input.principal && { principal: input.principal }),
+        ...(input.actsFor &&
+          { actsFor: await checkActsFor(input.actsFor, email, input.standIn) }),
       };
       await checkPrincipal(input.principal ?? "", person);
       await store.savePerson(person);
@@ -362,16 +402,22 @@ export function createServices(
         name?: string;
         builder?: boolean;
         principal?: string;
+        actsFor?: string;
       },
     ): Promise<Person> {
       const found = await actor(input.email, true);
-      const { principal: _, ...rest } = found;
+      const { principal: _, actsFor: __, ...rest } = found;
       const principal = input.principal ?? found.principal ?? "";
+      const actsFor = input.actsFor === undefined
+        ? found.actsFor ?? ""
+        : input.actsFor &&
+          await checkActsFor(input.actsFor, found.email, found.standIn);
       const person: Person = {
         ...rest,
         name: input.name?.trim() ?? found.name,
         isBuilder: input.builder ?? found.isBuilder,
         ...(principal && { principal }),
+        ...(actsFor && { actsFor }),
       };
       if (input.principal !== undefined) {
         await checkPrincipal(input.principal, person);
@@ -618,6 +664,80 @@ export function createServices(
       await store.saveRequest(saved);
       return saved;
     },
+    /**
+     * One of the outcome owner's steps, taken by the agent acting for them
+     * (Quick Agree). The agent need not be on the request.
+     */
+    async onBehalf(
+      as: string,
+      id: string,
+      step: "submit" | "agree" | "withdraw",
+      rule: string,
+      version?: number,
+    ): Promise<{ stored: Stored; document: OutcomeSpecV1 | null }> {
+      const agent = await actor(as);
+      const stored = await find(id);
+      if (!stored || !agent.actsFor) {
+        throw new DomainError(
+          "not_found",
+          `There is no request ${id}, or it isn't shared with you.`,
+        );
+      }
+      const owner = (await store.allPeople()).find((p) =>
+        p.userId === stored.request.outcomeOwnerId
+      );
+      if (!owner) {
+        throw new DomainError("not_found", "The request's owner has left.");
+      }
+      const at = clock();
+      let next: Request;
+      if (step === "submit") {
+        next = quickSubmit(stored.request, agent, owner, rule, at);
+      } else if (step === "withdraw") {
+        next = quickWithdraw(stored.request, agent, owner, rule, at);
+      } else {
+        const v = version ?? latestSpecification(stored.request)?.version ?? 0;
+        const spec = stored.request.specifications.find((s) => s.version === v);
+        const weekAgo = new Date(Date.parse(at) - 7 * 86_400_000)
+          .toISOString();
+        const all = (await store.allRequests()).map((s) => s.request);
+        next = quickAgree(
+          stored.request,
+          agent,
+          owner,
+          {
+            version: v,
+            specHash: spec ? await sha256(specHashInput(spec.content)) : "",
+          },
+          deps.quickAgree ?? { maxRisk: "off", perWeek: 0, pauseAt: 0 },
+          {
+            agreedThisWeek: all.flatMap((r) => r.transitions)
+              .filter((t) => t.onBehalf && t.to === "agreed" && t.at >= weekAgo)
+              .length,
+            waiting: all.filter((r) => r.status === "agreed").length,
+          },
+          rule,
+          at,
+        );
+      }
+      const saved = { ...stored, request: next, version: stored.version + 1 };
+      await store.saveRequest(saved);
+      return {
+        stored: saved,
+        document: step === "agree"
+          ? toOutcomeSpecV1(
+            next,
+            next.updatedAt,
+            `${appUrl}/requests/${next.id}`,
+          )
+          : null,
+      };
+    },
+
+    /** Undoes a withdrawal Quick Agree made. */
+    reopen: (as: string, id: string) =>
+      mutate(as, id, (r, p, at) => reopen(r, p, at)),
+
     propose: (as: string, id: string) =>
       mutate(as, id, (r, p, at) => propose(r, p, at)),
     requestChanges: (as: string, id: string, note: string) =>
