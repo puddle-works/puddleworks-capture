@@ -33,9 +33,11 @@ stand-in agent the open requests that may repeat the one it is on.
   rule (two title or phrase words in common, and half of the shorter side's),
   but counts every status, since a withdrawn or declined request answers the
   question too, and counts a duplicate as the request it repeats. A request
-  logged with the same `sourceRef`, as its idempotency key or its logged-by
-  reference, scores 1. Each match says how many asked for it (`askedBy`). It
-  changes nothing.
+  logged with the same `sourceRef`, as its idempotency key, its logged-by
+  reference or a requester added from it, scores 1. Each match says how many
+  asked for it (`askedBy`), counting the requesters added to the repeats closed
+  into it, each source once, so closing a repeat loses nobody; the page counts
+  and names them the same way. It changes nothing.
 - **A builder searches every request**, drafts included, as a builder may
   already close any of them as a duplicate. Anyone else searches what they can
   read.

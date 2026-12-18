@@ -11,6 +11,7 @@ import { isClosed, statusWords } from "./lifecycle.ts";
 import {
   type Person,
   type Request,
+  type Requester,
   type RequestStatus,
   SpecificationContentSchema,
   type StandInRole,
@@ -234,6 +235,20 @@ export function possibleDuplicates(
     }));
 }
 
+/**
+ * Everyone added as asking for `request`, with those added to the repeats
+ * closed into it, so closing a repeat loses nobody. Each sourceRef counts once.
+ */
+export function gatheredRequesters(
+  request: Request,
+  all: Request[],
+): Requester[] {
+  const seen = new Set<string>();
+  return [request, ...all.filter((r) => r.duplicateOf === request.id)]
+    .flatMap((r) => r.requesters ?? [])
+    .filter((q) => !seen.has(q.sourceRef) && seen.add(q.sourceRef));
+}
+
 /** A request that may already ask for some text, and how closely. */
 export interface SimilarRequest {
   id: string;
@@ -252,7 +267,8 @@ export interface SimilarRequest {
  * half the shorter side's. Every status counts, as a withdrawn or declined
  * request is an answer too. A duplicate stands for the request it repeats. A
  * request logged with `sourceRef`, as its idempotency key or by whoever logged
- * it for its owner, scores 1.
+ * it for its owner, or with a requester added from it, scores 1. askedBy counts
+ * the requesters added to the repeats closed into it too.
  */
 export function similarRequests(
   text: string,
@@ -265,6 +281,7 @@ export function similarRequests(
 ): SimilarRequest[] {
   const mine = words(text);
   const byId = new Map(all.map((s) => [s.request.id, s]));
+  const requests = all.map((s) => s.request);
   const best = new Map<string, number>();
   for (const { request: r, idempotencyKeys = [] } of all) {
     const theirs = words(`${r.title} ${r.requestedPhrase ?? ""}`);
@@ -274,7 +291,8 @@ export function similarRequests(
     if (
       ref &&
       (r.loggedBy?.sourceRef === ref ||
-        idempotencyKeys.some((k) => k.key === ref))
+        idempotencyKeys.some((k) => k.key === ref) ||
+        r.requesters?.some((q) => q.sourceRef === ref))
     ) {
       score = 1;
     }
@@ -294,8 +312,8 @@ export function similarRequests(
         title: r.title,
         status: r.status,
         score: Math.round(score * 100) / 100,
-        askedBy: 1 + (r.requesters?.length ?? 0) +
-          all.filter((s) => s.request.duplicateOf === id).length,
+        askedBy: 1 + gatheredRequesters(r, requests).length +
+          requests.filter((d) => d.duplicateOf === id).length,
       };
     })
     .sort((a, b) =>

@@ -84,6 +84,36 @@ describe("viewer views", () => {
     });
   });
 
+  it("count the requesters of a repeat closed into a request on that request", () => {
+    const q = (sourceRef: string) => ({
+      name: sourceRef,
+      email: null,
+      sourceRef,
+      note: "",
+      addedBy: owner.userId,
+      addedAt: T2,
+    });
+    const target = stored();
+    const repeat = {
+      ...stored(),
+      number: 8,
+      request: {
+        ...target.request,
+        id: "r-2",
+        status: "duplicate" as const,
+        duplicateOf: "r-1",
+        requesters: [q("h:a"), q("h:b")],
+      },
+    };
+    const own = {
+      ...target,
+      request: { ...target.request, requesters: [q("h:a")] },
+    };
+    expect(
+      toWebSummary(own, [own, repeat]).requesters.map((r) => r.sourceRef),
+    ).toEqual(["h:a", "h:b"]);
+  });
+
   it("show the whole request with names in place of ids, and no idempotency keys", () => {
     const view = toWebRequest(stored());
     expect(view.specifications[0]).toMatchObject({

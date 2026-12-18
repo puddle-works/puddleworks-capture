@@ -6,6 +6,7 @@ import {
   type BuildResultRecord,
   currentBuild,
   exampleChecks,
+  gatheredRequesters,
   latestAgreed,
   latestSpecification,
   openQuestions,
@@ -113,7 +114,9 @@ export function toWebSummary(stored: Stored, all: Stored[] = []): WebSummary {
     imported: before !== null,
     duplicateOf: target ? refOf(target) : null,
     duplicates,
-    requesters: (request.requesters ?? []).map((r) => ({
+    requesters: gatheredRequesters(request, all.map((s) => s.request)).map((
+      r,
+    ) => ({
       name: r.name,
       sourceRef: r.sourceRef,
       note: r.note,

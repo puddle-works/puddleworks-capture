@@ -1198,8 +1198,8 @@ first, and changes nothing. It matches the words of titles and phrases by the
 same rule the stand-in agents use to spot repeats: at least two words in common,
 and half of the shorter title's. Every status counts, because a withdrawn or
 declined request is an answer too, and a duplicate counts as the request it
-repeats. A request logged with the same `sourceRef` always matches, with
-score 1. It writes `similar-latest` in the `puddleworks.dev/capture-similar/v1`
+repeats. A request logged with the same `sourceRef`, or with a requester added
+from it, always matches, with score 1. It writes `similar-latest` in the `puddleworks.dev/capture-similar/v1`
 shape:
 
 ```bash
@@ -1209,7 +1209,8 @@ swamp behavior run capture find_similar --input text="Scan git history for secre
 
 Each match has its `number`, `title`, `status`, `score` (0.5 to 1) and
 `askedBy`: 1 for whoever raised it, plus its added requesters and the repeats
-closed into it. A builder searches every request, drafts included; anyone else
+closed into it. Closing a repeat loses nobody: the requesters added to it count
+on the request it repeats, and the page names them there, each source once. A builder searches every request, drafts included; anyone else
 only the ones they can read.
 
 `add_requester` records that someone else asked for what a request asks for.
