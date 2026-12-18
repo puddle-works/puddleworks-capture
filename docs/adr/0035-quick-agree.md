@@ -1,11 +1,13 @@
-# ADR-0034: Quick Agree: an agent takes the owner's steps within limits
+# ADR-0035: Quick Agree: an agent takes the owner's steps within limits
 
 ## Status
 
-Proposed (2026-12-18). Built on branch `puck/quick-agree`, not merged or
-released. Mark decided it on 18 December 2026 in his answers to the Capture
-backlog triage plan: "T1a T2c but with a limit of 100 a week T3b T4a T5c T6a T7a
-T8a", and then "Pause at 50".
+Proposed (2026-12-18). Built on branch `puck/quick-agree` (PR #149), to ship in
+Capture 2026.12.18.2 with Quick Agree switched off (`quickAgreeMaxRisk` off)
+until Mark says to turn it on. Mark approved merging and releasing it on 18
+December 2026 ("1a"). Mark decided it on 18 December 2026 in his answers to the
+Capture backlog triage plan: "T1a T2c but with a limit of 100 a week T3b T4a T5c
+T6a T7a T8a", and then "Pause at 50".
 
 ## Context
 
