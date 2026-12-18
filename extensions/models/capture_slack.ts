@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.18.1",
+  version: "2026.12.18.2",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -237,6 +237,12 @@ export const model = {
       toVersion: "2026.12.18.1",
       description:
         "Released with the requests behavior's 2026.12.18.1 changes: find_similar and add_requester. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.2",
+      description:
+        "Released with the requests behavior's 2026.12.18.2 changes: Quick Agree. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

@@ -2412,6 +2412,10 @@ describe("stand-in turns after the Capture app's steps", () => {
       search: "search",
       // An existing desk's new requests stay recipes (#131).
       newSpecKind: "recipe",
+      // Quick Agree agrees nothing until the owner turns it on.
+      quickAgreeMaxRisk: "off",
+      quickAgreePerWeek: 100,
+      quickAgreePauseAt: 50,
     });
   });
 

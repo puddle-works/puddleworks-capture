@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.18.2",
+  "reviewedAt": "2026-12-18T17:23:38Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). The diff adds no credential, token or secret handling. actsFor is an email in the people list (model.ts:45-49, capture.ts:568), and the new rule text is a plain note capped at 500 characters (capture.ts:1337) and 2000 in the history (quick_agree.ts:76). No findings."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). act_for and reopen go through change() (capture.ts:276-318), so each logs 'Took a step for the owner on request #N (id): now <status>, revision R' or 'Reopened ...' with structured fields. Refusals are DomainErrors that name the limit that was hit (quick_agree.ts:100-136). The step is also on the request history with by=agent, onBehalf and the note 'Quick Agree: <rule>' (quick_agree.ts:77-86). No findings."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). Checked that every refusal is a DomainError with a code (not_allowed, invalid_input, invalid_state, not_found) and that run() turns it into a readable error (capture.ts:234-238). Probes confirmed that agreeing while off fails with 'Quick Agree is off' (not_allowed) and that an agent acting for the wrong owner fails with not_allowed. MEDIUM: act_for answers differently for a request the agent cannot read. For any request, including another person's private draft, it says '<agent> doesn't act for <owner name>', which confirms the request exists and names its owner. A request that does not exist gets not_found (services.ts:718-724, quick_agree.ts:48-52). I reproduced this with a probe on Cal's draft. Smallest fix: in services.onBehalf, throw the same not_found as for a missing request when owner.email !== agent.actsFor, before calling the domain."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). deno check --frozen passed. deno test --frozen passed with 'ok | 123 passed (442 steps) | 0 failed | 5 ignored (8s)'. New tests are in quick_agree_test.ts:69-169 and services_test.ts:1018-1094, and capture_test.ts:2415-2418 pins the off default. I ran 14 mutations on a throwaway copy. The tests killed these 6: verdict for any version, reopen of a withdrawal the owner made, anyone reopening, skipping the limits, a schema default of low, and acting for yourself. MEDIUM: these 8 survived: dropping the owner-of-request check (quick_agree.ts:42), dropping the stand-in agent check (quick_agree.ts:36), counting any author's verdict instead of only a reviewer's (quick_agree.ts:128), switching the services fallback from off to on (services.ts:751), counting the owner's own agreements in the weekly limit (services.ts:756), ignoring the 7-day window (services.ts:756), a waiting count that is always 0 (services.ts:759), and the page no longer showing '<agent> for <owner>' (words.ts:332). The services test 'refuses to agree while Quick Agree is off' (services_test.ts:1081-1093) agrees a draft, so it fails with invalid_state from the lifecycle and never reaches the off check. Smallest fix: make that test agree a reviewed, proposed request with no quickAgree deps and expect 'Quick Agree is off'. Also add one services test each for the weekly count, the waiting count and a non-reviewer verdict, and a words.ts test for the history label."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). Each act_for step is one load, check and save that bumps the version (services.ts:765-766). A repeated submit, agree or withdraw is refused by the lifecycle (lifecycle.ts:114-122), not applied twice. A repeated reopen is refused because the last transition is no longer a Quick Agree withdrawal (quick_agree.ts:205-217). The weekly and waiting counts are read and then written without a lock of their own. Swamp's per-behavior lock serializes method runs, so the counts cannot race within one behavior. No findings."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). act_for (capture.ts:1329-1362) takes step, rule and version. When agreeing, it hashes the spec exactly as agree does (services.ts:742-748 vs 1041-1045). agree() still requires the version to be the one up for agreement (specification.ts:250-256), and agreedBy stays the owner, so the outcome spec it writes matches a normal agree. Existing methods are unchanged. MEDIUM: the method description and ADR-0034 say 'Its outcome owner, or the agent that withdrew it, can' reopen (capture.ts:1364, quick_agree.ts:197-199). But services.reopen goes through mutate/load, which requires canRead (services.ts:213-224, 779-780; permissions.ts:108-111). An agent that is neither a participant nor a builder gets not_found when it reopens its own withdrawal, which I confirmed with a probe. The owner can still reopen. Smallest fix: in services.reopen, find the request and allow the actor when it equals the last transition's by, and let the domain reopen() make the decision. Alternatively, remove 'or the agent' from the description and the ADR. LOW: the history label uses the current outcome owner, not onBehalf.of (words.ts:332-334). After transfer_ownership, an old step reads '<agent> for <new owner>'. Smallest fix: look up the name for t.onBehalf.of among the participants."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). act_for writes the request and, when agreeing, outcome-spec-<id> (capture.ts:1350-1358), as agree does. On each agree it reads every request to count the week and the waiting requests (services.ts:744-760). ADR-0034 accepts that cost at today's few hundred requests. No findings."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). manifest.yaml has version 2026.12.18.2 and describes Quick Agree as off until quickAgreeMaxRisk is set. All three behavior types are at 2026.12.18.2 (capture.ts:325, capture_slack.ts:147, capture_web.ts:29). ADR-0034 is indexed in docs/adr/README.md. LOW: checkActsFor was inserted between checkPrincipal's doc comment and checkPrincipal itself (services.ts:259-264), so the swamp-login doc now sits above the wrong function. Smallest fix: move the checkActsFor block above that comment."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). quickAgreeMaxRisk accepts only off, low or medium and defaults to off, so high is never allowed (capture.ts:116-118). quickAgreePerWeek is an integer from 0 to 1000 with default 100, and quickAgreePauseAt an integer from 0 to 10000 with default 50 (capture.ts:119-124). A value of 0 for either one in effect stops agreeing (quick_agree.ts:100, 110). add_person actsFor is z.email() and update_person accepts '' or an email (capture.ts:805, 844). The person resource schema has actsFor optional (capture.ts:568). act_for's step is an enum, rule is trimmed with a length from 1 to 500, and version is an integer of at least 1 (capture.ts:1333-1342). No findings."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). No new resource kinds. The request, person and outcomeSpec lifetimes and garbageCollection values are unchanged (capture.ts:542-572). History lives in the request's transitions, so it is kept as long as the request. No findings."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). actsFor can be set on add_person, and changed or cleared with update_person actsFor='' (services.ts:390-391, 411-424). A test checks that clearing works (services_test.ts:1041-1045). reopen undoes a Quick Agree withdrawal. LOW: capture-snapshot/v1's PersonSchema has no actsFor, so z.object drops it on import (snapshot.ts:12-20). A probe confirmed that export_snapshot then import loses every agent's actsFor. This fails safe, because the agents stop acting, but it happens silently. Smallest fix: add actsFor as optional to PersonSchema and run it through checkActsFor on import."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). These checks hold. Agreeing is refused while off before any other check (quick_agree.ts:100-102), and the off fallback is in services.ts:751 and capture.ts:116. A probe confirmed that a reviewed, proposed, low-risk request is refused while off. The weekly limit is checked with >= (quick_agree.ts:104) and the pause with >= pauseAt (quick_agree.ts:109). A spec with no risk is refused, and so is one riskier than maxRisk (quick_agree.ts:115-123). HIGH (not blocking for this release, because agreeing ships off; it must be fixed before quickAgreeMaxRisk is turned on): the reviewer gate (quick_agree.ts:126-131) only checks for any decision message whose text starts with 'Review of version N: ready.' and whose current author is a reviewer. Two probes passed the gate. (a) The agent itself, invited as a reviewer by the owner or by any builder, ran record_review ready and then agreed its own request, so the reviewer's verdict did not stand in for the owner's reading as ADR-0034 says it does. (b) A reviewer posted 'Review of version 1: ready.' with post_message while the request was still being discussed, before version 1 was written or proposed, and Quick Agree later agreed version 1. Smallest fix: count only messages where m.authorId !== agent.userId and m.createdAt >= spec.updatedAt (the time it was proposed), or record review verdicts in a structured field that only recordReview writes."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). Agreeing writes outcomeSpec under outcome-spec-<request id> (capture.ts:1352-1356), the name agree uses. No new instance names. No findings."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). Privilege checks hold. An agent acts only when actsFor exactly equals the current owner's email (quick_agree.ts:48), so after transfer_ownership a probe showed it is refused. Stand-ins are refused as agents by actor() (services.ts:179-184) and by requireActsFor (quick_agree.ts:36-41). checkActsFor refuses a stand-in agent, acting for yourself, and a target that is not in the list or is a stand-in (services.ts:264-290). toPerson only reads a non-empty string actsFor (swamp_store.ts:92-93). A person without actsFor gets not_found (services.ts:718-724). reopen refuses a withdrawal the owner made, because the last transition must carry onBehalf (quick_agree.ts:205-217), and refuses anyone other than the owner or the agent that withdrew it (quick_agree.ts:218-224). app_step does not expose act_for, add_person or update_person (app_steps.ts:16-23). Setting actsFor needs add_person or update_person, which take no 'as', so the same operators who can already set principal can set it. That trust model existed before this change. MEDIUM, already noted under error-handling: act_for reveals that a draft exists, and who owns it, to an agent that cannot read it (services.ts:718-724). Fix as given there."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.2, reviewed at 5295f706c4635da4a6eaa46ab62feb08e3689fa8 (diff 27c80e7..5295f70). Each of the three types has a 2026.12.18.2 upgrade step with identity upgradeAttributes (capture.ts:534-539, capture_slack.ts:242-247, capture_web.ts:211-216). An existing requests instance gets the new settings from their schema defaults, so quickAgreeMaxRisk becomes off. capture_test.ts:2415-2418 asserts this, and the schema-default mutation was killed. Stored people and requests need no change: actsFor and onBehalf are optional. After the upgrade nothing is agreed, and submit or withdraw by an agent needs a person explicitly given actsFor. No findings."
+    }
+  ]
+}

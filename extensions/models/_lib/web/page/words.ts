@@ -275,6 +275,7 @@ const ACTION: Record<string, string> = {
   editDetails: "Details changed",
   closeAsDuplicate: "Closed as a duplicate",
   transferOwnership: "Handed to a new outcome owner",
+  reopen: "Reopened after Quick Agree withdrew it",
 };
 
 /** Every state change or change to the details, who made it and when, after the request was raised. */
@@ -327,7 +328,11 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
       const exported = request.exports.find((e) => e.exportedAt === t.at);
       label = exported ? exportedAs(exported) : "Exported";
     }
-    return { label, by: t.byName, at: t.at, note: t.note };
+    // An agent's step for the owner (Quick Agree) names both.
+    const by = t.onBehalf
+      ? `${t.onBehalf.agentName} for ${request.outcomeOwner.name}`
+      : t.byName;
+    return { label, by, at: t.at, note: t.note };
   });
   // An export once moved the status, so older ones are transitions too.
   const exports = request.exports
