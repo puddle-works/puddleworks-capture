@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.18.3",
+  "reviewedAt": "2026-12-18T17:45:29Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). The diff adds no credential, token or secret handling. actsFor is an email (model.ts:45-49, capture.ts:575). The triage method takes no secrets: published is a list of extension names capped at 200 characters each and 5000 entries (capture.ts:1414-1417), and triage-latest holds request ids, numbers, titles and rules only (capture.ts:719-753). No findings."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). triage logs 'Triage {mode}: {actions} steps, {refused} refused, {shortlist} on the shortlist' with structured fields (capture.ts:1461-1469). Each applied step is on the request history as the agent's, with onBehalf and the note 'Quick Agree: <rule>' (quick_agree.ts:77-86). MEDIUM: the message for the owner ignores refused steps. triageMessage(plan, applied) gets no refused list (capture.ts:1456, triage.ts:223-246), so with apply=true a step Capture refused is still counted in 'N cleared by rule' and listed under 'Cleared by Quick Agree:' as withdrawn or closed. The refusal is only in triage-latest.refused. Smallest fix: pass refused to triageMessage, leave refused ids out of the cleared count and list them as 'refused: <reason>'. LOW: the page labels every reopen 'Reopened after Quick Agree withdrew it' (words.ts:278), which is wrong after reopening a duplicate closing. Smallest fix: 'Reopened after Quick Agree closed it'."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). services.triage catches each step's DomainError and records it in refused, rethrowing anything else (services.ts:810-833), and run() turns DomainErrors into readable errors (capture.ts:238-240). triage as a person with no actsFor fails with not_allowed (services.ts:795-802), which services_test covers. LOW: the apply loop uses non-null assertions on store.getRequest(a.id) and on of (services.ts:812, 818). If a request vanished between plan and apply (not possible inside one locked run today), this is a TypeError that aborts the run after earlier steps were saved, instead of a refusal. Smallest fix: push a refused entry when either lookup returns undefined. The act_for existence leak from the earlier review is tracked in #155 and unchanged."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). deno check --frozen extensions/models/ web/ tests/ passed. deno test --frozen --allow-read --allow-write --allow-net=127.0.0.1 extensions/models/ web/ tests/ passed: 'ok | 125 passed (450 steps) | 0 failed | 5 ignored (6s)'; the 5 ignored are the Factory and Search example fixtures, ignored before this change too. Triage tests are triage_test.ts (planTriage, triageMessage, duplicate reopen) and services_test.ts (plan then apply, reopen, non-agent refused). I ran 17 mutations on a throwaway copy against triage_test.ts, quick_agree_test.ts and services_test.ts. Killed (9): dropping the owner filter (triage.ts:104), the apply=false gate (services.ts:809), the requesters condition on age-out, the earlier-number condition, the duplicateOf removal in reopen (quick_agree.ts:244), the 60-day default, the closed-target withdraw branch, the closed-into count, and the spot-check count. MEDIUM: survived (8): age-out boundary >= changed to > (triage.ts:178), published matching changed to a prefix match (triage.ts:152), dropping !cleared from the earlier-draft filter (triage.ts:171), the message always saying 'to clear' (triage.ts:228), reversing the age tie-break (triage.ts:209), the submit threshold 5 changed to 4 (triage.ts:203), the sameScore default 0.8 changed to 0.5 (triage.ts:97), and rethrowing refusals instead of recording them (services_test never makes a step get refused; services.ts:831). Smallest fix: add a near-miss published name, a draft at exactly 60 days, an applied message assertion, a refused-step services test, and a pair of titles scoring between 0.5 and 0.8. Quick Agree test gaps stay tracked in #155."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). apply=false returns before any save (services.ts:809); a probe confirmed the stored requests are byte-identical before and after a planning run, and the workflow defaults apply to false (workflow-capture-weekly-triage.yaml:24-27), which the flag preprocess reads as boolean (capture.ts:149-152). A rerun of apply=true finds no draft to clear again, as cleared drafts are no longer drafts (triage.ts:101-105); a repeat of a step already taken is refused by the lifecycle and recorded in refused. Spot checks are a stable hash of the day plus id (triage.ts:76-82, 214-218), so a same-day rerun picks the same ones, as ADR-0036 says. Each step is load, change, save with a version bump (services.ts:812-829); steps saved before a later refusal stay saved, which is the documented behavior. No findings beyond the logging one."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). The triage method (capture.ts:1405-1470) takes as, apply (default false), published, shortlist, ageOutDays and sameScore, and writes triage-latest in format puddleworks.dev/capture-triage/v1, whose schema matches TriagePlan plus applied, refused, message and ranAt (capture.ts:719-753, triage.ts:26-63). The workflow passes as, apply and published (workflow-capture-weekly-triage.yaml:38-47). Self-duplicates and cycles: a draft is closed only into a request past draft and not a duplicate (triage.ts:106-110), or into an earlier draft not cleared this run (triage.ts:169-172); a draft is never in pastDraft and never earlier than itself, two drafts without numbers compare as NaN and are not matched, and closeAsDuplicate also refuses itself and a closed target (request.ts:253-266). No cycle can form, since the target is never a duplicate. MEDIUM: the age-out rule ignores repeats. It withdraws a draft with no added requesters and updatedAt 60 days old (triage.ts:177-185), but repeats closed into it (by an earlier triage) do not count and do not touch its updatedAt. A probe: #6 closed into #5 on day 0, and 75 days later triage withdrew #5 as 'untouched for 60 days, and nobody else asked', leaving #6 a duplicate of a withdrawn request. Dredge's session count is also ignored. The README says 'a draft nobody else asked for' (README triage section). Reopen undoes it. Smallest fix: also require repeatsOf(r.id) === 0 (and optionally sessionsIn(r) <= 1) in the age-out condition, or reword the rule and docs to 'no added requester'. LOW: published-extension matching is an exact Set lookup, so a longer name such as @puddleworks/branch-checker does not match @puddleworks/branch-check. But the regex stops at a dot in the name part (triage.ts:146), so 'named @puddleworks/branch-check.v2' reads as @puddleworks/branch-check and would be withdrawn as published (confirmed with deno eval). Smallest fix: allow dots in the name segment and trim a trailing dot, or match up to whitespace."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). Each triage run reads every request once to plan (services.ts:805) and, with apply, reads and writes each cleared request plus its target (services.ts:812-829). It writes one triage-latest resource per run (capture.ts:1449-1458). best() compares each draft against every past-draft request and earlier draft, O(n squared) title comparisons, fine at the 551 requests the README cites. No findings."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). manifest.yaml is 2026.12.18.3, describes Quick Agree as agreeing nothing until quickAgreeMaxRisk is set and triage as only planning unless apply=true, lists act_for, reopen and triage, and adds workflow-capture-weekly-triage.yaml to workflows. All three types are 2026.12.18.3 (capture.ts:326, capture_slack.ts:147, capture_web.ts:29). docs/adr/README.md indexes ADR-0034, 0035 and 0036 with statuses matching the ADR files. The README, ADR-0036 and the code agree on the rules, the 60 days, 0.8, 20 and 5. LOW: docs/adr/0036-weekly-triage.md:1 is titled '# ADR-0035: The weekly triage...'. Smallest fix: change it to ADR-0036. LOW: ADR-0035 Decision still says reopen 'undoes a withdrawal' only, while it now also undoes a duplicate closing. LOW from the earlier review still stands: checkActsFor sits between checkPrincipal and its doc comment (services.ts:263-294)."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). triage arguments: apply is a strict boolean flag defaulting false, published is an array of 1 to 200 character strings with at most 5000, shortlist 1 to 100 (20), ageOutDays 14 to 365 (60), sameScore 0.5 to 1 (0.8) (capture.ts:1409-1425). The triage resource schema is strict on format, step and suggestion enums, and integer counts (capture.ts:722-751). spotChecks is not an argument and is fixed at 5. No findings."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). The new triage resource is infinite with garbageCollection 10 (capture.ts:751-752), matching the other report resources such as similar-latest, and is written under the single name triage-latest, so it keeps the last 10 runs. Triage steps live in request transitions. No findings."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). Every step triage takes can be undone: reopen undoes a Quick Agree withdrawal or duplicate closing back to the status before it (quick_agree.ts:227-259), and services_test reopens a triaged duplicate. The owner can always reopen, since they are a participant of their own draft; the agent cannot (canRead), tracked in #155. MEDIUM: triage can withdraw or close a draft that has added requesters. Only the age-out rule checks requesters (triage.ts:178); the one-off, published and repeat rules do not. A withdrawn draft's requesters are no longer counted anywhere, and a closed duplicate counts as one ask on its target however many requesters it had (views.ts:95-101), since closeAsDuplicate does not move them (request.ts:267-280). Reopen restores them, so nothing is lost. Smallest fix: leave drafts with requesters on the shortlist instead of clearing them, or move requesters onto the target when closing."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). Off switch and limits: triage never agrees; it only withdraws and closes as a duplicate (triage.ts:31, services.ts:813-822). Per ADR-0035 and the quickAgreeMaxRisk description (capture.ts:117-118), off stops agreeing only, so triage with apply=true still clears drafts while quickAgreeMaxRisk is off; this is documented (ADR-0036 'it agrees nothing, so it works with Quick Agree's agreeing switched off', README). quickAgreePerWeek and quickAgreePauseAt apply only to agreeing and do not cap clears. The real off switches for triage are apply=false (the default) and clearing actsFor; both hold. Each applied step goes through quickWithdraw or quickCloseAsDuplicate, so requireActsFor (agent not a stand-in, owner owns the request, actsFor equals the owner's email; quick_agree.ts:35-54) and the lifecycle checks run. Only drafts whose outcomeOwnerId is the owner are planned (triage.ts:101-105); the plan and apply happen in one call, so a draft cannot change owner in between. LOW: there is no cap on how many drafts one apply run clears; the README estimate is 55. Smallest fix if wanted: a maxClear argument. No blocking finding."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). triage writes the single instance triage-latest (capture.ts:1449), following similar-latest. act_for, reopen and triage write no other new instance names. No findings."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). Triage only changes the drafts of the person the agent acts for: the owner filter (triage.ts:104) is killed by mutation, requireActsFor rechecks each step, and a probe with Cal's requests confirmed only Olive's drafts changed. Requests owned by others are never closed or withdrawn, and other people's drafts are never used as targets (triage.ts:106-110). MEDIUM: triage closes the owner's draft into another person's request the owner cannot read, which the normal closeAsDuplicate path refuses (services.ts:643-660 needs the actor to be a builder or able to read the target). A probe closed Olive's draft into Cal's discussing request, which Olive then gets not_found for. triage-latest and the owner's message also name that request's number and, for a withdrawn one, its status ('repeats #2, which is withdrawn'). The leak is a number and status, not content, and builders can already read every request past draft. Smallest fix: in planTriage, take repeat targets only among requests the owner can read (canRead(o.request, owner)), passing the owner Person into planTriage. The #155 act_for leak is unchanged."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.3, reviewed at 8360305629ceb8f837e492c125e24acfdfe04bbc (diff 27c80e7..8360305). Each type has 2026.12.18.2 and 2026.12.18.3 upgrade steps with identity upgradeAttributes (capture.ts:536-547, capture_slack.ts:242-253, capture_web.ts:211-222), so an instance on the published 2026.12.18.1 runs both. Old attributes pass through unchanged and the three new settings fill from schema defaults, so quickAgreeMaxRisk is off (capture.ts:117); capture_test.ts:2415-2418 asserts the defaults. Stored people and requests need nothing: actsFor, onBehalf and duplicateOf are optional. No person has actsFor after upgrade, so act_for and triage do nothing until one is set. No findings."
+    }
+  ]
+}
