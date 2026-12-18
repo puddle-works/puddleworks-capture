@@ -50,6 +50,7 @@ portfolio registry. Their dates are when each change was merged.
 | [ADR-0033](0033-gather-requesters-instead-of-repeats.md)         | A tool checks Capture first, and adds a requester instead of a repeat       | Proposed (2026-12-18)            |
 | [ADR-0034](0034-reservoir-one-list-from-many-machines.md)        | Reservoir: one list of requests from many machines, on a hub                | Accepted (2026-12-18), not built |
 | [ADR-0035](0035-quick-agree.md)                                  | Quick Agree: an agent takes the owner's steps within limits                 | Proposed (2026-12-18)            |
+| [ADR-0036](0036-weekly-triage.md)                                | The weekly triage clears drafts by rule and shortlists the rest             | Proposed (2026-12-18)            |
 
 ## Not recorded here, because Mark hasn't decided
 

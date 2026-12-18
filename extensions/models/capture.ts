@@ -59,6 +59,7 @@ import {
   SpecificationContentSchema,
   STAND_IN_ROLES,
   StandInTurnSchema,
+  triageMessage,
   usageTokens,
 } from "./_lib/domain/index.ts";
 import {
@@ -705,6 +706,41 @@ export const model = {
           askedBy: z.number().int(),
         })),
         searchedAt: z.string(),
+      }),
+      lifetime: "infinite" as const,
+      garbageCollection: 10,
+    },
+    triage: {
+      description:
+        "The week's triage of the drafts the Quick Agree agent acts for, as the triage method planned it (triage-latest): what it cleared or would clear by rule, the ranked shortlist for the owner to decide, the steps picked for them to check, and the message to send them.",
+      schema: z.object({
+        format: z.literal("puddleworks.dev/capture-triage/v1"),
+        applied: z.boolean(),
+        actions: z.array(z.object({
+          id: z.string(),
+          number: z.number().int().nullable(),
+          title: z.string(),
+          step: z.enum(["close_as_duplicate", "withdraw"]),
+          of: z.object({
+            id: z.string(),
+            number: z.number().int().nullable(),
+          }).optional(),
+          rule: z.string(),
+        })),
+        refused: z.array(z.object({ id: z.string(), reason: z.string() })),
+        shortlist: z.array(z.object({
+          id: z.string(),
+          number: z.number().int().nullable(),
+          title: z.string(),
+          asked: z.number().int(),
+          swampability: z.number().nullable(),
+          ageDays: z.number().int(),
+          suggestion: z.enum(["submit", "leave"]),
+        })),
+        spotChecks: z.array(z.string()),
+        remaining: z.number().int(),
+        message: z.string(),
+        ranAt: z.string(),
       }),
       lifetime: "infinite" as const,
       garbageCollection: 10,
@@ -1360,8 +1396,73 @@ export const model = {
         return stored;
       },
     ),
+    triage: {
+      description:
+        "The weekly triage, run as the Quick Agree agent (a person with actsFor set). Plans which of the drafts it acts for to clear by rule: a one-off command, an extension already published, a repeat of another request (score sameScore or more), or untouched for ageOutDays with nobody else asking; and ranks the rest by how many asked, Dredge's score and age, for a shortlist the owner decides. With apply=true it takes each step as act_for does, recorded as Quick Agree's with its rule; reopen undoes one. apply=false, the default, changes nothing. Writes triage-latest, with the message for the owner.",
+      arguments: z.object({
+        as,
+        apply: flag.default(false).describe(
+          "true: take the steps. false: only plan them.",
+        ),
+        published: z.array(z.string().trim().min(1).max(200)).max(5_000)
+          .default([]).describe(
+            "Extensions already published, such as @puddleworks/branch-check; a draft naming one is withdrawn.",
+          ),
+        shortlist: z.coerce.number().int().min(1).max(100).default(20)
+          .describe("How many drafts the owner's shortlist holds."),
+        ageOutDays: z.coerce.number().int().min(14).max(365).default(60)
+          .describe(
+            "Days a draft nobody else asked for may sit untouched before it is withdrawn.",
+          ),
+        sameScore: z.coerce.number().min(0.5).max(1).default(0.8).describe(
+          "How alike two titles must be to count as a repeat.",
+        ),
+      }),
+      execute: (
+        args: {
+          as?: string;
+          apply: boolean;
+          published: string[];
+          shortlist: number;
+          ageOutDays: number;
+          sameScore: number;
+        },
+        context: CaptureContext,
+      ) =>
+        run(context, async (services, store) => {
+          const { plan, refused } = await services.triage(
+            actingAs(args, context),
+            {
+              published: args.published,
+              shortlist: args.shortlist,
+              ageOutDays: args.ageOutDays,
+              sameScore: args.sameScore,
+            },
+            args.apply,
+          );
+          store.add(
+            await context.writeResource("triage", "triage-latest", {
+              format: "puddleworks.dev/capture-triage/v1",
+              applied: args.apply,
+              ...plan,
+              refused,
+              message: triageMessage(plan, args.apply),
+              ranAt: new Date().toISOString(),
+            }),
+          );
+          context.logger.info(
+            "Triage {mode}: {actions} steps, {refused} refused, {shortlist} on the shortlist",
+            {
+              mode: args.apply ? "applied" : "planned",
+              actions: plan.actions.length,
+              refused: refused.length,
+              shortlist: plan.shortlist.length,
+            },
+          );
+        }),
+    },
     reopen: change(
-      "Undo a withdrawal Quick Agree made, back to the step the request was at. Its outcome owner, or the agent that withdrew it, can. A request its owner withdrew stays withdrawn.",
+      "Undo a withdrawal or duplicate closing Quick Agree made, back to the step the request was at. Its outcome owner, or the agent that withdrew it, can. A request a person closed stays closed.",
       "Reopened",
       withId,
       (s, who, a) => s.reopen(who, a.id),

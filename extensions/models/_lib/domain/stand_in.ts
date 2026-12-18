@@ -211,6 +211,18 @@ function words(text: string): Set<string> {
   );
 }
 
+/**
+ * How alike two titles are, 0 to 1: the share of the shorter one's words the
+ * other has, or 0 with fewer than two in common. The rule possibleDuplicates
+ * and similarRequests use.
+ */
+export function titleSimilarity(a: string, b: string): number {
+  const mine = words(a);
+  const theirs = words(b);
+  const shared = [...mine].filter((w) => theirs.has(w)).length;
+  return shared >= 2 ? shared / Math.min(mine.size, theirs.size) : 0;
+}
+
 /** Other open requests asking for much the same, by the words of their titles and phrases. */
 export function possibleDuplicates(
   request: Request,

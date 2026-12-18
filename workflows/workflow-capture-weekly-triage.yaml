@@ -1,0 +1,47 @@
+id: fe688b56-4e5c-49e5-96e6-0c5d55a6de98
+name: "@puddleworks/capture-weekly-triage"
+description: >-
+  The weekly triage of the drafts one person owns, run as their Quick Agree
+  agent (a person in the people list with actsFor set to them). It clears
+  drafts by rule: a one-off command, an extension already published, a
+  repeat of another request, or untouched for 60 days with nobody else
+  asking. It ranks the rest for a shortlist of 20 the owner decides, and
+  picks 5 of its steps for them to check. With apply false, the default, it
+  only plans; with apply true each step is recorded as Quick Agree's, with
+  its rule, and reopen undoes one. The plan and the message for the owner
+  are in triage-latest. Schedule it weekly, such as Friday morning. Needs a
+  @puddleworks/capture/requests behavior named capture.
+version: 1
+tags:
+  maxReruns: "1"
+  maxWallClock: "10m"
+inputs:
+  type: object
+  properties:
+    as:
+      type: string
+      description: The Quick Agree agent's email.
+    apply:
+      type: boolean
+      default: false
+      description: true takes the steps; false only plans them.
+    published:
+      type: array
+      items:
+        type: string
+      default: []
+      description: Extensions already published; a draft naming one is withdrawn.
+  required:
+    - as
+jobs:
+  - name: main
+    steps:
+      - name: triage
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: triage
+          inputs:
+            as: ${{ inputs.as }}
+            apply: ${{ inputs.apply }}
+            published: ${{ inputs.published }}

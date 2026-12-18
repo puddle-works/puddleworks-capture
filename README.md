@@ -1260,11 +1260,50 @@ swamp behavior run capture act_for --input id=42 --input step=agree \
 
 To check its work, read the history: each of its steps names the agent and the
 rule. To undo one, revise an agreed spec back to discussion as usual, or
-`reopen` a request it withdrew, which puts it back at the step it was at. You or
-the agent can reopen; a request you withdrew yourself stays withdrawn.
+`reopen` a request it withdrew or closed as a duplicate, which puts it back at
+the step it was at. You or the agent can reopen; a request a person closed stays
+closed.
 
 To stop it, set `quickAgreeMaxRisk=off`, or take its `actsFor` away with
 `update_person --input actsFor=`.
+
+### The weekly triage: a shortlist instead of the whole backlog
+
+When tools raise more drafts than you can read, the weekly triage reads them for
+you. It runs as your Quick Agree agent, so it only touches drafts you own, and
+Capture checks each step it takes. Each week it:
+
+1. **Clears drafts by rule.** It withdraws a one-off command ("Recipe wanted: cd
+   …"), a draft for an extension that is already published, and a draft nobody
+   else asked for that nobody has touched in 60 days. It closes a repeat of
+   another request as a duplicate, which counts the repeat as one more person
+   asking on the request that stays. Two titles count as a repeat when they
+   score 0.8 or more on the same word match `find_similar` uses.
+2. **Ranks the rest** by how many asked (the sessions Dredge saw it in, plus
+   added requesters and repeats closed into it), then Dredge's score, then
+   oldest first.
+3. **Writes you one message** (`triage-latest`): the top 20 drafts, one line
+   each with the agent's suggestion, for you to answer (a) submit, (b) withdraw
+   or (c) leave; then every step it took, with 5 marked "Please check".
+
+It doesn't agree anything; agreeing stays with `act_for` and its limits.
+
+Run it as the agent. With `apply` false, the default, it only plans and changes
+nothing; with `apply` true it takes the steps:
+
+```bash
+swamp workflow run @puddleworks/capture-weekly-triage --input as=quick-agree@example.com
+swamp workflow run @puddleworks/capture-weekly-triage --input as=quick-agree@example.com \
+  --input apply=true --input 'published=["@puddleworks/branch-check"]'
+```
+
+Schedule it weekly, such as Friday morning, on the desk. Every step shows on the
+request's history as Quick Agree's, with its rule. To undo one, `reopen` the
+request: it goes back to a draft, and a duplicate loses its link.
+
+On your desk's 551 requests of 18 December, it would clear 55 of the 364 drafts
+(47 repeats, 5 one-off commands, 3 published extensions) and rank the other 309.
+None was 60 days old yet.
 
 ### Model tokens spent on a request
 
