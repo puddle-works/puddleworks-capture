@@ -1404,7 +1404,8 @@ export const model = {
     ),
     triage: {
       description:
-        "The weekly triage, run as the Quick Agree agent (a person with actsFor set). Plans which of the drafts it acts for to clear by rule: a one-off command, an extension already published, a repeat of another request (score sameScore or more), or untouched for ageOutDays with nobody else asking; and ranks the rest by how many asked, Dredge's score and age, for a shortlist the owner decides. With apply=true it takes each step as act_for does, recorded as Quick Agree's with its rule; reopen undoes one. apply=false, the default, changes nothing. Writes triage-latest, with the message for the owner.",
+        "The weekly triage, run as the Quick Agree agent (a person with actsFor set). Plans which of the drafts it acts for to clear by rule: a one-off command, an extension already published, a repeat of another request (score sameScore or more), or untouched for ageOutDays with nobody else asking; and ranks the rest by how many asked, Dredge's score and age, for a shortlist the owner decides. " +
+        "With apply=true it takes each step as act_for does, recorded as Quick Agree's with its rule; reopen undoes one. apply=false, the default, changes nothing. Writes triage-latest, with the message for the owner.",
       arguments: z.object({
         as,
         apply: flag.default(false).describe(
