@@ -14,6 +14,7 @@ export * from "./permissions.ts";
 export * from "./quick_agree.ts";
 export { recipeProblems, requestedCriterion } from "./recipe.ts";
 export {
+  addRequester,
   closeAsDuplicate,
   createRequest,
   decline,

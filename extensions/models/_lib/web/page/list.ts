@@ -229,11 +229,14 @@ function Card({ request }: {
         request.openQuestionCount > 0 &&
           ` · ${plural(request.openQuestionCount, "open question")}`,
         request.imported && " · imported",
-        request.duplicates.length > 0 &&
+        request.duplicates.length + request.requesters.length > 0 &&
           h(
             Fragment,
             null,
-            ` · asked ${request.duplicates.length + 1} times: `,
+            ` · asked ${
+              request.duplicates.length + request.requesters.length + 1
+            } times`,
+            request.duplicates.length > 0 && ": ",
             h(RequestLinks, { refs: request.duplicates }),
           ),
       ),

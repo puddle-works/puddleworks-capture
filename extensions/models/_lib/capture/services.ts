@@ -3,6 +3,7 @@
 // runs one method of a behavior at a time, so nobody else can save between
 // the load and the save.
 import {
+  addRequester,
   agree,
   canRead,
   closeAsDuplicate,
@@ -58,6 +59,8 @@ import {
   reviseSpecification,
   type Role,
   roleOf,
+  type SimilarRequest,
+  similarRequests,
   specHashInput,
   type SpecificationContent,
   SpecificationContentSchema,
@@ -664,6 +667,44 @@ export function createServices(
       await store.saveRequest(saved);
       return saved;
     },
+    /**
+     * The requests that may already ask for `text`. A builder searches every
+     * request, drafts included, as a builder may close any of them as a
+     * duplicate; anyone else searches the requests they can read.
+     */
+    async similar(
+      as: string,
+      text: string,
+      options: { sourceRef?: string; max?: number },
+    ): Promise<SimilarRequest[]> {
+      const person = await actor(as);
+      const all = (await store.allRequests()).filter((s) =>
+        person.isBuilder || canRead(s.request, person)
+      );
+      return similarRequests(text, all, options);
+    },
+
+    /** Any builder may add a requester, including to a draft they can't read otherwise. */
+    async addRequester(
+      as: string,
+      id: string,
+      input: Parameters<typeof addRequester>[2],
+    ): Promise<Stored> {
+      const person = await actor(as);
+      const stored = await find(id);
+      if (!stored || !(person.isBuilder || canRead(stored.request, person))) {
+        throw new DomainError(
+          "not_found",
+          `There is no request ${id}, or it isn't shared with you.`,
+        );
+      }
+      const next = addRequester(stored.request, person, input, clock());
+      if (next === stored.request) return stored;
+      const saved = { ...stored, request: next, version: stored.version + 1 };
+      await store.saveRequest(saved);
+      return saved;
+    },
+
     /**
      * One of the outcome owner's steps, taken by the agent acting for them
      * (Quick Agree). The agent need not be on the request.

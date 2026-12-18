@@ -113,6 +113,12 @@ export function toWebSummary(stored: Stored, all: Stored[] = []): WebSummary {
     imported: before !== null,
     duplicateOf: target ? refOf(target) : null,
     duplicates,
+    requesters: (request.requesters ?? []).map((r) => ({
+      name: r.name,
+      sourceRef: r.sourceRef,
+      note: r.note,
+      addedAt: r.addedAt,
+    })),
     createdAt: request.createdAt,
     updatedAt: request.updatedAt,
   };
