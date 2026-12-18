@@ -1186,6 +1186,45 @@ request, whoever it was logged for.
 `phrase` and `candidateExtensions` are optional; given, they start the draft
 spec's recipe.
 
+### Quick Agree: an agent takes your steps within limits you set
+
+When tools raise more requests than you can read, you can name an agent to take
+some of your steps for you, the outcome owner: submit a draft, agree a proposed
+spec, or withdraw a request. Capture checks your limits itself, so the agent
+can't go past them, and every step it takes shows on the request's history as
+"Quick Agree for <you>", with the rule it followed.
+
+Name the agent with `actsFor`, then set the limits on the behavior:
+
+```bash
+swamp behavior run capture add_person --input email=quick-agree@example.com \
+  --input name="Quick Agree" --input actsFor=olive@example.com
+swamp behavior edit capture # set quickAgreeMaxRisk: medium
+```
+
+- `quickAgreeMaxRisk`: the highest risk of spec it may agree, `low` or `medium`.
+  `off`, the default, stops it agreeing anything; it can still submit and
+  withdraw. It never agrees a high-risk spec, or one that doesn't say its risk.
+- `quickAgreePerWeek`: the most it may agree in any 7 days, 100 unless set.
+- `quickAgreePauseAt`: it stops agreeing while this many agreed requests or more
+  are waiting to be built, 50 unless set, and starts again once fewer are.
+- It agrees only a version a reviewer passed (ready or minor revision).
+
+The agent takes a step with `act_for`, naming the rule it followed:
+
+```bash
+swamp behavior run capture act_for --input id=42 --input step=agree \
+  --input rule="6 sessions, medium risk, review passed" --input as=quick-agree@example.com
+```
+
+To check its work, read the history: each of its steps names the agent and the
+rule. To undo one, revise an agreed spec back to discussion as usual, or
+`reopen` a request it withdrew, which puts it back at the step it was at. You or
+the agent can reopen; a request you withdrew yourself stays withdrawn.
+
+To stop it, set `quickAgreeMaxRisk=off`, or take its `actsFor` away with
+`update_person --input actsFor=`.
+
 ### Model tokens spent on a request
 
 To fit as many requests as a weekly Claude subscription allows, each request
