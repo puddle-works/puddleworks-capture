@@ -323,7 +323,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.18.3",
+  version: "2026.12.18.4",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -542,6 +542,12 @@ export const model = {
       toVersion: "2026.12.18.3",
       description:
         "triage: the weekly triage as the Quick Agree agent, writing triage-latest (capture-triage/v1); with apply=true it withdraws or closes as a duplicate the drafts its rules clear, and reopen undoes either. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.4",
+      description:
+        "find_similar and the page count the requesters added to a request closed as a repeat on the request it repeats, following a chain of repeats to its end, each source once; a requester added from a sourceRef scores 1. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
