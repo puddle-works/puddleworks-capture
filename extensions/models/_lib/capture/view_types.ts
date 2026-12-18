@@ -46,6 +46,13 @@ export interface WebSummary {
   duplicateOf: RequestRef | null;
   /** The requests closed as repeats of this one: it was asked this many more times. */
   duplicates: RequestRef[];
+  /** Others who asked for the same thing, added with add_requester. */
+  requesters: {
+    name: string;
+    sourceRef: string;
+    note: string;
+    addedAt: string;
+  }[];
   createdAt: string;
   updatedAt: string;
 }

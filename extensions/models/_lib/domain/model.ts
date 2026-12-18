@@ -326,6 +326,21 @@ export interface LoggedBy {
   sourceRef: string | null;
 }
 
+/**
+ * Someone else who asked for what a request asks for. They need not be in the
+ * people list: a tool such as Harvester names a team. `sourceRef` says where
+ * the ask was found and is unique on a request, so adding it again is a no-op.
+ */
+export interface Requester {
+  name: string;
+  email: string | null;
+  sourceRef: string;
+  /** What they said, in their words; blank when nothing was given. */
+  note: string;
+  addedBy: string;
+  addedAt: string;
+}
+
 /** Whether a request looks like reuse, smoosh or create, from a registry search. */
 export const REUSE_SUGGESTIONS = ["reuse", "smoosh", "create"] as const;
 export type ReuseSuggestion = (typeof REUSE_SUGGESTIONS)[number];
@@ -418,6 +433,11 @@ export interface Request {
   closedReason: string | null;
   /** The id of the request this one repeats, once closed as its duplicate. */
   duplicateOf?: string;
+  /**
+   * Others who asked for the same thing after it was logged, such as a team a
+   * tool found asking. Absent on older requests: read it as none.
+   */
+  requesters?: Requester[];
   participants: Participant[];
   messages: Message[];
   specifications: SpecificationVersion[];

@@ -1,0 +1,73 @@
+# ADR-0033: A tool checks Capture first, and adds a requester instead of a repeat
+
+## Status
+
+Proposed (2026-12-18). Built on branch `puck/capture-consensus`, not merged or
+released. Mark asked for it on 18 Dec 2026: "add the ability for harvester to
+see if something is already in capture so that we can gather consensus from
+requesters".
+
+## Context
+
+Tools log most of Capture's requests. On Mark's desk on 18 Dec 2026, 355 of the
+356 drafts were logged by Intake Bot for Dredge or puddlerouter. A need asked
+for again became another draft, and the only way to show that it kept coming up
+was for a builder to close each repeat with `close_as_duplicate`
+([ADR-0012](0012-group-by-next-step-and-close-duplicates.md)), after the fact.
+30 requests were closed that way.
+
+Harvester finds teams that need something. It had no way to ask whether Capture
+already has that need, and no way to say "this team wants it too" except by
+logging a draft that someone then closes as a repeat. Capture also had no place
+to record a second requester: the outcome owner is one person, and the people
+list holds only those who take part.
+
+Capture already had a word-matching rule, `possibleDuplicates`, which shows a
+stand-in agent the open requests that may repeat the one it is on.
+
+## Decision
+
+- **`find_similar`** takes some text and an optional `sourceRef`, and writes the
+  requests that may already ask for it, best first, as `similar-latest` in a
+  `puddleworks.dev/capture-similar/v1` shape. It reuses `possibleDuplicates`'s
+  rule (two title or phrase words in common, and half of the shorter side's),
+  but counts every status, since a withdrawn or declined request answers the
+  question too, and counts a duplicate as the request it repeats. A request
+  logged with the same `sourceRef`, as its idempotency key or its logged-by
+  reference, scores 1. Each match says how many asked for it (`askedBy`). It
+  changes nothing.
+- **A builder searches every request**, drafts included, as a builder may
+  already close any of them as a duplicate. Anyone else searches what they can
+  read.
+- **`add_requester`** records someone else who asked, on the request, as a name,
+  an optional email, the `sourceRef` where the ask was found and a note in their
+  words. They need not be in the people list and get no role: a requester is
+  evidence of demand, not a participant. The outcome owner or any builder can
+  add one, on any request but a duplicate (add to the one it repeats). The same
+  `sourceRef` or email again changes nothing, so a tool can retry.
+- **The page counts them.** "Asked N times" counts the request, its repeats and
+  its requesters, and names the requesters.
+- **No model decides a match.** Words only, as with Search
+  ([ADR-0022](0022-search-every-request.md)). The caller decides what to do with
+  a match, and its threshold.
+
+## Consequences
+
+**Good:**
+
+- A need asked for by several teams shows as one request with its support
+  counted, which the backlog triage can rank by
+- Callers stop making repeats, rather than a builder closing them afterwards
+- Nothing about statuses, permissions for agreeing, spec hashes or contracts
+  changes
+
+**Trade-offs:**
+
+- Word matching misses a need asked in quite different words, and can match two
+  different needs that share words. Callers should add to a match only above a
+  high score, and log a new draft otherwise; a builder can still close a missed
+  repeat
+- A requester added to a draft owned by someone else is visible only to the
+  owner and builders, as the draft is
+- Requesters are on the request, so they travel in `capture-snapshot/v1`; an
+  older Capture reading a snapshot ignores them
