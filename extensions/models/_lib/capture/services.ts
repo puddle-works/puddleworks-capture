@@ -28,11 +28,13 @@ import {
   type Participant,
   participantOf,
   type Person,
+  planTriage,
   possibleDuplicates,
   postMessage,
   propose,
   quickAgree,
   type QuickAgreeLimits,
+  quickCloseAsDuplicate,
   quickSubmit,
   quickWithdraw,
   recordAcceptanceTest,
@@ -74,6 +76,8 @@ import {
   toMarkdown,
   toOutcomeSpecV1,
   transferOwnership,
+  type TriageOptions,
+  type TriagePlan,
   upgradeRequest,
   type UsageRecord,
   usageRecord,
@@ -773,6 +777,61 @@ export function createServices(
           )
           : null,
       };
+    },
+
+    /**
+     * The weekly triage, by the Quick Agree agent `as`, of the drafts of the
+     * person it acts for: plans it, and with `apply` takes each step with
+     * act_for's rules. A step Capture refuses is reported, not retried.
+     */
+    async triage(
+      as: string,
+      options: Omit<TriageOptions, "now">,
+      apply: boolean,
+    ): Promise<
+      { plan: TriagePlan; refused: { id: string; reason: string }[] }
+    > {
+      const agent = await actor(as);
+      const owner = agent.actsFor &&
+        (await store.allPeople()).find((p) => p.email === agent.actsFor);
+      if (!owner) {
+        throw new DomainError(
+          "not_allowed",
+          `${agent.name} acts for nobody in the people list. Set actsFor on them with update_person first.`,
+        );
+      }
+      const at = clock();
+      const plan = planTriage(await store.allRequests(), owner.userId, {
+        ...options,
+        now: at,
+      });
+      const refused: { id: string; reason: string }[] = [];
+      if (!apply) return { plan, refused };
+      for (const a of plan.actions) {
+        try {
+          const stored = (await store.getRequest(a.id))!;
+          const of = a.of && (await store.getRequest(a.of.id));
+          const next = a.step === "withdraw"
+            ? quickWithdraw(stored.request, agent, owner, a.rule, at)
+            : quickCloseAsDuplicate(
+              stored.request,
+              of!.request,
+              agent,
+              owner,
+              a.rule,
+              at,
+            );
+          await store.saveRequest({
+            ...stored,
+            request: next,
+            version: stored.version + 1,
+          });
+        } catch (e) {
+          if (!(e instanceof DomainError)) throw e;
+          refused.push({ id: a.id, reason: e.message });
+        }
+      }
+      return { plan, refused };
     },
 
     /** Undoes a withdrawal Quick Agree made. */

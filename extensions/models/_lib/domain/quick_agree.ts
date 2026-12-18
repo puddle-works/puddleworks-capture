@@ -8,7 +8,7 @@ import { statusWords } from "./lifecycle.ts";
 import type { Person, Request, RISKS } from "./model.ts";
 import { roleOf } from "./permissions.ts";
 import { agree, latestSpecification } from "./specification.ts";
-import { submit, withdraw } from "./request.ts";
+import { closeAsDuplicate, submit, withdraw } from "./request.ts";
 
 /**
  * How far Quick Agree may go: the highest risk it agrees, how many a week,
@@ -193,9 +193,30 @@ export function quickWithdraw(
 }
 
 /**
- * Undoes a withdrawal Quick Agree made, back to the step the request was at.
- * Its outcome owner, or the agent acting for them, can. A request someone
- * withdrew themselves stays withdrawn.
+ * Closes a request for the owner as a repeat of `of`, which counts it as
+ * asked again; reopen undoes it.
+ */
+export function quickCloseAsDuplicate(
+  request: Request,
+  of: Request,
+  agent: Person,
+  owner: Person,
+  rule: string,
+  at: string,
+): Request {
+  return onBehalf(
+    request,
+    agent,
+    owner,
+    rule,
+    (r, o) => closeAsDuplicate(r, of, o, at),
+  );
+}
+
+/**
+ * Undoes a withdrawal or a duplicate closing Quick Agree made, back to the
+ * step the request was at. Its outcome owner, or the agent acting for them,
+ * can. A request someone closed themselves stays closed.
  */
 export function reopen(
   request: Request,
@@ -203,15 +224,14 @@ export function reopen(
   at: string,
 ): Request {
   const last = request.transitions.at(-1);
-  if (
-    request.status !== "withdrawn" || last?.to !== "withdrawn" ||
-    !last.onBehalf
-  ) {
+  const closed = request.status === "withdrawn" ||
+    request.status === "duplicate";
+  if (!closed || last?.to !== request.status || !last.onBehalf) {
     throw new DomainError(
       "invalid_state",
-      `Only a request Quick Agree withdrew can be reopened; this one is ${
+      `Only a request Quick Agree withdrew or closed as a duplicate can be reopened; this one is ${
         statusWords(request.status)
-      }${request.status === "withdrawn" ? " by its owner" : ""}.`,
+      }${closed ? " by a person" : ""}.`,
     );
   }
   const owner = actor.userId === request.outcomeOwnerId;
@@ -221,13 +241,14 @@ export function reopen(
       "Only the outcome owner, or the agent that withdrew it, can reopen it.",
     );
   }
+  const { duplicateOf: _repeats, ...rest } = request;
   return {
-    ...request,
+    ...rest,
     status: last.from,
     updatedAt: at,
     closedReason: null,
     transitions: [...request.transitions, {
-      from: "withdrawn",
+      from: request.status,
       to: last.from,
       action: "reopen",
       by: actor.userId,

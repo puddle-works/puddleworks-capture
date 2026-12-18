@@ -1077,6 +1077,43 @@ describe("Quick Agree through the services", () => {
     );
   });
 
+  it("triage plans without changing anything, then applies as Quick Agree's steps", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan git history for secrets",
+    });
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan the git history for secrets",
+    });
+    await services.create(OLIVE, { ...draft, title: "Recipe wanted: pwd" });
+    const planned = await services.triage("qa@example.com", {}, false);
+    expect(planned.plan.actions.map((a) => [a.number, a.step])).toEqual([
+      [2, "close_as_duplicate"],
+      [3, "withdraw"],
+    ]);
+    expect((await services.get(OLIVE, "#2")).request.status).toBe("draft");
+    const applied = await services.triage("qa@example.com", {}, true);
+    expect(applied.refused).toEqual([]);
+    const two = (await services.get(OLIVE, "#2")).request;
+    expect([two.status, two.transitions.at(-1)!.note]).toEqual([
+      "duplicate",
+      "Quick Agree: repeats draft #1",
+    ]);
+    expect((await services.reopen(OLIVE, "#2")).request.status).toBe("draft");
+    await expect.rejects(
+      services.triage(OLIVE, {}, false),
+      expect.objectContaining({ code: "not_allowed" }),
+    );
+  });
+
   it("refuses to agree while Quick Agree is off", async () => {
     const { services } = await setup();
     await services.addPerson({

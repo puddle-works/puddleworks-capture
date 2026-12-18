@@ -124,6 +124,7 @@ workflows:
   - workflow-capture-latest-draft-requests.yaml
   - workflow-capture-latest-discussing-requests.yaml
   - workflow-capture-latest-agreed-requests.yaml
+  - workflow-capture-weekly-triage.yaml
 additionalFiles:
   - README.md
   - docs/slack/capture-app-manifest.yaml
