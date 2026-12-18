@@ -323,7 +323,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.18.2",
+  version: "2026.12.18.3",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -536,6 +536,12 @@ export const model = {
       toVersion: "2026.12.18.2",
       description:
         "Quick Agree: a person with actsFor takes the outcome owner's submit, agree and withdraw steps with act_for, and reopen undoes its withdrawals. Adds the settings quickAgreeMaxRisk (default off, so nothing is agreed until the owner turns it on), quickAgreePerWeek (100) and quickAgreePauseAt (50); none is removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.3",
+      description:
+        "triage: the weekly triage as the Quick Agree agent, writing triage-latest (capture-triage/v1); with apply=true it withdraws or closes as a duplicate the drafts its rules clear, and reopen undoes either. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -1398,7 +1404,8 @@ export const model = {
     ),
     triage: {
       description:
-        "The weekly triage, run as the Quick Agree agent (a person with actsFor set). Plans which of the drafts it acts for to clear by rule: a one-off command, an extension already published, a repeat of another request (score sameScore or more), or untouched for ageOutDays with nobody else asking; and ranks the rest by how many asked, Dredge's score and age, for a shortlist the owner decides. With apply=true it takes each step as act_for does, recorded as Quick Agree's with its rule; reopen undoes one. apply=false, the default, changes nothing. Writes triage-latest, with the message for the owner.",
+        "The weekly triage, run as the Quick Agree agent (a person with actsFor set). Plans which of the drafts it acts for to clear by rule: a one-off command, an extension already published, a repeat of another request (score sameScore or more), or untouched for ageOutDays with nobody else asking; and ranks the rest by how many asked, Dredge's score and age, for a shortlist the owner decides. " +
+        "With apply=true it takes each step as act_for does, recorded as Quick Agree's with its rule; reopen undoes one. apply=false, the default, changes nothing. Writes triage-latest, with the message for the owner.",
       arguments: z.object({
         as,
         apply: flag.default(false).describe(
