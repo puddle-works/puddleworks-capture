@@ -1,5 +1,11 @@
 grants:
-  - subject: collective:puddleworks
+  # Each machine signs in with its own server token and may run receive and
+  # nothing else. People sign in with swamp-club and get no grant here.
+  - subject: user:mac-desk
+    effect: allow
+    actions: [run]
+    resource: workflow:receive
+  - subject: user:studio
     effect: allow
     actions: [run]
     resource: workflow:receive

@@ -1,13 +1,18 @@
 id: 1f4f6e88-2a55-41c2-ae98-89edb4ccea9b
 name: receive
-description: Throwaway receive workflow for the Reservoir hub test. It only checks that a note arrived.
+description: >-
+  Throwaway receive workflow for the Reservoir hub test. It checks that a note
+  arrived, and that the machine named in the input is the one whose login
+  started the run, as the real hub will.
 tags: {}
 inputs:
   type: object
   properties:
+    machine:
+      type: string
     note:
       type: string
-  required: [note]
+  required: [machine, note]
 jobs:
   - name: main
     steps:
@@ -16,5 +21,11 @@ jobs:
           type: assert
           expr: size(inputs.note) > 0
           message: The note is empty
+          severity: high
+      - name: check-machine
+        task:
+          type: assert
+          expr: run.initiatedBy == "user:" + inputs.machine
+          message: The run was not started by that machine's login
           severity: high
 version: 1
