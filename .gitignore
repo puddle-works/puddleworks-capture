@@ -31,10 +31,3 @@ web/dist/
 
 # Search, checked out by CI for the search-result/v1 contract test
 /search
-
-# Beads / Dolt files (added by bd init)
-.dolt/
-*.db
-.beads-credential-key
-.beads/proxieddb/
-*.gate.lock*
