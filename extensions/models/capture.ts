@@ -322,7 +322,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.14.1",
+  version: "2026.12.18.2",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -523,6 +523,12 @@ export const model = {
         "The stand-in workflow records a turn's usage after the turn is recorded or refused, so a stand-in's usage isn't refused for running first. " +
         "The Capture app drops a request's usage read that a refresh overtook, and reads it again. " +
         "No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.2",
+      description:
+        "find_similar lists the requests that may already ask for some text, writing similar-latest (capture-similar/v1); add_requester records one more person or team asking for a request, and the page counts them in 'asked N times'. Quick Agree: a person with actsFor takes the outcome owner's submit, agree and withdraw steps with act_for, and reopen undoes its withdrawals. Adds the settings quickAgreeMaxRisk (default off, so nothing is agreed until the owner turns it on), quickAgreePerWeek (100) and quickAgreePauseAt (50); none is removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
