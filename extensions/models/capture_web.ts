@@ -203,9 +203,15 @@ export const model = {
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
     {
+      toVersion: "2026.12.18.1",
+      description:
+        "Released with the requests behavior's 2026.12.18.1 changes: the page counts a request's added requesters in 'asked N times' and names them; no settings changed",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
       toVersion: "2026.12.18.2",
       description:
-        "Released with the requests behavior's 2026.12.18.2 changes: the page counts a request's added requesters in 'asked N times' and names them, and shows a step Quick Agree took as '<agent> for <owner>'; no settings changed",
+        "Released with the requests behavior's 2026.12.18.2 changes: the page shows a step Quick Agree took as '<agent> for <owner>'; no settings changed",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
