@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.18.4",
+  "reviewedAt": "2026-12-18T17:56:00Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). The diff adds no credential, token, vault reference or network call. The new code (stand_in.ts:250-295, views.ts:97-126) only reads stored requests. Requester emails are not added to any new output: toWebSummary still maps requesters to name, sourceRef, note and addedAt only (views.ts:119-126), and find_similar returns counts, not names. No findings."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). The change adds no logging and changes no message text. find_similar still writes similar-latest in the capture-similar/v1 shape with the same fields (capture.ts:718). No findings."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). repeatedRequestId (stand_in.ts:254-269) stops at a request that is missing from the set it is given (stand_in.ts:265), so a chain through a request the caller can't read, or one deleted, ends at the last readable request instead of reaching byId.get(id)! with an unknown id in similarRequests (stand_in.ts:352). A probe as Olive, with her repeat closed into Cal's request she can't read, returned her repeat as its own entry with no error. A loop in duplicateOf ends where it began (stand_in.ts:263): a probe with two requests marked as repeats of each other returned both, askedBy 2 and 1, without hanging. No findings here; the missing guard and loop guard are untested, see testing-completeness."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). deno check --frozen extensions/models/ web/ tests/ passed. deno test --frozen --allow-read --allow-write --allow-net=127.0.0.1 extensions/models/ web/ tests/ passed: 'ok | 125 passed (453 steps) | 0 failed | 5 ignored (5s)'. New tests: services_test.ts:472-516 (a repeat's requesters counted once by sourceRef, a two-step chain) and views_test.ts:87-115 (the page gathers a repeat's requesters). I ran 9 mutations on a throwaway copy, since deleted. Killed (5): dropping the requester sourceRef score (stand_in.ts:342), dropping the sourceRef dedupe (stand_in.ts:294), following only one step of a chain (stand_in.ts:266-267), the page using only its own requesters (views.ts:119), dropping the repeats from askedBy (stand_in.ts:360). Survived (4). MEDIUM: removing the loop guard seen.has(at) (stand_in.ts:263) survives, and without it a duplicateOf loop hangs find_similar and the page. Smallest fix: a unit test of repeatedRequestId and similarRequests on two requests that repeat each other. MEDIUM: removing the missing-target guard (stand_in.ts:265) survives, and without it find_similar throws a TypeError for a non-builder whose repeat points at a request they can't read. Smallest fix: a services test where a non-builder searches and their repeat's target is hidden from them. LOW: the page's duplicates list following the chain (views.ts:103-106) survives a change back to direct repeats only. Smallest fix: assert duplicates in the views_test chain case. LOW: dropping r.id !== request.id (stand_in.ts:278) survives; it only matters in a loop, so it is covered by the loop test above."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). find_similar and the page stay pure reads. add_requester is unchanged and still idempotent per request by sourceRef or email (request.ts:320-325). The harvester flow (find_similar by sourceRef, then add_requester) now matches a request whose requester came from that sourceRef with score 1 (stand_in.ts:339-345), so a second harvester run finds the request it already added to, and through a repeat finds the request at the chain's end. LOW: gatheredRequesters dedupes by sourceRef only (stand_in.ts:292-294) while add_requester also dedupes by email. A probe added pay@x.com from h:1 on #1 and from h:2 on #2, closed #1 into #2, and find_similar returned askedBy 4, counting the same email twice. Smallest fix: in gatheredRequesters also skip a requester whose non-null email was already seen."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). capture-similar/v1 keeps its fields; askedBy (capture.ts:718) changes meaning only by counting more: requesters of repeats, and repeats reached through a chain. score 1 now also comes from a requester's sourceRef. README.md:1199-1217 and ADR-0033 describe both. The raiser of the target counts once (the 1), each repeat counts once for its raiser, and each requester source counts once; services_test.ts:472-494 pins that. The raiser is never also counted as a requester unless someone explicitly added them as one, which was already so before. The per-person views toSummary and toRequestView in capture.ts are unchanged and carry no requester counts, so the app and the page do not disagree. The email double count is under idempotency-resilience. The #155 Quick Agree findings are unchanged: quick_agree.ts and triage.ts are not in the diff."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). No new files, timers, servers or handles. LOW: toWebSummary calls repeatsOf twice per request (views.ts:100-102 and through gatheredRequesters at views.ts:119), and each call builds a Map of all requests and walks each repeat's chain, so the page's overview (source.ts:166-170) is O(n squared) in requests with a Map allocation per request. The old code was already O(n squared) by filtering all per summary, so this is a constant factor, harmless at Capture's size. Smallest fix if lists grow: build byId and the chain ends once per overview and pass them in."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). manifest.yaml is 2026.12.18.4 and all three types are 2026.12.18.4 (capture.ts:326, capture_slack.ts:147, capture_web.ts:29). The README (README.md:1199-1217) and ADR-0033 match the code. The two LOW findings from the 2026.12.18.3 review are fixed: ADR-0036's heading now says ADR-0036 (0036-weekly-triage.md:1) and ADR-0035's reopen bullet covers duplicate closings by the weekly triage. ADR status lines now say published. The ADR index docs/adr/README.md:50-53 shows 'Proposed (2026-12-18)' for 0033, 0035 and 0036, which matches the first words of each ADR's status. No new findings."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). No schema changes: Requester, Request and the capture-similar/v1 output schema are as in 2026.12.18.3. The new functions use typed Request and Requester with no casts or any; the one non-null assertion, byId.get(id)! (stand_in.ts:352), is safe because every key in best comes from repeatedRequestId, which only returns ids present in the map. No findings."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). Nothing new is stored. Closing a repeat still leaves its requesters on the repeat (request.ts:269-280) and they are now counted on the target when read, so the 2026.12.18.3 MEDIUM that a closed duplicate's requesters stopped counting is fixed for find_similar and the page. Reopen removes duplicateOf (quick_agree.ts:244), so a reopened repeat's requesters count on it again and no longer on the old target. LOW, follow-up for #158: the weekly triage shortlist's asked count still counts only direct repeats and the draft's own requesters (triage.ts:188-195), so it is lower than find_similar's askedBy for the same request. Smallest fix: use gatheredRequesters and repeatsOf there. #158 is otherwise unchanged."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). No method is added or removed. Requesters on a repeat stay read-only there (add_requester refuses a duplicate, request.ts:305-310) and are gathered on its target when read. No findings."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). closeAsDuplicate still refuses a closed target and itself (request.ts:247-268), so a duplicateOf loop cannot be made through the methods: a repeat is closed, and reopen drops duplicateOf before it can be a target again. A loop can only come from data edited by hand or imported; the guard at stand_in.ts:263 handles it, though untested (see testing-completeness). No findings."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). No instance names, data names or resource keys change; find_similar still writes similar-latest. No findings."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). services.similar filters to the requests the caller may read before scoring (services.ts:684-688), and repeatedRequestId stops at a request not in that set (stand_in.ts:265), so a chain through an unreadable request ends at the last readable one and nothing beyond it is counted. Probe: Olive's draft #1 with requester 'Secret team', closed into Cal's #2 (Olive can't read it), which was closed into Olive's #3. As Olive, #1 showed askedBy 2 and #3 askedBy 1: #2 and its requesters were not counted or named. As Cal, #2 showed askedBy 1: Olive's #1 was not counted. As Bea (builder), #3 showed askedBy 4. Counts are therefore lower for a non-builder across an unreadable link, never leaking. Requester names gathered onto the page come from repeats that the page already shows to anyone, since the read-only page shows every request by design (README.md:217-232). The per-person app views do not use gatheredRequesters. The 2026.12.18.3 triage data-access MEDIUM and #155 are unchanged; triage.ts and quick_agree.ts are not in the diff. No new findings."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Release 2026.12.18.4, reviewed at 2e630dd20221dbf62ec9e5e7ee74f6872d9fa11e (diff 01dcf37..2e630dd). Each type adds a 2026.12.18.4 upgrade step with identity upgradeAttributes after the 2026.12.18.3 step (capture.ts:547-552, capture_slack.ts:254-259, capture_web.ts:223-228), so an instance on 2026.12.18.3 or earlier runs through. Settings and stored data are unchanged: the change is in how reads count. Stored requests need nothing: requesters and duplicateOf are already optional. No findings."
+    }
+  ]
+}

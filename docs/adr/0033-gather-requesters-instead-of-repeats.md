@@ -2,10 +2,11 @@
 
 ## Status
 
-Proposed (2026-12-18). Built on branch `puck/capture-consensus`, not merged or
-released. Mark asked for it on 18 Dec 2026: "add the ability for harvester to
-see if something is already in capture so that we can gather consensus from
-requesters".
+Proposed (2026-12-18). Merged as PR #148 and published in Capture 2026.12.18.1.
+Amended by PR #154, published in 2026.12.18.4, so closing a repeat keeps its
+requesters and a chain of repeats counts at its end. Mark asked for it on 18 Dec
+2026: "add the ability for harvester to see if something is already in capture
+so that we can gather consensus from requesters".
 
 ## Context
 
