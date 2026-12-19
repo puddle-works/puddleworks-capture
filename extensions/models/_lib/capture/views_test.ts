@@ -42,6 +42,8 @@ describe("method views", () => {
       number: 7,
       title: "Stock counts",
       status: "agreed",
+      agreedVersion: 1,
+      agreedAt: T2,
       outcomeOwner: { userId: owner.userId, name: owner.name },
       yourRole: "builder",
       openQuestionCount: 0,

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://puddleworks.dev/contracts/capture-request/v1",
+  "title": "Capture request v1",
+  "type": "object",
+  "required": [
+    "format",
+    "viewer",
+    "id",
+    "number",
+    "title",
+    "status",
+    "updatedAt",
+    "agreedVersion",
+    "agreedAt"
+  ],
+  "properties": {
+    "format": { "const": "puddleworks.dev/capture-request/v1" },
+    "viewer": { "type": "string", "format": "email" },
+    "id": { "type": "string", "minLength": 1 },
+    "number": { "type": ["integer", "null"], "minimum": 1 },
+    "title": { "type": "string" },
+    "status": {
+      "enum": [
+        "draft",
+        "discussing",
+        "ready_for_agreement",
+        "agreed",
+        "building",
+        "released",
+        "withdrawn",
+        "declined",
+        "duplicate"
+      ]
+    },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "agreedVersion": { "type": ["integer", "null"], "minimum": 1 },
+    "agreedAt": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": true
+}

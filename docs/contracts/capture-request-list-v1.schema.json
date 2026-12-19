@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://puddleworks.dev/contracts/capture-request-list/v1",
+  "title": "Capture request list v1",
+  "type": "object",
+  "required": [
+    "format",
+    "viewer",
+    "scope",
+    "status",
+    "changedSince",
+    "items",
+    "truncated",
+    "fetchedAt"
+  ],
+  "properties": {
+    "format": { "const": "puddleworks.dev/capture-request-list/v1" },
+    "viewer": { "type": "string", "format": "email" },
+    "scope": { "enum": ["mine", "available"] },
+    "status": {
+      "enum": [
+        null,
+        "draft",
+        "discussing",
+        "ready_for_agreement",
+        "agreed",
+        "building",
+        "released",
+        "withdrawn",
+        "declined",
+        "duplicate"
+      ]
+    },
+    "changedSince": { "type": ["string", "null"], "format": "date-time" },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/request" } },
+    "truncated": { "type": "boolean" },
+    "fetchedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": [
+        "id",
+        "number",
+        "title",
+        "status",
+        "updatedAt",
+        "agreedVersion",
+        "agreedAt"
+      ],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "number": { "type": ["integer", "null"], "minimum": 1 },
+        "title": { "type": "string" },
+        "status": {
+          "enum": [
+            "draft",
+            "discussing",
+            "ready_for_agreement",
+            "agreed",
+            "building",
+            "released",
+            "withdrawn",
+            "declined",
+            "duplicate"
+          ]
+        },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "agreedVersion": { "type": ["integer", "null"], "minimum": 1 },
+        "agreedAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "additionalProperties": true
+    }
+  }
+}
