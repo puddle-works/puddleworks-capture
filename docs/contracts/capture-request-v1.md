@@ -30,7 +30,7 @@ not a query over stored requests. The behavior need not be named `capture`.
 | Field           | Meaning                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `format`        | Exactly `puddleworks.dev/capture-request/v1`. Refuse a different version.                                                                        |
-| `viewer`        | Email of the account Capture read as, from `as` or `defaultAs`.                                                                                  |
+| `viewer`        | Account identifier Capture read as, from `as` or `defaultAs`. Treat it as a string; do not apply a separate email-format check.                   |
 | `id`            | Opaque request id, suitable for later method calls.                                                                                              |
 | `number`        | Positive request number, or `null` for older unnumbered data.                                                                                    |
 | `title`         | Request title.                                                                                                                                   |

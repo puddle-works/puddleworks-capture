@@ -15,7 +15,7 @@
   ],
   "properties": {
     "format": { "const": "puddleworks.dev/capture-request-list/v1" },
-    "viewer": { "type": "string", "format": "email" },
+    "viewer": { "type": "string" },
     "scope": { "enum": ["mine", "available"] },
     "status": {
       "enum": [

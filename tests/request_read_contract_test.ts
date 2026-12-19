@@ -129,6 +129,33 @@ Deno.test("request read examples and method output share the v1 schemas", async 
   }
 });
 
+Deno.test("get_request contract accepts Capture account identifiers", async () => {
+  const check = await contract("capture-request-v1");
+  const { run } = setup();
+  const as = "reader@office-.example";
+  await run("add_person", { email: as, name: "Reader" });
+  await run("create_request", { as, title: "Stock counts", description: "" });
+  const [output] = await run("get_request", { as, id: "1" });
+  assertEquals(output.viewer, as);
+  assertEquals(output.number, 1);
+  check(output);
+});
+
+Deno.test("list_requests contract accepts Capture account identifiers", async () => {
+  const check = await contract("capture-request-list-v1");
+  const { run } = setup();
+  const as = "reader@office-.example";
+  await run("add_person", { email: as, name: "Reader" });
+  await run("create_request", { as, title: "Stock counts", description: "" });
+  const [output] = await run("list_requests", { as });
+  assertEquals(output.viewer, as);
+  assertEquals(
+    (output.items as Record<string, unknown>[]).map((item) => item.number),
+    [1],
+  );
+  check(output);
+});
+
 Deno.test("changedSince compares instants strictly before limiting and keeps read permissions", async () => {
   const time = new FakeTime("2026-12-17T09:00:00.000Z");
   try {
