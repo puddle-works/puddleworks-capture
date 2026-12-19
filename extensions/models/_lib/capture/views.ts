@@ -41,11 +41,17 @@ function personRef(request: Request, userId: string): PersonRef {
 }
 
 export function toSummary({ request, number }: Stored, viewer: Person) {
+  const agreed = latestAgreed(request);
+  const agreement = request.agreements.findLast((a) =>
+    a.specVersion === agreed?.version
+  );
   return {
     id: request.id,
     number,
     title: request.title,
     status: request.status,
+    agreedVersion: agreed?.version ?? null,
+    agreedAt: agreement?.agreedAt ?? null,
     outcomeOwner: personRef(request, request.outcomeOwnerId),
     yourRole: roleOf(request, viewer.userId) ?? null,
     openQuestionCount: openQuestions(request).length,
@@ -74,7 +80,6 @@ export function toRequestView(stored: Stored, viewer: Person) {
         updatedAt: spec.updatedAt,
       }
       : null,
-    agreedVersion: latestAgreed(request)?.version ?? null,
     allowedActions: allowedActions(request, viewer),
     /** Pass as ifMatch to edit_specification, so an edit made against an older version is refused. */
     specificationEtag: specificationEtag(request),

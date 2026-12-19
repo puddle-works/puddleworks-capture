@@ -4,7 +4,7 @@ import type { ViewerAsset } from "./server.ts";
 
 /** A digest of the build's inputs; web/assets_test checks it is current. */
 export const VIEWER_SOURCE_DIGEST =
-  "sha256:853b2e230056d446ff019a2b0f23fa3974eb6711d6f543975b727018352660f4";
+  "sha256:06d496c52b169f1f6e30ef19722e054aa443f40aacfae5fcc50ad2e9113f02f5";
 
 /** The viewer page's files by served name. */
 export const VIEWER_ASSETS: Readonly<Record<string, ViewerAsset>> = {

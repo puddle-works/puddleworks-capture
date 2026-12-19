@@ -587,6 +587,7 @@ export function createServices(
       query: {
         scope: "mine" | "available";
         status?: RequestStatus;
+        changedSince?: string;
         max: number;
       },
     ): Promise<{ items: Stored[]; truncated: boolean }> {
@@ -604,7 +605,9 @@ export function createServices(
             ? on
             : !on && OPEN.includes(request.status);
           return inScope &&
-            (query.status === undefined || request.status === query.status);
+            (query.status === undefined || request.status === query.status) &&
+            (query.changedSince === undefined ||
+              Date.parse(request.updatedAt) > Date.parse(query.changedSince));
         })
         .sort(newestFirst);
       return {
