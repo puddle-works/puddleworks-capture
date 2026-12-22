@@ -1363,7 +1363,8 @@ action is judged on the request as the run finds it.
 - After a failure, an old etag or a spec that wasn't applied, the later actions
   on that request are skipped too.
 - What was done stays done, unless the run itself is killed: swamp then drops
-  all it wrote. Running the same file again skips what is done.
+  all it wrote. Running the same file again is safe: a step already taken is
+  skipped, and an edit is made again with the same text.
 
 The run is kept in `batch-latest`: each action's outcome, and each request's
 expected and actual state. With `@puddleworks/recipes`, puddlerouter answers

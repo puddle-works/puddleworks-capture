@@ -54,7 +54,8 @@ the whole list needs no lock of its own.
 **Good:**
 
 - Nothing changes Capture between two actions of a run
-- Running a file again is safe: what is already done is skipped
+- Running a file again is safe: a step already taken is skipped, and an edit is
+  made again with the same text
 - "Show the last capture triage run" is answered without a model
 
 **Trade-offs:**
