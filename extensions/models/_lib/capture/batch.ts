@@ -269,7 +269,9 @@ export async function runBatch(
     }
   }
   for (const t of targets.values()) {
-    if (!t.stored) continue;
+    // Nothing was done to one the person still can't read, and an error from
+    // reading it could name it.
+    if (!readable(t.stored)) continue;
     try {
       t.stored = await readBack(t.stored.request.id);
     } catch (e) {

@@ -137,3 +137,11 @@ Deno.test("the expected state is where the last state-changing action leads", ()
   );
   assertEquals(expectedState(["join_request"], null), "unchanged");
 });
+
+Deno.test("both answers say that a run stopped on an error", () => {
+  for (const show of ["run", "failures"] as const) {
+    const text = batchAnswer(run({ stopped: "disk full" }), show).join("\n");
+    assertStringIncludes(text, "It stopped on an error: disk full");
+    assert(!text.includes("No action failed"), text);
+  }
+});

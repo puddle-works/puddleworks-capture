@@ -150,6 +150,11 @@ function withList(head: string[], list: string[]): string[] {
 const UNFINISHED =
   "It is still running, or was stopped part-way. This is how far it was when last saved.";
 
+const stoppedWords = (run: BatchRun): string[] =>
+  run.stopped === null
+    ? []
+    : [`It stopped on an error: ${oneLine(run.stopped)}`];
+
 function notRunWords(run: BatchRun, a: BatchRunAction): string {
   return `${nameOf(a)}: ${a.action} not run${
     run.finishedAt === null ? " yet" : ""
@@ -172,9 +177,7 @@ function runAnswer(run: BatchRun): string[] {
         : ""
     }.`,
   ];
-  if (run.stopped !== null) {
-    lines.push(`It stopped on an error: ${oneLine(run.stopped)}`);
-  }
+  lines.push(...stoppedWords(run));
   // Its final states aren't read yet, so there is nothing to compare.
   if (run.finishedAt === null) return [...lines, UNFINISHED];
   const off = run.requests.filter((r) => r.actual !== r.expected);
@@ -198,19 +201,22 @@ function runAnswer(run: BatchRun): string[] {
 function failuresAnswer(run: BatchRun): string[] {
   const at = when(run.startedAt);
   const missed = run.actions.filter((a) => a.outcome !== "done");
-  const unfinished = run.finishedAt === null ? [UNFINISHED] : [];
+  const early = [
+    ...stoppedWords(run),
+    ...(run.finishedAt === null ? [UNFINISHED] : []),
+  ];
   if (missed.length === 0) {
     return [
-      run.finishedAt === null
-        ? `The last capture triage run, ${at}: ${run.counts.done} done, none failed or skipped so far.`
+      early.length > 0
+        ? `The last capture triage run, ${at}: ${run.counts.done} done, none failed or skipped.`
         : `No action failed or was skipped in the last capture triage run, ${at} (${run.counts.done} done).`,
-      ...unfinished,
+      ...early,
     ];
   }
   return withList(
     [
       `Failed, skipped or not run in the last capture triage run, ${at}:`,
-      ...unfinished,
+      ...early,
     ],
     missed.map((a) => {
       if (a.outcome === "not_run") return notRunWords(run, a);

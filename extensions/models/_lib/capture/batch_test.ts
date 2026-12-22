@@ -49,7 +49,12 @@ async function saves(ms: number): Promise<BatchRun[]> {
     person: builder,
     requests: await store.allRequests(),
     save: (run) => Promise.resolve(void seen.push(structuredClone(run))),
-    readBack: (id) => store.getRequest(id),
+    // Nothing is done to a hidden request, so it isn't read back: an error
+    // from reading it could name it.
+    readBack: (id) => {
+      assert(id !== "hidden", "read a hidden request back");
+      return store.getRequest(id);
+    },
     clock,
   });
   return seen;
