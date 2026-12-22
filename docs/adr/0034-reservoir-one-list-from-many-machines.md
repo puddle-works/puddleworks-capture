@@ -5,11 +5,13 @@
 Accepted (2026-12-18), not built. Mark named the phase Reservoir and answered
 its nine questions (AG1 to AG9) on 18 Dec 2026, through his portfolio manager:
 1a 2c 3a 4a 5a 6a 7a 8a 9a. He took every recommendation except AG2, where he
-chose an Amp Box over a separate server. **AG2 (c) holds only once a test Box
-shows it can run the hub** (see
-[Running the hub on a Box](#running-the-hub-on-a-box)). Creating that Box costs
-money, so it waits for Mark's go-ahead. If the test fails, AG2 comes back to
-him.
+chose an Amp Box over a separate server. AG2 (c) was held until a test Box
+showed it could run the hub. **That test passed on 18 Dec 2026** on the b1.tiny
+Box `mellens/reservoir-test` (see
+[Running the hub on a Box](#running-the-hub-on-a-box)), except device sign-in,
+which is checked when the real hub is deployed (Mark, RT1 (b)). Whether the Box
+runs all the time is decided once the hub is built and the workspace has more
+credits (RT3 (a)).
 
 On 11 Dec Mark also decided that Reservoir doesn't use agent-exchange in either
 direction.
@@ -146,15 +148,38 @@ token mode with server tokens for two machines:
   "Off-loopback binding requires TLS — provide --cert-file and --key-file, or
   bind to 127.0.0.1".
 
-Not yet tested, and checked first on the test Box:
+Then on the b1.tiny Box `mellens/reservoir-test`, started for two hours, with
+the throwaway hub on branch `puck/reservoir-box-test` (commit 94877d9). serve
+ran in OAuth mode with swamp-club sign-in, a puddleworks collective key with
+`serve:*` and `oauth:manage` as a deployment secret, and `mellens` as admin:
 
-- that the Box's front door reaches an app listening on 127.0.0.1 at `$PORT`,
-  and carries WebSocket upgrades to it. If it can't, serve needs a certificate
-  of its own behind the Box's, and the hub may not fit a Box;
-- that a minted server token signs a machine in while serve runs in OAuth mode
-  for people. That needs an OAuth client registered with swamp-club, so it is
-  done on the Box, not in a throwaway test;
-- that `b1.tiny`'s 2 GB of memory runs serve and the hub comfortably.
+- **The Box reaches serve on loopback.** serve listened on 127.0.0.1 at `$PORT`
+  with `--trust-proxy --trusted-hosts <host>`, and onamp.dev provided HTTPS and
+  carried WebSocket upgrades to it. serve needs no certificate of its own. A
+  remote run over `wss://` took about 1 second, and a 5 MB input 3 seconds.
+- **Machine tokens work alongside swamp-club sign-in.** An admin minted server
+  tokens on the hub. mac-desk and studio each succeeded sending as themselves.
+  mac-desk naming studio failed the hub's check that the machine is the run's
+  own login, and a login with no grant was refused.
+- **Idle connections aren't a problem.** serve pings every 15 seconds. A client
+  that answers stayed connected for over 7 minutes, and one that doesn't is
+  dropped after 30 seconds by serve, not by onamp.dev. One answering connection
+  dropped without warning at 82 seconds; it didn't happen again, and a sender
+  opens a short connection for each send anyway.
+- **2 GB is plenty.** serve peaked at 287 MB and settled at 171 MB, with no
+  restarts. The whole Box used 701 MB of 1,959 MB.
+- **Device sign-in reached swamp-club's code**, but wasn't completed, because
+  that needs a person to approve the code. It is checked when the real hub is
+  deployed.
+- **A refused sign-in looks like an outage.** A run with no token, or a wrong
+  one, gets HTTP 502 from onamp.dev, though serve's log shows it refused the
+  sign-in ("WebSocket auth rejected: no token provided"). The swamp CLI then
+  retries for 120 seconds and says serve was still unavailable. Machines always
+  send with a token, so this only misleads someone setting up: a 502 with
+  serve's `/ready` answering 200 means check the token.
+
+The test Box stopped by itself after two hours, at about $0.05 of workspace
+credits.
 
 ## Consequences
 
