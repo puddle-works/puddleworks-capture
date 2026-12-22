@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T18:44:13Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Carried from round 2: no credentials are taken, stored or logged by the change."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 2: structured info line on completion with the file name and counts only, no title."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Both answers now give the error that stopped a run, reproduced with a real failed write. A request the person can't read is no longer read back, so an error from that can't name it. Low: if a builder's close of such a draft is saved but the clean-up after it fails, its new state isn't recorded (C3-1)."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Both round 3 fixes have a test: the stop reason in both answers, and no read-back of a hidden request. The case in C3-1 has none. Two runs at once were checked by hand, not by a test."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 2: a rerun skips steps already taken; without an etag it writes an edit again over a newer one, as the README and ADR-0037 say; with an etag it is skipped."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "na",
+      "note": "Carried from round 2: the change calls no external API; spec files are read from disk only."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 2: no open handles or temporary files; the record is saved at most about once a second during a run."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "The round 3 diff adds no home path, personal address or name. The rest is carried from round 2."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Carried from round 2: schemas are strict and match what is written. The added line in the failures answer is counted in its 20-line limit, which a test checks at the boundaries."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 2: batchRun infinite, 10 versions; batchAnswer 1d, 3 versions."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Carried from round 2: a batch over existing requests, not a create/update/delete resource."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Carried from round 2: the acting person, the batch file and every spec file are checked before the first write, inside the method."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 2: batch-latest and batch-answer-<show> are distinct from every other name, including triage-latest."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Final states are read back with readResource through a fresh store for every request the person can read by the end of the run; one they can't read is recorded only as the file names it. Exception: C3-1."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Carried from round 2: all three types move to 2026.12.22.1 with an upgrade entry; settings are unchanged."
+    }
+  ]
+}
