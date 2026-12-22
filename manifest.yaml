@@ -1,6 +1,6 @@
 manifestVersion: 1
 name: "@puddleworks/capture"
-version: "2026.12.18.4"
+version: "2026.12.22.1"
 description: |
   Capture is a requirements tracker that runs in swamp. Someone raises a
   request; the person who asked and the people who will build it discuss it,
@@ -63,7 +63,9 @@ description: |
     record_router_test, record_acceptance_test, transfer_ownership,
     record_usage (the model tokens a run spent on a request), find_similar
     and add_requester (gather who asked for a need on one request), act_for
-    and reopen (Quick Agree), triage (the weekly triage) and more. Each request has a number (#1, #2, …) that methods take in
+    and reopen (Quick Agree), triage (the weekly triage), run_batch and
+    batch_latest (many actions from one file, and what came of them) and more.
+    Each request has a number (#1, #2, …) that methods take in
     place of its id. Each change says who is acting with `as`, and Capture's
     rules decide what they may do.
   - `@puddleworks/capture/web`: a read-only page on 127.0.0.1 showing every
@@ -116,6 +118,16 @@ description: |
   - `@puddleworks/capture-weekly-triage`: the weekly triage of the drafts
     one person owns, run as their Quick Agree agent, with the message to send
     them: what was cleared by rule and the shortlist they decide.
+  - `@puddleworks/capture-triage`: run a file of actions on requests (apply or
+    revise a spec, propose, submit, withdraw, join, edit the details, close as
+    a duplicate, ask for changes) in one locked run, as the person named. An
+    action on a request that changed since it was read, or that doesn't fit
+    its state, is skipped and says why.
+  - `@puddleworks/capture-triage-latest` and
+    `@puddleworks/capture-triage-failures`: what came of the last such run, and
+    what wasn't done and why, read from its record. Both are puddlerouter
+    recipes, so "show the last capture triage run" and "show failures in the
+    last capture triage run" are answered without a model.
 repository: "https://github.com/puddle-works/puddleworks-capture"
 visibility: public
 license: MIT
@@ -140,6 +152,9 @@ workflows:
   - workflow-capture-latest-discussing-requests.yaml
   - workflow-capture-latest-agreed-requests.yaml
   - workflow-capture-weekly-triage.yaml
+  - workflow-capture-triage.yaml
+  - workflow-capture-triage-latest.yaml
+  - workflow-capture-triage-failures.yaml
 additionalFiles:
   - README.md
   - docs/slack/capture-app-manifest.yaml

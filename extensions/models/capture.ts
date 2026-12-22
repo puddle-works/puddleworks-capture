@@ -28,6 +28,9 @@
  *   reported them (`usage-<id>-<key>`, one for each source and ref).
  * - `view`: one request as the person asking sees it (`view-<id>`).
  * - `requestList`: the requests in one scope and status (`requests-<scope>-<status>`).
+ * - `batchRun`: the last batch run_batch ran: each action's outcome, and each
+ *   request's expected and actual state (`batch-latest`).
+ * - `batchAnswer`: the lines batch_latest answers about it (`batch-answer-<show>`).
  * - `reviewPrompt`: what a reviewer of the frozen spec is asked (`review-prompt-<id>`).
  * - `standInPrompt`: what a stand-in agent is asked on its turn (`stand-in-prompt-<id>`).
  * - `outcomeSpec`: the outcome-spec/v1 document, written on agreeing and on
@@ -41,10 +44,17 @@
 import { z } from "npm:zod@4.6.7";
 import {
   ACCEPTANCE_TEST_OUTCOMES,
+  BATCH_ACTIONS,
+  BATCH_ANSWERS,
+  BATCH_OUTCOMES,
+  type BatchAnswer,
+  batchAnswer,
+  type BatchRun,
   currentBuild,
   DISCUSSION_POINTS,
   type DiscussionPoint,
   DomainError,
+  EXPECTED_STATES,
   EXPORT_FORMATS,
   isClosed,
   possibleDuplicates,
@@ -62,8 +72,11 @@ import {
   triageMessage,
   usageTokens,
 } from "./_lib/domain/index.ts";
+import { runBatch } from "./_lib/capture/batch.ts";
+import { readBatchFile } from "./_lib/capture/batch_file.ts";
 import {
   createServices,
+  requestEtag,
   type Services,
   sha256,
 } from "./_lib/capture/services.ts";
@@ -180,6 +193,10 @@ const SummarySchema = z.object({
   openQuestionCount: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  // Absent from what was read before 2026.12.22.1.
+  etag: z.string().optional().describe(
+    "Raised by every change to the request; give it to run_batch, so an action on a request that changed since is skipped.",
+  ),
 });
 
 const OutcomeSpecSchema = z.looseObject({
@@ -323,7 +340,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.18.4",
+  version: "2026.12.22.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -550,6 +567,12 @@ export const model = {
         "find_similar and the page count the requesters added to a request closed as a repeat on the request it repeats, following a chain of repeats to its end, each source once; a requester added from a sourceRef scores 1. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
+    {
+      toVersion: "2026.12.22.1",
+      description:
+        "run_batch runs a file of actions on requests in one locked run and keeps the last run (batch-latest, capture-batch-run/v1); batch_latest answers from it. get_request and list_requests also give each request's etag, which every change to it raises. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
   ],
   resources: {
     request: {
@@ -756,6 +779,56 @@ export const model = {
       }),
       lifetime: "infinite" as const,
       garbageCollection: 10,
+    },
+    batchRun: {
+      description:
+        "The last batch run_batch ran (batch-latest): who ran it and when, each action with its outcome and why, and each request's state before, expected and read back after. A request the person can't read is kept only as the file names it. No finish time means it is still running, or was stopped part-way.",
+      schema: z.object({
+        format: z.literal("puddleworks.dev/capture-batch-run/v1"),
+        batch: z.string(),
+        ranAs: z.string(),
+        startedAt: z.string(),
+        finishedAt: z.string().nullable(),
+        stopped: z.string().nullable(),
+        counts: z.object({
+          done: z.number().int(),
+          skipped: z.number().int(),
+          failed: z.number().int(),
+          notRun: z.number().int(),
+        }),
+        actions: z.array(z.object({
+          position: z.number().int(),
+          request: z.string(),
+          id: z.string().nullable(),
+          number: z.number().int().nullable(),
+          title: z.string().nullable(),
+          action: z.enum(BATCH_ACTIONS),
+          outcome: z.enum(BATCH_OUTCOMES),
+          reason: z.string().nullable(),
+        })),
+        requests: z.array(z.object({
+          request: z.string(),
+          id: z.string().nullable(),
+          number: z.number().int().nullable(),
+          title: z.string().nullable(),
+          before: z.enum(REQUEST_STATUSES).nullable(),
+          expected: z.enum(EXPECTED_STATES),
+          actual: z.enum(REQUEST_STATUSES).nullable(),
+        })),
+      }),
+      lifetime: "infinite" as const,
+      garbageCollection: 10,
+    },
+    batchAnswer: {
+      description:
+        "What batch_latest answers about the last batch run, a line each (batch-answer-run, batch-answer-failures); none when no run was recorded.",
+      schema: z.object({
+        show: z.enum(BATCH_ANSWERS),
+        items: z.array(z.object({ text: z.string() })),
+        answeredAt: z.string(),
+      }),
+      lifetime: "1d",
+      garbageCollection: 3,
     },
     reviewPrompt: {
       description:
@@ -1020,6 +1093,7 @@ export const model = {
             await context.writeResource("view", `view-${request.id}`, {
               viewer: person.email,
               ...toRequestView(stored, person),
+              etag: requestEtag(stored),
             }),
           );
           context.logger.info("Read request #{number} ({id}): {status}", {
@@ -1065,7 +1139,10 @@ export const model = {
                 viewer: person.email,
                 scope: args.scope,
                 status: args.status ?? null,
-                items: items.map((s) => toSummary(s, person)),
+                items: items.map((s) => ({
+                  ...toSummary(s, person),
+                  etag: requestEtag(s),
+                })),
                 truncated,
                 fetchedAt: new Date().toISOString(),
               },
@@ -1473,6 +1550,86 @@ export const model = {
             },
           );
         }),
+    },
+    run_batch: {
+      description:
+        "Run a file of actions on requests, in order, in one run, so nothing else changes Capture until it ends: edit_specification, revise_specification, propose, submit, withdraw, join_request, edit_details, close_as_duplicate and request_changes, each by the rules of the method it is named after. " +
+        "The file and every spec file it names are checked first; any problem refuses the lot. An action whose etag no longer matches, or that doesn't fit the request's state, is skipped, and the rest go on; actions already done stay done. " +
+        "It never agrees, builds, declines or deletes. Writes batch-latest: each action's outcome, and each request's expected and actual state.",
+      arguments: z.object({
+        as: z.email().describe(
+          "The email of the person acting, always given: a batch never falls back to defaultAs.",
+        ),
+        batch: z.string().trim().min(1).max(1_000).describe(
+          'The batch file, relative to the repository: {"actions": [{"request": 12, "action": "propose", "etag": "r7"}, …]}, up to 500. The other keys of an action are its method\'s arguments; specification and outcomeSpec are JSON files, relative to the batch file.',
+        ),
+      }),
+      execute: (
+        args: { as: string; batch: string },
+        context: CaptureContext,
+      ) =>
+        run(context, async (services, store) => {
+          const person = await services.actor(args.as);
+          const file = await readBatchFile(args.batch, context.repoDir);
+          let last: { name: string } | undefined;
+          const save = async (record: BatchRun) => {
+            last = await context.writeResource("batchRun", "batch-latest", {
+              ...record,
+            });
+          };
+          const { counts, requests } = await runBatch(file, {
+            services,
+            person,
+            requests: await store.allRequests(),
+            save,
+            // A store of its own, so it reads what swamp holds.
+            readBack: (id) => new SwampStore(context).getRequest(id),
+            clock: () => new Date().toISOString(),
+          });
+          store.add(last!);
+          context.logger.info(
+            "Batch {batch}: {done} done, {skipped} skipped, {failed} failed; {off} of {requests} requests not in the expected state",
+            {
+              batch: file.name,
+              ...counts,
+              off: requests.filter((r) => r.actual !== r.expected).length,
+              requests: requests.length,
+            },
+          );
+        }),
+    },
+    batch_latest: {
+      description:
+        "Answer about the last batch run_batch ran, from its stored record alone: when it was, its counts and each request not in its expected state (show=run), or each action that failed, was skipped or didn't run, and why (show=failures). Changes no request. The capture triage recipes call this.",
+      // Answers while a batch is running: a read doesn't wait for the lock.
+      kind: "read" as const,
+      arguments: z.object({
+        show: z.enum(BATCH_ANSWERS).default("run").describe(
+          "run: the run and the requests not as expected. failures: what wasn't done, and why.",
+        ),
+      }),
+      execute: async (
+        args: { show: BatchAnswer },
+        context: CaptureContext,
+      ): Output => {
+        const last = await context.readResource("batch-latest");
+        const lines = last
+          ? batchAnswer(last as unknown as BatchRun, args.show)
+          : [];
+        const handle = await context.writeResource(
+          "batchAnswer",
+          `batch-answer-${args.show}`,
+          {
+            show: args.show,
+            items: lines.map((text) => ({ text })),
+            answeredAt: new Date().toISOString(),
+          },
+        );
+        context.logger.info("{answer}", {
+          answer: lines[0] ?? "No capture triage run has been recorded yet.",
+        });
+        return { dataHandles: [handle] };
+      },
     },
     reopen: change(
       "Undo a withdrawal or duplicate closing Quick Agree made, back to the step the request was at. Its outcome owner, or the agent that withdrew it, can. A request a person closed stays closed.",

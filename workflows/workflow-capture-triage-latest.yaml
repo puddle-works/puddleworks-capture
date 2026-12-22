@@ -1,0 +1,24 @@
+id: 9b2f9de5-9cdc-4ac2-99b9-22692680bcbd
+name: "@puddleworks/capture-triage-latest"
+description: >-
+  What came of the last @puddleworks/capture-triage run: when it was, how many actions were done, skipped or failed, and each
+  request not in its expected state.
+  The puddlerouterRecipe tag is the recipe puddlerouter reads (through
+  @puddleworks/recipes), so the phrase is answered without calling a model. It
+  only reads the stored run. Needs a @puddleworks/capture/requests behavior
+  named capture.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"capture-triage-latest","extension":"@puddleworks/capture/requests","pattern":"(?:show(?: me)? )?the last capture triage run ?[?.!]?","dataName":"batch-answer-run","inputs":{},"each":{"path":"items","line":"{text}"},"template":"{lines}","empty":"No capture triage run has been recorded yet.","source":{"url":"http://127.0.0.1:3002/requests/ae6315d5-e7e7-452e-b47c-c174f734fa1e","version":2}}'
+jobs:
+  - name: main
+    steps:
+      - name: read
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: batch_latest
+          inputs:
+            show: run

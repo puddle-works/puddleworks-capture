@@ -126,6 +126,11 @@ export function specificationEtag(request: Request): string {
     : `"none"`;
 }
 
+/** The whole request's ETag: every saved change to it, of any kind, raises it. */
+export function requestEtag(stored: Stored): string {
+  return `r${stored.version}`;
+}
+
 export async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -136,7 +141,7 @@ export async function sha256(text: string): Promise<string> {
 }
 
 /** The number in a reference such as "12" or "#12"; undefined for an id. */
-function numberIn(ref: string): number | undefined {
+export function numberIn(ref: string): number | undefined {
   const found = /^#?(\d+)$/.exec(ref.trim());
   return found ? Number(found[1]) : undefined;
 }

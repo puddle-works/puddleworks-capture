@@ -1,0 +1,37 @@
+id: e88d898e-6a8a-46af-8abf-75c9e03cbf27
+name: "@puddleworks/capture-triage"
+description: >-
+  Run a file of actions on Capture requests in one locked run, as the person
+  named: apply or revise a spec, propose, submit, withdraw, join, edit the
+  details, close as a duplicate, ask for changes. An action whose etag no
+  longer matches, or that doesn't fit the request's state, is skipped and says
+  why; what was done stays done. It never agrees, builds or deletes. What came
+  of it is in batch-latest. Needs a @puddleworks/capture/requests behavior
+  named capture. Not the weekly triage, which clears drafts by rule.
+version: 1
+tags:
+  maxReruns: "1"
+  maxWallClock: "10m"
+inputs:
+  type: object
+  properties:
+    as:
+      type: string
+      description: The email of the person acting.
+    batch:
+      type: string
+      description: The batch file, a full path or one relative to the repository.
+  required:
+    - as
+    - batch
+jobs:
+  - name: main
+    steps:
+      - name: run
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: run_batch
+          inputs:
+            as: ${{ inputs.as }}
+            batch: ${{ inputs.batch }}

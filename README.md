@@ -210,6 +210,8 @@ Factory or Distribution; `tests/independence_test.ts` fails if it does.
 | `@puddleworks/capture-review-spec` (workflow) | Has an agent review the spec up for agreement                         |
 | `@puddleworks/capture-stand-in` (workflow)    | A stand-in agent's turn when one person is requester and builder      |
 | `@puddleworks/capture-latest-*` (workflows)   | puddlerouter recipes listing your latest requests                     |
+| `@puddleworks/capture-triage` (workflow)      | Runs a file of actions on requests in one locked run                  |
+| `@puddleworks/capture-triage-*` (workflows)   | puddlerouter recipes on what came of the last such run                |
 
 `appUrl` (default `http://127.0.0.1:3002`) is where the page is served; exported
 outcome specs link to `<appUrl>/requests/<id>`.
@@ -1307,6 +1309,73 @@ request: it goes back to a draft, and a duplicate loses its link.
 On your desk's 551 requests of 18 December, it would clear 55 of the 364 drafts
 (47 repeats, 5 one-off commands, 3 published extensions) and rank the other 309.
 None was 60 days old yet.
+
+### Many actions from one file
+
+To act on a list of requests in one go, write the actions to a JSON file and run
+it. Nothing else can change Capture until the run ends:
+
+```json
+{
+  "actions": [
+    {
+      "request": 12,
+      "action": "edit_specification",
+      "specification": "12.json",
+      "etag": "r7"
+    },
+    { "request": 12, "action": "propose", "etag": "r7" },
+    { "request": 15, "action": "withdraw", "reason": "Already done by hand." },
+    { "request": 18, "action": "close_as_duplicate", "of": 12 }
+  ]
+}
+```
+
+```bash
+swamp workflow run @puddleworks/capture-triage --input as=bea@example.com --input batch=triage.json
+```
+
+Up to 500 actions run in order, as the person in `as`. `request` is a number or
+an id. Each action is named after a Capture method, follows its rules and takes
+its arguments:
+
+| Action                              | Arguments                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| `edit_specification`                | `specification`                                                            |
+| `revise_specification`              | `reason`, with `outcomeSpec`, or with `specification` and `basedOnVersion` |
+| `propose`, `submit`, `join_request` | none                                                                       |
+| `withdraw`                          | `reason` (optional)                                                        |
+| `edit_details`                      | any of `title`, `description`, `currentProcess`                            |
+| `close_as_duplicate`                | `of`: the request it repeats                                               |
+| `request_changes`                   | `note` (optional)                                                          |
+
+`specification` and `outcomeSpec` are JSON files, relative to the batch file.
+The file and every spec it names are checked first, and any problem refuses the
+lot, listing them all.
+
+`etag` is optional. `get_request` and `list_requests` give each request's, and
+any change to the request raises it. Give the one you read, and if the request
+has changed by the time the run starts, its actions are skipped. Without one, an
+action is judged on the request as the run finds it.
+
+- An action that doesn't fit the request's state is skipped; one refused for
+  another reason failed. Both say why, and other requests go on.
+- After a failure, an old etag or a spec that wasn't applied, the later actions
+  on that request are skipped too.
+- What was done stays done, unless the run itself is killed: swamp then drops
+  all it wrote. Running the same file again skips what is done.
+
+The run is kept in `batch-latest`: each action's outcome, and each request's
+expected and actual state. With `@puddleworks/recipes`, puddlerouter answers
+"show the last capture triage run" and "show failures in the last capture triage
+run" from it. Or ask directly:
+
+```bash
+swamp behavior run capture batch_latest --input show=failures
+```
+
+This is separate from the weekly triage above, which decides for itself which
+drafts to clear.
 
 ### Model tokens spent on a request
 

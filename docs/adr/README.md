@@ -51,6 +51,7 @@ portfolio registry. Their dates are when each change was merged.
 | [ADR-0034](0034-reservoir-one-list-from-many-machines.md)        | Reservoir: one list of requests from many machines, on a hub                | Accepted (2026-12-18), not built |
 | [ADR-0035](0035-quick-agree.md)                                  | Quick Agree: an agent takes the owner's steps within limits                 | Proposed (2026-12-18)            |
 | [ADR-0036](0036-weekly-triage.md)                                | The weekly triage clears drafts by rule and shortlists the rest             | Proposed (2026-12-18)            |
+| [ADR-0037](0037-batch-actions.md)                                | Many actions from one file, in one locked run                               | Accepted (2026-12-22)            |
 
 ## Not recorded here, because Mark hasn't decided
 
