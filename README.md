@@ -1394,7 +1394,7 @@ still works alone. The hub only holds a copy, so losing it loses no request.
   as a duplicate, or add a requester, on their own machine.
 
 The hub is planned to run on an Amp Box, as a public app whose access is swamp
-serve's own sign-in, once a test Box shows it works. See
+serve's own sign-in. A test Box showed this works on the smallest Box size. See
 [ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
 decisions and what has been tested.
 
