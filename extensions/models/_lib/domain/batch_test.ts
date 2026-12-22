@@ -52,8 +52,8 @@ Deno.test("a run with no finish time isn't reported as finished", () => {
   assertStringIncludes(text, "2 not run yet");
   assert(!text.includes("Every request"), text);
   const failures = batchAnswer(killed, "failures");
-  assertStringIncludes(failures[1], "#2 Need 2: submit not run yet");
-  assertStringIncludes(failures[2], "#3 Need 3: submit not run yet");
+  assertStringIncludes(failures[2], "#2 Need 2: submit not run yet");
+  assertStringIncludes(failures[3], "#3 Need 3: submit not run yet");
   assert(!failures.join("\n").includes("No action failed"));
 });
 
@@ -63,24 +63,43 @@ Deno.test("an unfinished run whose actions are all recorded still says so", () =
   assert(!text.includes("No action failed"), text);
 });
 
-Deno.test("at most 50 requests are listed, then how many more", () => {
-  const n = 60;
-  const long = run({
-    counts: { done: 0, skipped: n, failed: 0, notRun: 0 },
-    actions: Array.from(
-      { length: n },
-      (_, i) => action(i + 1, { outcome: "skipped", reason: "No." }),
-    ),
-    requests: Array.from(
-      { length: n },
-      (_, i) => request(i + 1, { actual: "draft" }),
-    ),
-  });
+Deno.test("an answer is at most the 20 lines a recipe shows, and counts the rest", () => {
+  const long = (n: number, more: Partial<BatchRun> = {}) =>
+    run({
+      counts: { done: 0, skipped: n, failed: 0, notRun: 0 },
+      actions: Array.from(
+        { length: n },
+        (_, i) => action(i + 1, { outcome: "skipped", reason: "No." }),
+      ),
+      requests: Array.from(
+        { length: n },
+        (_, i) => request(i + 1, { actual: "draft" }),
+      ),
+      ...more,
+    });
   for (const show of ["run", "failures"] as const) {
-    const lines = batchAnswer(long, show);
-    assertEquals(lines.filter((l) => l.startsWith("#")).length, 50);
-    assertEquals(lines.at(-1), "and 10 more");
+    for (const more of [{}, { stopped: "disk full" }]) {
+      for (const n of [1, 16, 17, 18, 19, 20, 100]) {
+        const lines = batchAnswer(long(n, more), show);
+        assert(lines.length <= 20, `${show} ${n}: ${lines.length} lines`);
+        const listed = lines.filter((l) => l.startsWith("#")).length;
+        const rest = /^and (\d+) more$/.exec(lines.at(-1)!)?.[1] ?? "0";
+        assertEquals(listed + Number(rest), n, `${show} ${n}`);
+      }
+    }
   }
+  // What says it isn't finished comes before the list, so it is never cut.
+  const lines = batchAnswer(long(100, { finishedAt: null }), "failures");
+  assert(lines.findIndex((l) => l.includes("still running")) < 2);
+  assertEquals(lines.length, 20);
+});
+
+Deno.test("a request whose state couldn't be read back isn't called unreadable", () => {
+  const odd = run({ requests: [request(1, { actual: null })] });
+  assertEquals(
+    batchAnswer(odd, "run").at(-1),
+    "#1 Need 1: expected discussing, but its state couldn't be read back",
+  );
 });
 
 Deno.test("titles and reasons can't add lines or control characters", () => {

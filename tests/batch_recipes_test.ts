@@ -114,3 +114,11 @@ Deno.test("the batch workflow needs a file and who is acting, and is no recipe",
     ].join("\n"),
   );
 });
+
+Deno.test("the README says how to have the recipes answer without asking first", () => {
+  assert(
+    read("README.md").includes(
+      'reads:\n  - "@puddleworks/capture/requests batch_latest"\n',
+    ),
+  );
+});

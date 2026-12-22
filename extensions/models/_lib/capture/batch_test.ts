@@ -73,3 +73,64 @@ Deno.test("no save holds anything of a draft the person can't read", async () =>
     assert(!/Secret plan|hidden|"draft"/.test(text), text);
   }
 });
+
+Deno.test("a save or a read-back that fails stops the run, with a true record", async () => {
+  for (const broken of ["save", "readBack"]) {
+    const store = new MemoryStore();
+    await store.savePerson(owner);
+    for (const n of [1, 2, 3]) {
+      await store.saveRequest(
+        stored({ ...draftRequest(), id: `r${n}`, title: `Need ${n}` }, n),
+      );
+    }
+    let now = Date.parse("2026-12-22T10:00:00.000Z");
+    const clock = () => new Date(now += 1_000).toISOString();
+    const seen: BatchRun[] = [];
+    let calls = 0;
+    let message = "";
+    try {
+      await runBatch({
+        name: "b.json",
+        actions: [1, 2, 3].map((n): BatchAction => ({
+          request: String(n),
+          action: "withdraw",
+          reason: "",
+        })),
+      }, {
+        services: createServices({
+          store,
+          clock,
+          newId: () => crypto.randomUUID(),
+          appUrl: "http://127.0.0.1:3002",
+        }),
+        person: owner,
+        requests: await store.allRequests(),
+        save: (run) =>
+          broken === "save" && ++calls === 2
+            ? Promise.reject(new Error("disk full"))
+            : Promise.resolve(void seen.push(structuredClone(run))),
+        readBack: (id) =>
+          broken === "readBack" && id === "r2"
+            ? Promise.reject(new Error("disk full"))
+            : store.getRequest(id),
+        clock,
+      });
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    assertEquals(message, "disk full", broken);
+    const last = seen.at(-1)!;
+    assertEquals(last.stopped, "disk full", broken);
+    assert(last.finishedAt !== null, broken);
+    assertEquals(
+      [last.counts.done, last.counts.notRun],
+      broken === "save" ? [1, 2] : [3, 0],
+    );
+    assertEquals(
+      last.requests.map((r) => r.actual),
+      broken === "save"
+        ? ["withdrawn", "draft", "draft"]
+        : ["withdrawn", null, "withdrawn"],
+    );
+  }
+});

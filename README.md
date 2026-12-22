@@ -1363,13 +1363,23 @@ action is judged on the request as the run finds it.
 - After a failure, an old etag or a spec that wasn't applied, the later actions
   on that request are skipped too.
 - What was done stays done, unless the run itself is killed: swamp then drops
-  all it wrote. Running the same file again is safe: a step already taken is
-  skipped, and an edit is made again with the same text.
+  all it wrote. Running the same file again skips a step already taken and makes
+  an edit again with the same text. That is safe only while nobody else has
+  changed the request, so give each action its `etag` if you may run it twice.
 
 The run is kept in `batch-latest`: each action's outcome, and each request's
 expected and actual state. With `@puddleworks/recipes`, puddlerouter answers
 "show the last capture triage run" and "show failures in the last capture triage
-run" from it. Or ask directly:
+run" from it. To have it answer without asking first, add the method under
+`reads` in `puddlerouter.yaml`:
+
+```yaml
+reads:
+  - "@puddleworks/capture/requests batch_latest"
+```
+
+An answer is at most 20 lines; a longer list ends with how many more. Or ask
+directly:
 
 ```bash
 swamp behavior run capture batch_latest --input show=failures

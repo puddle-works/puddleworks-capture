@@ -22,6 +22,8 @@ import { numberIn, requestEtag, type Services } from "./services.ts";
 
 const NOT_FOUND = "There is no such request, or it isn't shared with you.";
 
+const wordsOf = (e: unknown) => e instanceof Error ? e.message : String(e);
+
 /** How long the record goes unsaved while a batch runs. */
 const SAVE_EVERY_MS = 1_000;
 
@@ -35,6 +37,8 @@ interface Target {
   found: Stored | undefined;
   /** The names of its actions, in order. */
   actions: BatchActionName[];
+  /** Its state couldn't be read back after the run. */
+  unread: boolean;
   /** The earlier action that stops the rest on this request, or null. */
   stoppedAt: number | null;
 }
@@ -76,7 +80,14 @@ export async function runBatch(
       ? `id ${stored.request.id}`
       : `as given ${numberIn(ref) ?? ref}`;
     const target = targets.get(key) ??
-      { request: ref, stored, found: stored, actions: [], stoppedAt: null };
+      {
+        request: ref,
+        stored,
+        found: stored,
+        actions: [],
+        unread: false,
+        stoppedAt: null,
+      };
     target.actions.push(action);
     targets.set(key, target);
     return target;
@@ -128,7 +139,9 @@ export async function runBatch(
           ...shown(t),
           before,
           expected: expectedState(t.actions, before),
-          actual: finished && seen ? t.stored!.request.status : null,
+          actual: finished && seen && !t.unread
+            ? t.stored!.request.status
+            : null,
         };
       }),
     };
@@ -210,6 +223,11 @@ export async function runBatch(
   await save(record(null, null));
   let error: unknown;
   let stopped: string | null = null;
+  /** Keeps the first error that isn't a refusal: the run ends with it. */
+  const stop = (e: unknown) => {
+    error ??= e;
+    stopped ??= wordsOf(e);
+  };
   for (const step of steps) {
     const { action, target } = step;
     const reason = held(action, target);
@@ -219,11 +237,10 @@ export async function runBatch(
         target.stored = await act(action, target.stored!.request.id);
         step.outcome = "done";
       } catch (e) {
-        step.reason = e instanceof Error ? e.message : String(e);
+        step.reason = wordsOf(e);
         if (!(e instanceof DomainError)) {
           step.outcome = "failed";
-          error = e;
-          stopped = step.reason;
+          stop(e);
           break;
         }
         step.outcome = e.code === "invalid_state" ? "skipped" : "failed";
@@ -243,11 +260,22 @@ export async function runBatch(
     const now = Date.parse(clock());
     if (now - savedAt >= SAVE_EVERY_MS) {
       savedAt = now;
-      await save(record(null, null));
+      try {
+        await save(record(null, null));
+      } catch (e) {
+        stop(e);
+        break;
+      }
     }
   }
   for (const t of targets.values()) {
-    if (t.stored) t.stored = await readBack(t.stored.request.id);
+    if (!t.stored) continue;
+    try {
+      t.stored = await readBack(t.stored.request.id);
+    } catch (e) {
+      t.unread = true;
+      stop(e);
+    }
   }
   const run = record({ at: clock() }, stopped);
   // What stopped the run is what to report, also if the record can't be saved.

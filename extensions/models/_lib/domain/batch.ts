@@ -109,8 +109,11 @@ export function batchCounts(actions: BatchRunAction[]): BatchRun["counts"] {
 export const BATCH_ANSWERS = ["run", "failures"] as const;
 export type BatchAnswer = (typeof BATCH_ANSWERS)[number];
 
-/** How many requests or actions an answer lists before it says how many more. */
-const MOST_LINES = 50;
+/**
+ * The most lines an answer has. @puddleworks/recipes shows 20 and counts the
+ * rest itself, which would be wrong for a list already cut.
+ */
+const MOST_LINES = 20;
 
 /** Text on one line, with nothing in it a terminal would act on. */
 const oneLine = (text: string) =>
@@ -136,11 +139,12 @@ function nameOf(
   return /^\d+$/.test(given) ? `#${given}` : given;
 }
 
-function capped(lines: string[]): string[] {
-  return lines.length <= MOST_LINES ? lines : [
-    ...lines.slice(0, MOST_LINES),
-    `and ${lines.length - MOST_LINES} more`,
-  ];
+/** `head`, then as much of `list` as fits, and how many more there are. */
+function withList(head: string[], list: string[]): string[] {
+  const room = MOST_LINES - head.length;
+  if (list.length <= room) return [...head, ...list];
+  const shown = list.slice(0, room - 1);
+  return [...head, ...shown, `and ${list.length - shown.length} more`];
 }
 
 const UNFINISHED =
@@ -177,19 +181,18 @@ function runAnswer(run: BatchRun): string[] {
   if (off.length === 0) {
     return [...lines, "Every request ended in its expected state."];
   }
-  return [
-    ...lines,
-    "Not in the expected state:",
-    ...capped(
-      off.map((r) =>
-        `${nameOf(r)}: expected ${statusWords(r.expected as RequestStatus)}, ${
-          r.actual === null
-            ? "but it is not readable or not found"
-            : `is ${statusWords(r.actual)}`
-        }`
-      ),
+  return withList(
+    [...lines, "Not in the expected state:"],
+    off.map((r) =>
+      `${nameOf(r)}: expected ${statusWords(r.expected as RequestStatus)}, ${
+        r.actual !== null
+          ? `is ${statusWords(r.actual)}`
+          : r.id === null
+          ? "but it is not readable or not found"
+          : "but its state couldn't be read back"
+      }`
     ),
-  ];
+  );
 }
 
 function failuresAnswer(run: BatchRun): string[] {
@@ -204,23 +207,26 @@ function failuresAnswer(run: BatchRun): string[] {
       ...unfinished,
     ];
   }
-  return [
-    `Failed, skipped or not run in the last capture triage run, ${at}:`,
-    ...capped(missed.map((a) => {
+  return withList(
+    [
+      `Failed, skipped or not run in the last capture triage run, ${at}:`,
+      ...unfinished,
+    ],
+    missed.map((a) => {
       if (a.outcome === "not_run") return notRunWords(run, a);
       const state = run.requests.find((r) =>
         a.id === null ? r.request === a.request : r.id === a.id
       )?.actual ?? null;
+      const left = run.finishedAt === null
+        ? ""
+        : state !== null
+        ? ` It was ${statusWords(state)} when the run ended.`
+        : a.id === null
+        ? " It is not readable or not found."
+        : " Its state couldn't be read back.";
       return `${nameOf(a)}: ${a.action} ${a.outcome}. ${
         oneLine(a.reason ?? "")
-      }${
-        run.finishedAt === null
-          ? ""
-          : state === null
-          ? " It is not readable or not found."
-          : ` It was ${statusWords(state)} when the run ended.`
-      }`;
-    })),
-    ...unfinished,
-  ];
+      }${left}`;
+    }),
+  );
 }

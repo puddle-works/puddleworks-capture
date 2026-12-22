@@ -54,8 +54,7 @@ the whole list needs no lock of its own.
 **Good:**
 
 - Nothing changes Capture between two actions of a run
-- Running a file again is safe: a step already taken is skipped, and an edit is
-  made again with the same text
+- Running a file again skips the steps already taken
 - "Show the last capture triage run" is answered without a model
 
 **Trade-offs:**
@@ -63,5 +62,6 @@ the whole list needs no lock of its own.
 - Everything else that changes Capture waits until the run ends, and gives up if
   its own lock wait is shorter
 - Actions already done stay done when a later one fails
+- Without an `etag`, running a file again writes its spec over one written since
 - Only the last run is kept as the answer; earlier ones stay in swamp's data
   until its garbage collection
