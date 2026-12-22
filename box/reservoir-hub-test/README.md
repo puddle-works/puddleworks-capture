@@ -41,9 +41,23 @@ swamp auth server-login --server wss://reservoir-hub--mellens.onamp.dev
 ```
 
 The command prints a code to approve on swamp-club.com. A machine sends with its
-own token instead:
+own token instead (see below for what a wrong token looks like):
 
 ```sh
 swamp workflow run receive --input machine=mac-desk --input note=hello \
   --server wss://reservoir-hub--mellens.onamp.dev --token-file mac-desk.token
 ```
+
+## What the test on 18 Dec 2026 found
+
+The hub ran on the b1.tiny Box for two hours and passed: remote runs over
+`wss://`, machine tokens alongside swamp-club sign-in, idle connections and
+memory (serve peaked at 287 MB of 2 GB). Device sign-in reached swamp-club's
+code but wasn't approved, so it is checked when the real hub is deployed. See
+ADR-0034 in `docs/adr/` for the details.
+
+**A wrong or missing token looks like the hub is down.** onamp.dev turns serve's
+refusal into HTTP 502, and the swamp CLI retries for 120 seconds before saying
+"serve was still unavailable after retrying for 120s". If
+`https://reservoir-hub--mellens.onamp.dev/ready` answers 200 at the same time,
+the hub is up: check the token file, or run `swamp auth server-login` again.
