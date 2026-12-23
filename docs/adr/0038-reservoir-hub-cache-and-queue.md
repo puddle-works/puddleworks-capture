@@ -187,12 +187,20 @@ sender, not with this version of the contract.
   too long keeps a dead agent's job. Each edge picks its lease and how often it
   sends heartbeats.
 
+## Decided since
+
+- **Amp's login (AMPAUTH (a), 23 Dec 2026).** Amp threads in orbs and on the Mac
+  share one hub login, `user:amp`, kept as an Amp workspace secret, with each
+  thread's link as the claim's `worker` label. It is created when the hub is
+  deployed.
+- **The queue's agreement (QSPEC (b), 23 Dec 2026).** Mark's HUB-SHAPE (a)
+  answer is the agreement for the queue in agent-exchange; no Capture request is
+  revised for it. agent-exchange's ADR-0002 records it.
+
 ## Not decided yet
 
 These wait for Mark, and are asked in the hub build's report:
 
-- How Amp threads in orbs sign in to the hub: one shared login for Amp, kept as
-  an Amp workspace secret, or one per orb.
 - When the Git exchange retires, and whether Nightwire's Exchange panel and
   Factory's `/factory-build` move to the queue first.
 - When the hub goes onto the Box, and whether it runs all the time (ADR-0034,
