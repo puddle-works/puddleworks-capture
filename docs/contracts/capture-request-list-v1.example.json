@@ -1,0 +1,29 @@
+{
+  "format": "puddleworks.dev/capture-request-list/v1",
+  "viewer": "olive@example.com",
+  "scope": "mine",
+  "status": null,
+  "changedSince": "2026-12-16T09:00:00.000Z",
+  "items": [
+    {
+      "id": "stock-counts",
+      "number": 12,
+      "title": "Weekly stock counts",
+      "status": "building",
+      "updatedAt": "2026-12-18T11:00:00.000Z",
+      "agreedVersion": 2,
+      "agreedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "order-reminders",
+      "number": 13,
+      "title": "Order reminders",
+      "status": "draft",
+      "updatedAt": "2026-12-17T09:30:00.000Z",
+      "agreedVersion": null,
+      "agreedAt": null
+    }
+  ],
+  "truncated": false,
+  "fetchedAt": "2026-12-19T09:00:00.000Z"
+}

@@ -148,7 +148,7 @@ as `write`).
 | CX3      | Capture's own puddlerouter recipes      | (e) keep in Capture   | Decided |
 | CX4      | Asking Search about every new request   | (a) keep in Capture   | Built   |
 | CX5      | How the README and manifest describe it | (a)                   | Decided |
-| CX6      | A read contract for requests            | (a)                   | Decided |
+| CX6      | A read contract for requests            | (a)                   | Built   |
 | CX7      | Record this ADR                         | (a)                   | Decided |
 | CX8      | What loop-exchange covers               | (a), for now          | Decided |
 | CX9      | Dredge's release-loop workflow name     | (a) `release-gaps`    | Decided |
@@ -253,6 +253,15 @@ as it does for its other contracts: a document, a JSON Schema and an example.
 number, title, status, when it last changed, its agreed version and when that
 was agreed, and `list_requests` gains `changedSince` so a reader can poll.
 
+Built for #92: [capture-request/v1](../contracts/capture-request-v1.md) and
+[capture-request-list/v1](../contracts/capture-request-list-v1.md) each have a
+document, JSON Schema and example, included in the package. Existing output
+resource names and flat fields stay; format markers and agreement metadata are
+additions. `changedSince` compares instants strictly after the cutoff, before
+the list limit. Readers accept additional fields and refuse unknown format
+versions. Polling has no new cursor, pagination or removal feed; its limits are
+part of the list contract. Moving external readers is separate work.
+
 loop-exchange reads Capture only through it, in place of the `swamp data query`
 on Capture's stored `request` resources it inherits from agent-exchange. That
 query breaks ADR-001, skips Capture's rules on who may read what, and breaks
@@ -340,12 +349,12 @@ says.
 loop-exchange works from outside, through Capture's methods and file contracts,
 never by reading Capture's stored data.
 
-| loop-exchange needs to                 | Capture has today                                             | Capture adds                                                |
-| -------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------- |
-| List and read requests, notice changes | `list_requests`, `get_request`, with undocumented data shapes | The CX6 read contract and `changedSince`                    |
-| Hand an agreed spec on                 | `export_outcome_spec` (`outcome-spec/v1`)                     | Nothing                                                     |
-| Record a build                         | `record_build_result` (`build-result/v2`)                     | Nothing                                                     |
-| Act as someone                         | `as` on every method                                          | Nothing; it acts as a named account or the desk's requester |
+| loop-exchange needs to                 | Capture has today                                                            | Capture adds                                                |
+| -------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| List and read requests, notice changes | `list_requests`, `get_request`, with the CX6 v1 contracts and `changedSince` | Nothing; external readers still need to adopt them          |
+| Hand an agreed spec on                 | `export_outcome_spec` (`outcome-spec/v1`)                                    | Nothing                                                     |
+| Record a build                         | `record_build_result` (`build-result/v2`)                                    | Nothing                                                     |
+| Act as someone                         | `as` on every method                                                         | Nothing; it acts as a named account or the desk's requester |
 
 ## Consequences
 

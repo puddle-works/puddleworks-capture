@@ -1,0 +1,11 @@
+{
+  "format": "puddleworks.dev/capture-request/v1",
+  "viewer": "olive@example.com",
+  "id": "stock-counts",
+  "number": 12,
+  "title": "Weekly stock counts",
+  "status": "building",
+  "updatedAt": "2026-12-18T11:00:00.000Z",
+  "agreedVersion": 2,
+  "agreedAt": "2026-12-17T10:00:00.000Z"
+}

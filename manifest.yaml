@@ -157,5 +157,11 @@ workflows:
   - workflow-capture-triage-failures.yaml
 additionalFiles:
   - README.md
+  - docs/contracts/capture-request-v1.md
+  - docs/contracts/capture-request-v1.schema.json
+  - docs/contracts/capture-request-v1.example.json
+  - docs/contracts/capture-request-list-v1.md
+  - docs/contracts/capture-request-list-v1.schema.json
+  - docs/contracts/capture-request-list-v1.example.json
   - docs/slack/capture-app-manifest.yaml
   - LICENSE

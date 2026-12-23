@@ -741,6 +741,28 @@ and `requestList` data; `agree` writes `outcomeSpec`, and `export_outcome_spec`
 writes it again, or `outcomeSpecMarkdown`, recording the export without moving
 the request on. A request an older Capture saved as Exported reads as Agreed.
 
+Programs now have a versioned read contract:
+[a request list](docs/contracts/capture-request-list-v1.md) and
+[one request](docs/contracts/capture-request-v1.md), each with a JSON Schema and
+example. Both keep the existing output fields and add a `format` marker; each
+request includes `number`, `title`, `status`, `updatedAt`, `agreedVersion` and
+`agreedAt` (the agreement fields are `null` before agreement). Read these method
+outputs rather than Capture's stored `request` resources. For example, using
+your behavior's name and an account in its people list:
+
+```bash
+swamp behavior run capture list_requests --input as=olive@example.com \
+  --input changedSince=2026-12-16T09:00:00Z --json
+swamp behavior run capture get_request --input as=olive@example.com --input id=12 --json
+```
+
+`changedSince` excludes requests updated at or before the given time, before
+applying `max`. Leave it out to list as before. Read the returned
+`dataArtifacts[].attributes`; a result with `truncated: true` is incomplete, so
+don't advance a polling checkpoint. The list contract explains polling limits
+and how an existing reader upgrades. The contract files also ship in the
+extension's additional files.
+
 Each step logs the request's status and its revision, which counts every change
 to the request. While a spec is up for agreement, the line also names that
 spec's version, which is the version `agree` takes:

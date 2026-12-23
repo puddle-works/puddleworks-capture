@@ -188,6 +188,8 @@ const SummarySchema = z.object({
   number: z.number().int().nullable(),
   title: z.string(),
   status: z.enum(REQUEST_STATUSES),
+  agreedVersion: z.number().int().nullable(),
+  agreedAt: z.string().nullable(),
   outcomeOwner: z.object({ userId: z.string(), name: z.string() }),
   yourRole: z.enum(ROLES).nullable(),
   openQuestionCount: z.number().int(),
@@ -692,6 +694,7 @@ export const model = {
       description:
         "One request as the person who asked sees it, with what they may do now.",
       schema: SummarySchema.extend({
+        format: z.literal("puddleworks.dev/capture-request/v1"),
         viewer: z.string(),
         initialDescription: z.string(),
         currentProcess: z.string(),
@@ -704,7 +707,6 @@ export const model = {
           }),
         ),
         specification: z.looseObject({ version: z.number().int() }).nullable(),
-        agreedVersion: z.number().int().nullable(),
         allowedActions: z.array(z.string()),
         specificationEtag: z.string(),
       }),
@@ -715,9 +717,11 @@ export const model = {
       description:
         "The requests in one scope and status, as the person who asked sees them.",
       schema: z.object({
+        format: z.literal("puddleworks.dev/capture-request-list/v1"),
         viewer: z.string(),
         scope: z.enum(["mine", "available"]),
         status: z.enum(REQUEST_STATUSES).nullable(),
+        changedSince: z.string().nullable(),
         items: z.array(SummarySchema),
         truncated: z.boolean(),
         fetchedAt: z.string(),
@@ -1091,6 +1095,7 @@ export const model = {
           const { request } = stored;
           store.add(
             await context.writeResource("view", `view-${request.id}`, {
+              format: "puddleworks.dev/capture-request/v1",
               viewer: person.email,
               ...toRequestView(stored, person),
               etag: requestEtag(stored),
@@ -1114,6 +1119,9 @@ export const model = {
         status: z.enum(REQUEST_STATUSES).optional().describe(
           "Only requests in this state.",
         ),
+        changedSince: z.iso.datetime({ offset: true }).optional().describe(
+          "Only requests updated strictly after this RFC 3339 time, with Z or an offset. Applied before max; omitted: no time filter.",
+        ),
         max: z.coerce.number().int().min(1).max(1000).default(500).describe(
           "Stop after this many requests.",
         ),
@@ -1123,6 +1131,7 @@ export const model = {
           as?: string;
           scope: "mine" | "available";
           status?: (typeof REQUEST_STATUSES)[number];
+          changedSince?: string;
           max: number;
         },
         context: CaptureContext,
@@ -1136,9 +1145,11 @@ export const model = {
               "requestList",
               `requests-${args.scope}-${args.status ?? "all"}`,
               {
+                format: "puddleworks.dev/capture-request-list/v1",
                 viewer: person.email,
                 scope: args.scope,
                 status: args.status ?? null,
+                changedSince: args.changedSince ?? null,
                 items: items.map((s) => ({
                   ...toSummary(s, person),
                   etag: requestEtag(s),
