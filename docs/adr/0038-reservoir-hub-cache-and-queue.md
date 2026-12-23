@@ -21,10 +21,10 @@ stands.
 
 What is built so far: Capture's read contracts `capture-request-list/v1` and
 `capture-request/v1` (CX6 in [ADR-0027](0027-one-capture-teams-grow-into.md)). A
-first version of the queue is being built in agent-exchange, to run against a
-local swamp serve in an orb first. The Capture hub type, the sender,
-loop-exchange and the edge pieces are not built. Nothing runs on the Box, on
-Mark's Mac or anywhere that costs money until Mark says so.
+first version of the queue is built in agent-exchange (its ADR-0002), not yet
+released, and tested only against a local swamp serve in an orb. The Capture hub
+type, the sender, loop-exchange and the edge pieces are not built. Nothing runs
+on the Box, on Mark's Mac or anywhere that costs money until Mark says so.
 
 ## Context
 
@@ -84,18 +84,19 @@ port.
 ### How the queue works
 
 A job moves from **open** to **claimed** to **closed**. These five methods move
-it, and each is also a hub workflow of the same name:
+it, and each is also a hub workflow, `@puddleworks/agent-exchange-queue-` and
+the method's name:
 
 - `open` adds a job to a named queue, such as `factory`. An opener can pass a
-  key, such as `mac-desk/request-12-v2`, so that opening the same thing twice
-  returns the first job.
+  key, such as `mac-desk/request-12-v2`, so that the same login opening the same
+  thing twice gets the first job back.
 - `claim` takes the oldest job that is free in that queue, or one named job. It
   hands back a claim id and a lease, 15 minutes unless the claimer asks for
-  more, up to a day.
+  between 1 minute and a day.
 - `heartbeat` renews the lease and records whether the agent is `alive` or
   `blocked`, with a short reason.
 - `close` ends a job as `done` or `failed`, with a result. Only the current
-  claim can close it. The opener can also close it as `cancelled`.
+  claim can close it. The opener, or the holder, can close it as `cancelled`.
 - `list` shows the jobs in a queue, each with its state, its holder, when the
   lease runs out and its last liveness report.
 
@@ -118,13 +119,14 @@ moment through a local serve, each with its own login, finished one after
 another at 3, 5 and 7 seconds, and none of their writes was lost.
 
 **The holder is the login, not an input.** Each hub workflow passes
-`run.initiatedBy` to the method as `by`. Logins get `run` on the queue workflows
-and nothing else, so they can't call the methods directly with another name. In
-the same 23 Dec test, a login with only the workflow grant was refused when it
-called the test's scratch behavior directly: "Access denied: user:a does not
-have 'run' on model:counter". The claimer can add a free-text `worker` label,
-such as a Herdr terminal or an Amp thread link, to say which of its agents holds
-the job.
+`run.initiatedBy` to the method as `by`. Logins get `run` on the queue
+workflows, and `read` on the queue's data to fetch their answers, but not `run`
+on the queue's behavior, so they can't call the methods directly with another
+name. In the same 23 Dec test, a login with only the workflow grant was refused
+when it called the test's scratch behavior directly: "Access denied: user:a does
+not have 'run' on model:counter". The claimer can add a free-text `worker`
+label, such as a Herdr terminal or an Amp thread link, to say which of its
+agents holds the job.
 
 ### What stays as it is
 
