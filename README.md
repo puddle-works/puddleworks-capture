@@ -1473,7 +1473,8 @@ records nothing there and the run still succeeds. Usage isn't carried in a
 Each machine that runs Capture has its own requests, people and numbers.
 Reservoir puts every machine's shared requests in one list, on a hub: a swamp
 serve that shows them in the Capture app. Each machine keeps its own record and
-still works alone. The hub only holds a copy, so losing it loses no request.
+still works alone. The hub's request list only holds a copy, so losing it loses
+no request.
 
 - **Each machine sends what changed.** Every few minutes, a sender on the
   machine reads its request list and runs the hub's `receive` workflow on the
@@ -1489,11 +1490,18 @@ still works alone. The hub only holds a copy, so losing it loses no request.
   number, shown as "mac-desk #12". People are matched across machines by email.
 - **Everyone let into the hub sees every shared request**, as everyone who can
   open the Capture app does today. They sign in with swamp-club.
-- **The hub is read only.** You act on a request on its own machine, as today. A
-  later phase will let the hub queue a step for that machine's next send.
+- **The request list on the hub is read only.** You act on a request on its own
+  machine, as today. A later phase will let the hub queue a step for that
+  machine's next send.
 - **Likely repeats are flagged.** When two machines have a request that shares
   most of its title or phrase words, the hub shows both. Their owners close one
   as a duplicate, or add a requester, on their own machine.
+
+The same hub will also run a work queue for agents, from
+`@puddleworks/agent-exchange`, as a separate piece that knows nothing about
+Capture. Herdr on the Mac and Amp threads, on the Mac or in an orb, claim jobs
+from it, so two of them never build the same request. Capture's list on the hub
+stays read only. See [ADR-0038](docs/adr/0038-reservoir-hub-cache-and-queue.md).
 
 The hub is planned to run on an Amp Box, as a public app whose access is swamp
 serve's own sign-in. A test Box showed this works on the smallest Box size. See

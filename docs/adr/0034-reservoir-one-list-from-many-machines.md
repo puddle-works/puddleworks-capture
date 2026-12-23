@@ -16,6 +16,11 @@ credits (RT3 (a)).
 On 11 Dec Mark also decided that Reservoir doesn't use agent-exchange in either
 direction.
 
+**Amended by [ADR-0038](0038-reservoir-hub-cache-and-queue.md) on 23 Dec 2026.**
+Mark reversed the 11 Dec ruling: the hub also runs agent-exchange's work queue,
+as a separate piece beside the request cache. So the hub as a whole is no longer
+read only, though requests on it still are, as AG6 says.
+
 The plan this records is the "Capture Reservoir plan" artifact in the Amp thread
 that drafted it (T-01a26364-f3ae-7769-b389-02b0528881fb).
 
