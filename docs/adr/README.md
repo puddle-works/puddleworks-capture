@@ -53,6 +53,7 @@ portfolio registry. Their dates are when each change was merged.
 | [ADR-0036](0036-weekly-triage.md)                                | The weekly triage clears drafts by rule and shortlists the rest             | Proposed (2026-12-18)                                 |
 | [ADR-0037](0037-batch-actions.md)                                | Many actions from one file, in one locked run                               | Accepted (2026-12-22)                                 |
 | [ADR-0038](0038-reservoir-hub-cache-and-queue.md)                | The Reservoir hub runs Capture's request cache and a separate work queue    | Accepted (2026-12-23), partly built                   |
+| [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                 |
 
 ## Not recorded here, because Mark hasn't decided
 
