@@ -137,6 +137,8 @@ jobs:
       # With dist/ there, the check of the built bundle runs too.
       - name: Test the built app
         if: steps.creds.outputs.ready == 'true'
+        # Read-only, as it reads the real build. tests/built_app_test.ts, which
+        # writes temporary folders, runs in the extension job instead.
         run: deno test --frozen --allow-read tests/app_test.ts
 
       # Workflows name the requests behavior `capture`; with one made here,
