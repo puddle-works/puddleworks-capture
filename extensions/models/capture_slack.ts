@@ -144,7 +144,7 @@ export function captureRunner(ctx: SlackContext): CaptureRun {
 /** The behavior type: Capture in Slack. */
 export const model = {
   type: "@puddleworks/capture/slack",
-  version: "2026.12.22.1",
+  version: "2026.12.24.1",
   globalArguments: GlobalArgsSchema,
   upgrades: [
     {
@@ -261,6 +261,12 @@ export const model = {
       toVersion: "2026.12.22.1",
       description:
         "Released with the requests behavior's 2026.12.22.1 changes: run_batch and batch_latest. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.24.1",
+      description:
+        "Released with the requests behavior's 2026.12.24.1 changes: Quick Agree, requester and triage fixes. No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

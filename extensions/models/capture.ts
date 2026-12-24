@@ -344,7 +344,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.22.1",
+  version: "2026.12.24.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -575,6 +575,12 @@ export const model = {
       toVersion: "2026.12.22.1",
       description:
         "run_batch runs a file of actions on requests in one locked run and keeps the last run (batch-latest, capture-batch-run/v1); batch_latest answers from it. get_request and list_requests also give each request's etag, which every change to it raises. No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.24.1",
+      description:
+        "Quick Agree counts only a verdict by a reviewer other than the agent, posted after the version was proposed; act_for answers a request of someone the agent doesn't act for as missing; the agent can reopen its own withdrawal; snapshots keep actsFor (#155). remove_requester takes a requester away by sourceRef; get_request's view lists requesters; add_requester and remove_requester say when they changed nothing; a request keeps at most 200 requesters; similar-latest says who searched (#151). A recipe build can't reuse a label used for something else, and a published version is trimmed (#145). The weekly triage takes maxClears and refuses steps it can't take (#158), and counts a requester once by sourceRef or email (#160). Also the versioned read contracts and list_requests' changedSince (#92). No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
