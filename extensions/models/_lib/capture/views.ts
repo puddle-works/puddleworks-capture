@@ -72,6 +72,14 @@ export function toRequestView(stored: Stored, viewer: Person) {
     loggedBy: request.loggedBy ?? null,
     registrySearch: request.registrySearch ?? null,
     closedReason: request.closedReason,
+    // Others who asked, added with add_requester (#151); older requests have none.
+    requesters: (request.requesters ?? []).map((r) => ({
+      name: r.name,
+      email: r.email,
+      sourceRef: r.sourceRef,
+      note: r.note,
+      addedAt: r.addedAt,
+    })),
     participants: request.participants.map((p) => ({ ...p })),
     specification: spec
       ? {

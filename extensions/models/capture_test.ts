@@ -1164,6 +1164,57 @@ describe("@puddleworks/capture/requests", () => {
     );
   });
 
+  it("finds a similar request, adds and removes a requester, and says when nothing changed (#151)", async () => {
+    const { swamp, run } = setup({ defaultAs: "bea@example.com" });
+    await people(run);
+    await run("create_request", {
+      as: "olive@example.com",
+      title: "Scan git history for leaked secrets",
+      description: "",
+    });
+    await run("find_similar", { text: "Leaked secrets in our git history" });
+    const similar = swamp.data("similar-latest")!;
+    // What a tool reads is what the resource schema says.
+    expect(model.resources.similar.schema.safeParse(similar).success).toBe(
+      true,
+    );
+    expect(similar).toMatchObject({
+      searchedBy: "bea@example.com",
+      matches: [{ number: 1, askedBy: 1 }],
+    });
+    const who = { id: "#1", name: "Payments", sourceRef: "harvester:42" };
+    await run("add_requester", who);
+    expect(swamp.logs.at(-1)).toMatch(/^Added a requester to request #1 /);
+    await run("add_requester", who);
+    expect(swamp.logs.at(-1)).toMatch(
+      /^Already had that requester on request #1 .*revision 2$/,
+    );
+    await run("get_request", { id: "#1", as: "olive@example.com" });
+    const view = swamp.latest().find((r) => r.specName === "view")!.attributes;
+    expect((view.requesters as Record<string, unknown>[])[0]).toMatchObject({
+      name: "Payments",
+      email: null,
+      sourceRef: "harvester:42",
+      note: "",
+    });
+    expect((view.requesters as unknown[]).length).toBe(1);
+    expect(Object.keys((view.requesters as object[])[0]).sort()).toEqual([
+      "addedAt",
+      "email",
+      "name",
+      "note",
+      "sourceRef",
+    ]);
+    await run("find_similar", { text: "Leaked secrets in our git history" });
+    expect(swamp.data("similar-latest")).toMatchObject({
+      matches: [{ askedBy: 2 }],
+    });
+    await run("remove_requester", { id: "#1", sourceRef: "harvester:42" });
+    expect(swamp.logs.at(-1)).toMatch(/^Removed a requester from request #1 /);
+    await run("remove_requester", { id: "#1", sourceRef: "harvester:42" });
+    expect(swamp.logs.at(-1)).toMatch(/^Had no such requester on request #1 /);
+  });
+
   it("lets a reviewer ask for changes, and holds agree for open questions", async () => {
     const { swamp, run } = setup({ defaultAs: "olive@example.com" });
     await people(run);

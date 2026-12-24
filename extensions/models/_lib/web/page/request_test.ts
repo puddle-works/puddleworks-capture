@@ -185,3 +185,22 @@ describe("the request page's build", () => {
     expect(html).toContain("Nothing to hand on.");
   });
 });
+
+describe("the request page's asked count (#151)", () => {
+  it("counts the request and its requesters, and names them", () => {
+    const requester = (name: string, sourceRef: string) => ({
+      name,
+      email: null,
+      sourceRef,
+      note: "",
+      addedBy: builder.userId,
+      addedAt: AT,
+    });
+    const html = pageOf({
+      ...draftRequest(),
+      requesters: [requester("Payments", "h:1"), requester("Data", "h:2")],
+    });
+    expect(html).toContain("Asked 3 times: also by Payments, Data");
+    expect(pageOf(draftRequest())).not.toContain("Asked ");
+  });
+});

@@ -1236,15 +1236,19 @@ Each match has its `number`, `title`, `status`, `score` (0.5 to 1) and
 `askedBy`: 1 for whoever raised it, plus its added requesters and the repeats
 closed into it. Closing a repeat loses nobody: the requesters added to it count
 on the request it repeats, and the page names them there, each source once. A
-repeat of a repeat counts on the request at the end of the chain. A builder
-searches every request, drafts included; anyone else only the ones they can
-read.
+repeat of a repeat counts on the request at the end of the chain. The output
+also says when the search ran (`searchedAt`) and who searched (`searchedBy`). A
+builder searches every request, drafts included, so a builder sees the number,
+title, status and score of a draft they aren't on, as they may already close any
+draft as a duplicate; anyone else only the ones they can read.
 
 `add_requester` records that someone else asked for what a request asks for.
 They need not be in the people list, as a tool often names a team. The outcome
 owner or any builder can, on any request but a duplicate. The same `sourceRef`,
-or the same email, again changes nothing, so a tool can retry safely. The page
-counts them in "asked N times" and names them:
+or the same email, again changes nothing, even once the request has been closed
+as a duplicate, so a tool can retry safely; the run then says it already had
+that requester. A request keeps at most 200 requesters. The page counts them in
+"asked N times" and names them, and `get_request`'s view lists them:
 
 ```bash
 swamp behavior run capture add_requester --input id=9 --input name="Payments team" \
@@ -1252,7 +1256,17 @@ swamp behavior run capture add_requester --input id=9 --input name="Payments tea
   --input note="We grep for keys by hand before each release" --input as=bea@example.com
 ```
 
-Adding a requester never changes the request's status, owner or spec.
+If a match was wrong, `remove_requester` takes the requester away again by the
+`sourceRef` it was added with, so they stop counting. The same people can, on
+any request:
+
+```bash
+swamp behavior run capture remove_requester --input id=9 \
+  --input sourceRef=harvester:secrets-in-history --input as=bea@example.com
+```
+
+Adding or removing a requester never changes the request's status, owner or
+spec.
 
 ### Quick Agree: an agent takes your steps within limits you set
 

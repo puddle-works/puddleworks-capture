@@ -303,7 +303,7 @@ function change<A extends { as?: string; id: string }>(
     args: A,
     context: CaptureContext,
     store: SwampStore,
-  ) => Promise<Stored | { stored: Stored }>,
+  ) => Promise<Stored | { stored: Stored; done?: string }>,
 ) {
   return {
     description,
@@ -318,6 +318,8 @@ function change<A extends { as?: string; id: string }>(
           store,
         );
         const stored = "stored" in out ? out.stored : out;
+        // A method may say it changed nothing, such as a retry (#151).
+        const said = "stored" in out && out.done ? out.done : done;
         // The revision counts every change to the request; agree takes the
         // spec's version, so the line names the one up for agreement (#124).
         const proposed = stored.request.specifications.find((s) =>
@@ -327,7 +329,7 @@ function change<A extends { as?: string; id: string }>(
           "{done} request #{number} ({id}): now {status}, revision {revision}" +
             (proposed ? "; spec version {spec} is up for agreement" : ""),
           {
-            done,
+            done: said,
             number: stored.number,
             id: stored.request.id,
             status: stored.request.status,
@@ -745,6 +747,8 @@ export const model = {
           askedBy: z.number().int(),
         })),
         searchedAt: z.string(),
+        // Who searched; similar-latest saved before 2026.12.24.1 has none.
+        searchedBy: z.string().optional(),
       }),
       lifetime: "infinite" as const,
       garbageCollection: 10,
@@ -1407,7 +1411,7 @@ export const model = {
         context: CaptureContext,
       ) =>
         run(context, async (services, store) => {
-          const matches = await services.similar(
+          const { matches, searchedAt, searchedBy } = await services.similar(
             actingAs(args, context),
             args.text,
             {
@@ -1421,7 +1425,8 @@ export const model = {
               text: args.text,
               sourceRef: args.sourceRef || null,
               matches,
-              searchedAt: new Date().toISOString(),
+              searchedAt,
+              searchedBy,
             }),
           );
           context.logger.info(
@@ -1453,13 +1458,38 @@ export const model = {
           "What they said, in their words.",
         ),
       }),
-      (s, who, a) =>
-        s.addRequester(who, a.id, {
+      async (s, who, a) => {
+        const { stored, changed } = await s.addRequester(who, a.id, {
           name: a.name,
           sourceRef: a.sourceRef,
           note: a.note,
           ...(a.email && { email: a.email }),
-        }),
+        });
+        return {
+          stored,
+          ...(!changed && { done: "Already had that requester on" }),
+        };
+      },
+    ),
+    remove_requester: change(
+      "Take away a requester added with add_requester, such as a wrong match, so they no longer count as asking. Its outcome owner or a builder can, on any request. One not there changes nothing.",
+      "Removed a requester from",
+      withId.extend({
+        sourceRef: z.string().trim().min(1).max(500).describe(
+          "The sourceRef the requester was added with.",
+        ),
+      }),
+      async (s, who, a) => {
+        const { stored, changed } = await s.removeRequester(
+          who,
+          a.id,
+          a.sourceRef,
+        );
+        return {
+          stored,
+          ...(!changed && { done: "Had no such requester on" }),
+        };
+      },
     ),
 
     act_for: change(

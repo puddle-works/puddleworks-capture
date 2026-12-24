@@ -28,6 +28,12 @@ const StoredSchema = z.object({
     id: z.string().min(1),
     status: z.string(),
     outcomeOwnerId: z.string(),
+    // The list page counts these, so a file with anything but a list is
+    // refused (#151); older requests have none.
+    requesters: z.array(z.looseObject({
+      name: z.string(),
+      sourceRef: z.string(),
+    })).optional(),
   }),
   version: z.number().int().min(1),
   idempotencyKeys: z.array(z.object({ userId: z.string(), key: z.string() }))

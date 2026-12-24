@@ -46,6 +46,7 @@ import {
   recordStandInTurn,
   type RegistrySearch,
   removeParticipant,
+  removeRequester,
   reopen,
   type Request,
   requestChanges,
@@ -248,6 +249,30 @@ export function createServices(
     const saved = { ...stored, request: next, version: stored.version + 1 };
     await store.saveRequest(saved);
     return saved;
+  }
+
+  /**
+   * A change to a request's requesters, which any builder may make on a
+   * request they can't read otherwise; anyone else sees what they can read.
+   */
+  async function changeRequesters(
+    as: string,
+    id: string,
+    change: (request: Request, person: Person, at: string) => Request,
+  ): Promise<{ stored: Stored; changed: boolean }> {
+    const person = await actor(as);
+    const stored = await find(id);
+    if (!stored || !(person.isBuilder || canRead(stored.request, person))) {
+      throw new DomainError(
+        "not_found",
+        `There is no request ${id}, or it isn't shared with you.`,
+      );
+    }
+    const next = change(stored.request, person, clock());
+    if (next === stored.request) return { stored, changed: false };
+    const saved = { ...stored, request: next, version: stored.version + 1 };
+    await store.saveRequest(saved);
+    return { stored: saved, changed: true };
   }
 
   /**
@@ -688,34 +713,42 @@ export function createServices(
       as: string,
       text: string,
       options: { sourceRef?: string; max?: number },
-    ): Promise<SimilarRequest[]> {
+    ): Promise<
+      { matches: SimilarRequest[]; searchedAt: string; searchedBy: string }
+    > {
       const person = await actor(as);
       const all = (await store.allRequests()).filter((s) =>
         person.isBuilder || canRead(s.request, person)
       );
-      return similarRequests(text, all, options);
+      return {
+        matches: similarRequests(text, all, options),
+        searchedAt: clock(),
+        searchedBy: person.email,
+      };
     },
 
-    /** Any builder may add a requester, including to a draft they can't read otherwise. */
-    async addRequester(
+    /**
+     * Any builder may add a requester, including to a draft they can't read
+     * otherwise. `changed` is false when it was there already.
+     */
+    addRequester: (
       as: string,
       id: string,
       input: Parameters<typeof addRequester>[2],
-    ): Promise<Stored> {
-      const person = await actor(as);
-      const stored = await find(id);
-      if (!stored || !(person.isBuilder || canRead(stored.request, person))) {
-        throw new DomainError(
-          "not_found",
-          `There is no request ${id}, or it isn't shared with you.`,
-        );
-      }
-      const next = addRequester(stored.request, person, input, clock());
-      if (next === stored.request) return stored;
-      const saved = { ...stored, request: next, version: stored.version + 1 };
-      await store.saveRequest(saved);
-      return saved;
-    },
+    ) =>
+      changeRequesters(
+        as,
+        id,
+        (r, p, at) => addRequester(r, p, input, at),
+      ),
+
+    /** Takes away the requester added from `sourceRef`, as addRequester's people may. */
+    removeRequester: (as: string, id: string, sourceRef: string) =>
+      changeRequesters(
+        as,
+        id,
+        (r, p, at) => removeRequester(r, p, sourceRef, at),
+      ),
 
     /**
      * One of the outcome owner's steps, taken by the agent acting for them
