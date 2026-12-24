@@ -1533,10 +1533,22 @@ Capture. Herdr on the Mac and Amp threads, on the Mac or in an orb, claim jobs
 from it, so two of them never build the same request. Capture's list on the hub
 stays read only. See [ADR-0038](docs/adr/0038-reservoir-hub-cache-and-queue.md).
 
-The hub is planned to run on an Amp Box, as a public app whose access is swamp
-serve's own sign-in. A test Box showed this works on the smallest Box size. See
+The hub is planned to run on the owner's `capture` Box, as a public app whose
+access is swamp serve's own sign-in. A test Box showed this works on the
+smallest Box size. See
 [ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
 decisions and what has been tested.
+
+The main Capture Desk is planned to move into the same swamp serve on that Box,
+so Amp threads in orbs can reach it at one `wss://` address, signed in as
+`user:amp`. That login can claim work, start building and record results, but
+can't agree a request. Each Amp thread sends an "alive" heartbeat between its
+steps, on a 60-minute lease. Herdr on the Mac runs the hub's workflows remotely,
+and the Mac's Desk keeps a read-only copy for its recipes. **Until the hub is
+live, a request marked Building is the lock:** a tool that finds a request
+Building leaves it alone. See
+[ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
+deployed or moved yet.
 
 ## Develop and maintain
 

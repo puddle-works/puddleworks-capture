@@ -21,6 +21,11 @@ The owner reversed the 11 Dec ruling: the hub also runs agent-exchange's work
 queue, as a separate piece beside the request cache. So the hub as a whole is no
 longer read only, though requests on it still are, as AG6 says.
 
+**Amended by [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md) on 24
+Dec 2026.** The hub runs on the owner's `capture` Box, and the main Capture Desk
+moves into the same serve, so the main record no longer stays on the Mac. Amp
+threads reach it at one `wss://` address. Nothing is deployed yet.
+
 The plan this records is the "Capture Reservoir plan" artifact in the Amp thread
 that drafted it (T-01a26364-f3ae-7769-b389-02b0528881fb).
 

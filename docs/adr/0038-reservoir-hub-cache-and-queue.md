@@ -19,6 +19,10 @@ longer holds only a read-only copy, because the queue on it is written to.
 Requests on the hub stay read only, as AG6 says. Everything else in ADR-0034
 stands.
 
+**Amended by [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md) on 24
+Dec 2026,** which sets where the hub runs, how Amp threads reach it and the
+stop-gap lock until it is live.
+
 What is built so far: Capture's read contracts `capture-request-list/v1` and
 `capture-request/v1` (CX6 in [ADR-0027](0027-one-capture-teams-grow-into.md)). A
 first version of the queue is built in agent-exchange (its ADR-0002) and
@@ -199,6 +203,17 @@ sender, not with this version of the contract.
   (b) on 23 Dec, then reopened it. Version 2 of request 44e19b0f, adding the
   queue, is drafted in agent-exchange and is proposed on the Mac's Capture Desk
   for the owner to agree from 26 Dec. agent-exchange's ADR-0002 records it.
+- **Building is the lock for now (AXSYNC-3 (a), 24 Dec 2026).** Until the hub's
+  heartbeats take over, Capture's Building status is the shared signal between
+  Herdr and Amp. This is interim: once the hub is live, a tool claims the job on
+  the hub first, then marks Building.
+  [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md) records it.
+- **Where the hub runs and how Amp reaches it (AMPROUTE (a) and AMPBEAT (a), 24
+  Dec 2026).** One hub on the owner's `capture` Box, with the main Capture Desk
+  moving into the same serve, and each Amp thread sending its own heartbeat on a
+  60-minute lease. [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)
+  records it and amends this ADR. Deploying, the cutover and the `user:amp`
+  login still each wait for the owner's yes.
 
 ## Not decided yet
 
@@ -206,5 +221,5 @@ These wait for the owner, and are asked in the hub build's report:
 
 - When the Git exchange retires, and whether Nightwire's Exchange panel and
   Factory's `/factory-build` move to the queue first.
-- When the hub goes onto the Box, and whether it runs all the time (ADR-0034,
-  RT3).
+- When the hub is deployed to the `capture` Box (ADR-0040), and whether it runs
+  all the time (ADR-0034, RT3).
