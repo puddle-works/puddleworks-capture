@@ -5,7 +5,7 @@
 // 2026 (Capture backlog triage T1 a, T3 b, T5 c).
 import { isClosed } from "./lifecycle.ts";
 import type { Request } from "./model.ts";
-import { titleSimilarity } from "./stand_in.ts";
+import { gatheredRequesters, repeatsOf, titleSimilarity } from "./stand_in.ts";
 
 export interface TriageOptions {
   /** The time the plan is for, ISO 8601. */
@@ -20,6 +20,10 @@ export interface TriageOptions {
   sameScore?: number;
   /** How many of the plan's steps to pick for the owner to check; 5 unless set. */
   spotChecks?: number;
+  /** Whether the owner can read a request; a draft is closed only into one they can. Every request unless set. */
+  canRead?: (request: Request) => boolean;
+  /** The most drafts one run clears; the rest stay on the shortlist. No limit unless set. */
+  maxClears?: number;
 }
 
 /** One step Quick Agree takes for the owner. */
@@ -85,8 +89,11 @@ function hash(text: string): number {
  * `all`. A draft is cleared by the first rule that fits, in this order: a
  * one-off command, an extension already published, a repeat of a request
  * past draft, a repeat of an earlier draft, and untouched for ageOutDays
- * with nobody else asking. The rest are ranked by how many asked, then
- * Dredge's score, then oldest first.
+ * with nobody else asking. A draft someone was added as asking for, directly
+ * or through a repeat, is never cleared, nor is one a repeat was closed into
+ * aged out. A repeat target must be one the owner can read. The rest are
+ * ranked by how many asked, counted as find_similar counts, then Dredge's
+ * score, then oldest first.
  */
 export function planTriage(
   all: Numbered[],
@@ -97,6 +104,8 @@ export function planTriage(
   const sameScore = options.sameScore ?? 0.8;
   const ageOut = (options.ageOutDays ?? 60) * DAY;
   const now = Date.parse(options.now);
+  const readable = options.canRead ?? (() => true);
+  const requests = all.map((s) => s.request);
   const byNumber = (a: Numbered, b: Numbered) =>
     (a.number ?? Infinity) - (b.number ?? Infinity);
   const drafts = all
@@ -106,7 +115,8 @@ export function planTriage(
     .sort(byNumber);
   const pastDraft = all
     .filter((s) =>
-      s.request.status !== "draft" && s.request.status !== "duplicate"
+      s.request.status !== "draft" && s.request.status !== "duplicate" &&
+      readable(s.request)
     )
     .sort(byNumber);
   const actions: TriageAction[] = [];
@@ -142,9 +152,18 @@ export function planTriage(
   };
 
   for (const d of drafts) {
+    if (
+      options.maxClears !== undefined && actions.length >= options.maxClears
+    ) {
+      break;
+    }
     const r = d.request;
-    const named = r.initialDescription.match(/named (@[\w.-]+(?:\/[\w-]+)+)/)
-      ?.[1];
+    // Someone asked for it: the owner decides, whatever the rules say.
+    if (gatheredRequesters(r, requests).length) continue;
+    // A dot counts only inside the name, not as the sentence's full stop.
+    const named = r.initialDescription.match(
+      /named (@[\w.-]+(?:\/[\w-]+(?:\.[\w-]+)*)+)/,
+    )?.[1];
     if (/^Recipe wanted:/.test(r.title)) {
       act(d, "withdraw", "a one-off command, not a need");
       continue;
@@ -175,7 +194,8 @@ export function planTriage(
       continue;
     }
     if (
-      !(r.requesters?.length) && now - Date.parse(r.updatedAt) >= ageOut
+      !repeatsOf(r, requests).length && !closedInto.has(r.id) &&
+      now - Date.parse(r.updatedAt) >= ageOut
     ) {
       act(
         d,
@@ -185,14 +205,12 @@ export function planTriage(
     }
   }
 
-  const repeatsOf = (id: string) =>
-    all.filter((s) => s.request.duplicateOf === id).length +
-    (closedInto.get(id) ?? 0);
   const left = drafts
     .filter((d) => !cleared.has(d.request.id))
     .map(({ number, request: r }): ShortlistItem => {
-      const asked = sessionsIn(r) + (r.requesters?.length ?? 0) +
-        repeatsOf(r.id);
+      // As find_similar's askedBy counts, plus this run's planned repeats.
+      const asked = sessionsIn(r) + gatheredRequesters(r, requests).length +
+        repeatsOf(r, requests).length + (closedInto.get(r.id) ?? 0);
       return {
         id: r.id,
         number,
@@ -220,13 +238,25 @@ export function planTriage(
   };
 }
 
-/** The Friday message: the shortlist to answer, then what the agent did. */
-export function triageMessage(plan: TriagePlan, applied: boolean): string {
+/**
+ * The Friday message: the shortlist to answer, then what the agent did. A
+ * step Capture refused is listed on its own, with why, never as cleared.
+ */
+export function triageMessage(
+  plan: TriagePlan,
+  applied: boolean,
+  refused: { id: string; reason: string }[] = [],
+): string {
   const n = (x: { number: number | null }) => `#${x.number ?? "?"}`;
+  const why = new Map(refused.map((r) => [r.id, r.reason]));
+  const done = plan.actions.filter((a) => !why.has(a.id));
+  const failed = plan.actions.filter((a) => why.has(a.id));
   const lines = [
-    `Capture triage: ${plan.shortlist.length} to decide, ${plan.actions.length} ${
+    `Capture triage: ${plan.shortlist.length} to decide, ${done.length} ${
       applied ? "cleared" : "to clear"
-    } by rule, ${plan.remaining} drafts left.`,
+    } by rule${
+      failed.length ? `, ${failed.length} refused` : ""
+    }, ${plan.remaining} drafts left.`,
     "",
     "Answer each with (a) submit for discussion, (b) withdraw or (c) leave:",
     ...plan.shortlist.map((s) =>
@@ -236,11 +266,22 @@ export function triageMessage(plan: TriagePlan, applied: boolean): string {
     ),
     "",
     applied ? "Cleared by Quick Agree:" : "Would clear (not applied):",
-    ...plan.actions.map((a) =>
+    ...done.map((a) =>
       `- ${n(a)} ${a.title}: ${
         a.step === "withdraw" ? "withdrawn" : "closed as a duplicate"
       }, ${a.rule}.${plan.spotChecks.includes(a.id) ? " Please check." : ""}`
     ),
+    ...(failed.length
+      ? [
+        "",
+        "Refused by Capture:",
+        ...failed.map((a) =>
+          `- ${n(a)} ${a.title}: not ${
+            a.step === "withdraw" ? "withdrawn" : "closed as a duplicate"
+          }. ${why.get(a.id)}`
+        ),
+      ]
+      : []),
   ];
   return lines.join("\n");
 }

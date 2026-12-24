@@ -515,6 +515,17 @@ describe("similar requests and their requesters", () => {
     ]);
   });
 
+  it("finds a non-builder's repeat of a request they can't read, without naming that request (#160)", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    await services.create(CAL, { ...secrets, title: "Leaked secrets in git" });
+    await services.closeAsDuplicate(BEA, "#2", "#1");
+    const found = await services.similar(CAL, secrets.title, {});
+    expect(found.map((f) => [f.number, f.status])).toEqual([
+      [2, "duplicate"],
+    ]);
+  });
+
   it("refuses a duplicate, and someone neither its owner nor a builder, as if it were missing", async () => {
     const { services } = await setup();
     const first = await services.create(OLIVE, secrets);
@@ -1157,6 +1168,83 @@ describe("Quick Agree through the services", () => {
     await expect.rejects(
       services.triage(OLIVE, {}, false),
       expect.objectContaining({ code: "not_allowed" }),
+    );
+  });
+
+  it("triage never closes the owner's draft into a request the owner can't read (#158)", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    const cals = await services.create(CAL, {
+      ...draft,
+      title: "Scan git history for leaked secrets",
+    });
+    await services.submit(CAL, cals.stored.request.id);
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan git history for secrets",
+    });
+    const { plan } = await services.triage("qa@example.com", {}, false);
+    expect(plan.actions).toEqual([]);
+    expect(plan.shortlist.map((s) => s.number)).toEqual([2]);
+  });
+
+  it("triage records a step it can't take, a request gone or changed since the plan, and takes the rest (#158)", async () => {
+    const store = new MemoryStore();
+    let n = 0;
+    const services = createServices({
+      store,
+      clock: () => "2026-10-22T09:00:00.000Z",
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+    });
+    await services.addPerson({ email: OLIVE, name: "Olive", builder: false });
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    await services.create(OLIVE, { ...draft, title: "Recipe wanted: pwd" });
+    const gone = (await services.create(OLIVE, {
+      ...draft,
+      title: "Recipe wanted: ls",
+    })).stored.request.id;
+    const changed = (await services.create(OLIVE, {
+      ...draft,
+      title: "Recipe wanted: cd",
+    })).stored.request.id;
+    const get = store.getRequest.bind(store);
+    let planned = false;
+    // After the plan, one request is gone and another was withdrawn by hand.
+    store.getRequest = async (id: string) => {
+      if (planned && id === gone) return undefined;
+      const s = await get(id);
+      return planned && id === changed && s
+        ? { ...s, request: { ...s.request, status: "withdrawn" as const } }
+        : s;
+    };
+    const all = store.allRequests.bind(store);
+    store.allRequests = async () => {
+      const out = await all();
+      planned = true;
+      return out;
+    };
+    const { plan, refused } = await services.triage(
+      "qa@example.com",
+      {},
+      true,
+    );
+    expect(plan.actions.map((a) => a.number)).toEqual([1, 2, 3]);
+    expect(refused.map((r) => r.id)).toEqual([gone, changed]);
+    expect(refused[0].reason).toBe("#2 is gone since the plan was made.");
+    planned = false;
+    expect((await services.get(OLIVE, "#1")).request.status).toBe(
+      "withdrawn",
     );
   });
 

@@ -321,6 +321,9 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
           : `Released ${b.result.published.version}`;
       }
     }
+    if (t.action === "reopen" && t.from === "duplicate") {
+      label = "Reopened after Quick Agree closed it as a duplicate";
+    }
     if (t.action === "closeAsDuplicate" && request.duplicateOf) {
       label = `Closed as a duplicate of ${numbered(request.duplicateOf)}`;
     }

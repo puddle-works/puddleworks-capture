@@ -1518,6 +1518,10 @@ export const model = {
         sameScore: z.coerce.number().min(0.5).max(1).default(0.8).describe(
           "How alike two titles must be to count as a repeat.",
         ),
+        maxClears: z.coerce.number().int().min(1).max(500).default(50)
+          .describe(
+            "The most drafts one run clears; the rest stay on the shortlist.",
+          ),
       }),
       execute: (
         args: {
@@ -1527,6 +1531,7 @@ export const model = {
           shortlist: number;
           ageOutDays: number;
           sameScore: number;
+          maxClears: number;
         },
         context: CaptureContext,
       ) =>
@@ -1538,6 +1543,7 @@ export const model = {
               shortlist: args.shortlist,
               ageOutDays: args.ageOutDays,
               sameScore: args.sameScore,
+              maxClears: args.maxClears,
             },
             args.apply,
           );
@@ -1547,7 +1553,7 @@ export const model = {
               applied: args.apply,
               ...plan,
               refused,
-              message: triageMessage(plan, args.apply),
+              message: triageMessage(plan, args.apply, refused),
               ranAt: new Date().toISOString(),
             }),
           );

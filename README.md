@@ -1302,16 +1302,19 @@ Capture checks each step it takes. Each week it:
 
 1. **Clears drafts by rule.** It withdraws a one-off command ("Recipe wanted: cd
    …"), a draft for an extension that is already published, and a draft nobody
-   else asked for that nobody has touched in 60 days. It closes a repeat of
-   another request as a duplicate, which counts the repeat as one more person
-   asking on the request that stays. Two titles count as a repeat when they
-   score 0.8 or more on the same word match `find_similar` uses.
+   has touched in 60 days that no repeat was closed into. It closes a repeat of
+   another request you can read as a duplicate, which counts the repeat as one
+   more person asking on the request that stays. Two titles count as a repeat
+   when they score 0.8 or more on the same word match `find_similar` uses. It
+   never clears a draft that someone was added as asking for; you decide those.
+   One run clears at most 50 drafts (`maxClears`).
 2. **Ranks the rest** by how many asked (the sessions Dredge saw it in, plus
-   added requesters and repeats closed into it), then Dredge's score, then
-   oldest first.
+   added requesters and repeats, counted as `find_similar` counts them), then
+   Dredge's score, then oldest first.
 3. **Writes you one message** (`triage-latest`): the top 20 drafts, one line
    each with the agent's suggestion, for you to answer (a) submit, (b) withdraw
-   or (c) leave; then every step it took, with 5 marked "Please check".
+   or (c) leave; then every step it took, with 5 marked "Please check", and
+   apart from them any step Capture refused, with why.
 
 It doesn't agree anything; agreeing stays with `act_for` and its limits.
 

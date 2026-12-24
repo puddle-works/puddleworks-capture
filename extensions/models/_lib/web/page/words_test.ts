@@ -63,6 +63,32 @@ describe("historyEntries", () => {
     expect(entries.length).toBe(view.transitions.length + 1);
   });
 
+  it("says which Quick Agree closing a reopen undid (#158)", () => {
+    const label = (from: "withdrawn" | "duplicate") => {
+      const request = agreedRequest();
+      request.transitions = [{
+        from,
+        to: "draft",
+        action: "reopen",
+        by: request.outcomeOwnerId,
+        at: request.updatedAt,
+        note: null,
+      }];
+      return historyEntries(toWebRequest({
+        request,
+        version: 2,
+        idempotencyKeys: [],
+        before: null,
+        legacy: null,
+        number: 1,
+      }))[1].label;
+    };
+    expect(label("withdrawn")).toBe("Reopened after Quick Agree withdrew it");
+    expect(label("duplicate")).toBe(
+      "Reopened after Quick Agree closed it as a duplicate",
+    );
+  });
+
   it("words the change an import made", () => {
     const request = agreedRequest();
     request.transitions = [{

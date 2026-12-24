@@ -812,18 +812,29 @@ export function createServices(
       const plan = planTriage(await store.allRequests(), owner.userId, {
         ...options,
         now: at,
+        canRead: (r) => canRead(r, owner),
       });
       const refused: { id: string; reason: string }[] = [];
       if (!apply) return { plan, refused };
       for (const a of plan.actions) {
         try {
-          const stored = (await store.getRequest(a.id))!;
+          const stored = await store.getRequest(a.id);
           const of = a.of && (await store.getRequest(a.of.id));
+          const gone = !stored ? a : a.of && !of ? a.of : undefined;
+          if (gone || !stored) {
+            refused.push({
+              id: a.id,
+              reason: `#${
+                gone?.number ?? "?"
+              } is gone since the plan was made.`,
+            });
+            continue;
+          }
           const next = a.step === "withdraw"
             ? quickWithdraw(stored.request, agent, owner, a.rule, at)
             : quickCloseAsDuplicate(
               stored.request,
-              of!.request,
+              (of as Stored).request,
               agent,
               owner,
               a.rule,

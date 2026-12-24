@@ -23,19 +23,26 @@ steps within limits, but something has to decide which steps.
   the first rule that fits: a one-off command ("Recipe wanted:"), an extension
   already published (passed in as `published`), a repeat of a request past draft
   (closed into it, or withdrawn when that one is closed), a repeat of an earlier
-  draft (closed into the earliest), and a draft with no added requester
-  untouched for 60 days. A repeat is a title scoring 0.8 or more on the word
-  match `find_similar` uses.
-- **The rest are ranked** by how many asked (Dredge's sessions, added requesters
-  and repeats closed into it), then Dredge's swampability score, then age. The
-  top 20 go on the shortlist, each with a suggestion: submit at 5 or more asks,
-  otherwise leave.
+  draft (closed into the earliest), and a draft untouched for 60 days that no
+  repeat was closed into. A repeat is a title scoring 0.8 or more on the word
+  match `find_similar` uses. Since #158, no rule clears a draft that someone was
+  added as asking for, on it or on a repeat closed into it; the owner decides
+  those. A draft is closed only into a request its owner can read, as
+  `close_as_duplicate` requires. One run clears at most `maxClears` drafts (50
+  unless set); the rest stay on the shortlist.
+- **The rest are ranked** by how many asked (Dredge's sessions, plus requesters
+  and repeats counted as `find_similar` counts them: through a chain of repeats,
+  each person once by `sourceRef` or email), then Dredge's swampability score,
+  then age. The top 20 go on the shortlist, each with a suggestion: submit at 5
+  or more asks, otherwise leave.
 - **The `triage` method** runs as the Quick Agree agent. With `apply` false, the
   default, it only plans. With `apply` true it takes each step through Quick
   Agree, so each is recorded as the agent's, for the owner, with its rule, and
   Capture's own rules still decide whether it is allowed. It writes
   `triage-latest` with the plan, any step Capture refused, 5 steps picked for
-  Mark to check (the same on a rerun the same day), and the message for him.
+  Mark to check (the same on a rerun the same day), and the message for him. The
+  message lists a refused step apart from the cleared ones, with why, and a step
+  whose request is gone since the plan is recorded as refused.
 - **Quick Agree can close a duplicate** (`quickCloseAsDuplicate`), and `reopen`
   undoes that as it undoes a withdrawal.
 - **`@puddleworks/capture-weekly-triage`** runs it; the desk schedules it.
