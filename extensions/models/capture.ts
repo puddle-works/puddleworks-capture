@@ -199,7 +199,33 @@ const SummarySchema = z.object({
   etag: z.string().optional().describe(
     "Raised by every change to the request; give it to run_batch, so an action on a request that changed since is skipped.",
   ),
+  // scope=shared only.
+  people: z.array(z.object({
+    email: z.string(),
+    name: z.string(),
+    roles: z.array(z.enum(ROLES)),
+  })).optional().describe(
+    "scope=shared only: everyone on the request, by email, with their roles.",
+  ),
 });
+
+/** Everyone on a request with their roles, for a Reservoir sender (ADR-0034). */
+function peopleOf(
+  request: { participants: { email: string; name: string; role: string }[] },
+): { email: string; name: string; roles: (typeof ROLES)[number][] }[] {
+  const byEmail = new Map<
+    string,
+    { email: string; name: string; roles: (typeof ROLES)[number][] }
+  >();
+  for (const p of request.participants) {
+    const seen = byEmail.get(p.email) ??
+      { email: p.email, name: p.name, roles: [] };
+    const role = p.role as (typeof ROLES)[number];
+    if (!seen.roles.includes(role)) seen.roles.push(role);
+    byEmail.set(p.email, seen);
+  }
+  return [...byEmail.values()];
+}
 
 const OutcomeSpecSchema = z.looseObject({
   format: z.literal("puddleworks.dev/outcome-spec/v1"),
@@ -750,7 +776,7 @@ export const model = {
       schema: z.object({
         format: z.literal("puddleworks.dev/capture-request-list/v1"),
         viewer: z.string(),
-        scope: z.enum(["mine", "available"]),
+        scope: z.enum(["mine", "available", "shared"]),
         status: z.enum(REQUEST_STATUSES).nullable(),
         changedSince: z.string().nullable(),
         items: z.array(SummarySchema),
@@ -1143,12 +1169,13 @@ export const model = {
     },
     list_requests: {
       description:
-        "List the requests the person acting is on, or, for a builder, the open ones they could join.",
+        "List the requests the person acting is on, or, for a builder, the open ones they could join, or every request but drafts with each one's people (shared, what a Reservoir sender sends).",
       arguments: z.object({
         as,
-        scope: z.enum(["mine", "available"]).default("mine").describe(
-          "mine: requests the person is on. available: open requests a builder could join.",
-        ),
+        scope: z.enum(["mine", "available", "shared"]).default("mine")
+          .describe(
+            "mine: requests the person is on. available: open requests a builder could join. shared: every request but drafts, each with its people and their roles; builders only.",
+          ),
         status: z.enum(REQUEST_STATUSES).optional().describe(
           "Only requests in this state.",
         ),
@@ -1162,7 +1189,7 @@ export const model = {
       execute: (
         args: {
           as?: string;
-          scope: "mine" | "available";
+          scope: "mine" | "available" | "shared";
           status?: (typeof REQUEST_STATUSES)[number];
           changedSince?: string;
           max: number;
@@ -1186,6 +1213,9 @@ export const model = {
                 items: items.map((s) => ({
                   ...toSummary(s, person),
                   etag: requestEtag(s),
+                  ...(args.scope === "shared" && {
+                    people: peopleOf(s.request),
+                  }),
                 })),
                 truncated,
                 fetchedAt: new Date().toISOString(),

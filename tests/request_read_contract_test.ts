@@ -235,3 +235,43 @@ Deno.test("changedSince rejects invalid dates instead of silently returning no c
     );
   }
 });
+
+Deno.test("scope=shared lists every request but drafts, with its people, for builders only", async () => {
+  const check = await contract("capture-request-list-v1");
+  const { run } = setup();
+  await people(run);
+  await run("create_request", { title: "Olive's draft", description: "" });
+  await run("create_request", { title: "Olive's shared one", description: "" });
+  await run("submit", { id: "2" });
+  await run("create_request", {
+    as: "bea@example.com",
+    title: "Bea's draft",
+    description: "",
+  });
+  // Bea is a builder but not on #2; shared still lists it, and no draft.
+  const [shared] = await run("list_requests", {
+    as: "bea@example.com",
+    scope: "shared",
+  });
+  check(shared);
+  assertEquals(shared.scope, "shared");
+  const items = shared.items as Record<string, unknown>[];
+  assertEquals(items.map((r) => r.number), [2]);
+  assertEquals(items[0].yourRole, null);
+  assertEquals(items[0].people, [{
+    email: "olive@example.com",
+    name: "Olive",
+    roles: ["outcome_owner"],
+  }]);
+  // The other scopes don't carry people.
+  const [mine] = await run("list_requests", {});
+  assert(
+    (mine.items as Record<string, unknown>[]).every((r) => !("people" in r)),
+  );
+  // Olive isn't a builder.
+  await assertRejects(
+    () => run("list_requests", { scope: "shared" }),
+    Error,
+    "not_allowed",
+  );
+});

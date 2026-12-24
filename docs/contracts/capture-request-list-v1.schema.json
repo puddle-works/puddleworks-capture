@@ -16,7 +16,7 @@
   "properties": {
     "format": { "const": "puddleworks.dev/capture-request-list/v1" },
     "viewer": { "type": "string" },
-    "scope": { "enum": ["mine", "available"] },
+    "scope": { "enum": ["mine", "available", "shared"] },
     "status": {
       "enum": [
         null,
@@ -68,7 +68,26 @@
         },
         "updatedAt": { "type": "string", "format": "date-time" },
         "agreedVersion": { "type": ["integer", "null"], "minimum": 1 },
-        "agreedAt": { "type": ["string", "null"], "format": "date-time" }
+        "agreedAt": { "type": ["string", "null"], "format": "date-time" },
+        "people": {
+          "description": "scope=shared only: everyone on the request, by email, with their roles.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["email", "name", "roles"],
+            "properties": {
+              "email": { "type": "string" },
+              "name": { "type": "string" },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "enum": ["outcome_owner", "builder", "observer", "reviewer"]
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
       },
       "additionalProperties": true
     }

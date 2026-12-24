@@ -615,7 +615,7 @@ export function createServices(
     async list(
       as: string,
       query: {
-        scope: "mine" | "available";
+        scope: "mine" | "available" | "shared";
         status?: RequestStatus;
         changedSince?: string;
         max: number;
@@ -628,11 +628,21 @@ export function createServices(
           "Only builders can browse requests to join.",
         );
       }
+      // Every request but drafts, which a builder may already read one by one
+      // (canRead): what a Reservoir sender sends to the hub (ADR-0040).
+      if (query.scope === "shared" && !person.isBuilder) {
+        throw new DomainError(
+          "not_allowed",
+          "Only builders can list every shared request.",
+        );
+      }
       const found = (await store.allRequests())
         .filter(({ request }) => {
           const on = roleOf(request, person.userId) !== undefined;
           const inScope = query.scope === "mine"
             ? on
+            : query.scope === "shared"
+            ? request.status !== "draft"
             : !on && OPEN.includes(request.status);
           return inScope &&
             (query.status === undefined || request.status === query.status) &&

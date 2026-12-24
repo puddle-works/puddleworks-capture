@@ -30,13 +30,28 @@ empty list.
 [single-request contract](capture-request-v1.md). These rules still apply when
 polling. A list is not a feed of every request or of access changes.
 
+## Every shared request, for a Reservoir sender
+
+`scope=shared` lists every request except drafts, whoever is on it, and gives
+each item a `people` field: everyone on the request, by email and name, with
+their roles. It is what a machine's sender sends to the Reservoir hub
+([ADR-0034](../adr/0034-reservoir-one-list-from-many-machines.md),
+[ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md)). Only a
+builder in the people list may ask for it, because a builder can already read
+any request that isn't a draft one at a time; anyone else is refused with
+`not_allowed`. Drafts never appear, whoever asks.
+
+`shared` and `people` were added to this version as extras, which v1 allows. A
+reader that keeps an older copy of the schema reads `mine` and `available` lists
+as before; only a reader that asks for `shared` needs the new copy.
+
 ## Guaranteed fields
 
 | Field          | Meaning                                                                                                                                                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format`       | Exactly `puddleworks.dev/capture-request-list/v1`.                                                                                                                                                       |
 | `viewer`       | Account identifier Capture read as. Treat it as a string; do not apply a separate email-format check.                                                                                                    |
-| `scope`        | `mine` or `available`, as requested.                                                                                                                                                                     |
+| `scope`        | `mine`, `available` or `shared`, as requested.                                                                                                                                                           |
 | `status`       | Requested status, or `null` when unfiltered.                                                                                                                                                             |
 | `changedSince` | Requested cutoff, or `null` when unfiltered.                                                                                                                                                             |
 | `items`        | Request summaries, most recently changed first. Every item has `id`, `number`, `title`, `status`, `updatedAt`, `agreedVersion` and `agreedAt`, with the same meanings as in the single-request contract. |
