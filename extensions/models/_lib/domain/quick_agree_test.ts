@@ -250,6 +250,12 @@ describe("Quick Agree", () => {
         /Only the outcome owner/,
       );
     }
+    // A second agent acting for the same owner can't undo the first one's
+    // withdrawal (N3).
+    const second = { ...agent, userId: "u-agent-2", name: "Second agent" };
+    expect(refused(() => reopen(gone, second, T2))).toMatch(
+      /Only the outcome owner/,
+    );
     const stranger = { ...agent, userId: "u-x", actsFor: undefined };
     expect(refused(() => reopen(gone, stranger, T2))).toMatch(
       /Only the outcome owner/,

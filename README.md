@@ -848,10 +848,11 @@ recipe passes what it captures unchanged, so the status can't be a captured
 word. They need what the recipe above needs: the requester in
 `puddlerouter.yaml`, a `capture` behavior, and `list_requests` under `reads` to
 answer without asking first. Like it, they only read: `list_requests` rewrites
-nothing but its own stored list (`requests-mine-<status>`). A `list_requests`
-run with `changedSince` saves its list under that same name, so a recipe asked
-right after it answers from the filtered list until `list_requests` runs again
-without one. A later version will name filtered lists apart.
+nothing but its own stored list (`requests-mine-<status>`). Each recipe runs
+`list_requests` itself, without `changedSince`. A `list_requests` run with
+`changedSince` saves its list under that same name, though, so if one lands
+between a recipe's own `list_requests` step and its read, the recipe answers
+from the filtered list. A later version will name filtered lists apart.
 
 ### Capture asks Search about every new request
 
@@ -1578,12 +1579,12 @@ swamp-club account in CI, so the job runs only when the repository has the
 secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`, and only the steps that run
 swamp get them. GitHub's token goes only to the step that installs swamp. The
 app's packages are installed with `--ignore-scripts`, so no package's own
-install script runs. Without them, as on a fork's pull request, it passes with a
-warning that nothing was checked. It installs the swamp version `.swamp.yaml`
-names from swamp's GitHub release, checked against that release's checksums
-(`.github/scripts/install-swamp.sh`, which works on your machine too). Then it
-builds and typechecks the app, runs the app tests against the real build, checks
-every workflow against the requests behavior's methods
+install script runs. Without the swamp secrets, as on a fork's pull request, it
+passes with a warning that nothing was checked. It installs the swamp version
+`.swamp.yaml` names from swamp's GitHub release, checked against that release's
+checksums (`.github/scripts/install-swamp.sh`, which works on your machine too).
+Then it builds and typechecks the app, runs the app tests against the real
+build, checks every workflow against the requests behavior's methods
 (`swamp workflow validate`, with a behavior named `capture` made for it), and
 runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The dry run
 fails on anything that would stop a publish except a version already published,
