@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.24.1",
+  "reviewedAt": "2026-12-24T14:33:30Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Reviewed at 2af419242e29ffa0dc8c228b76a57f150826c2e8 (content hash 970b4c60064d6287e6267d704fa5daec754f5d55dac630352aea6c2074cec86e): main c1b2faf plus 11 commits, the release's first exact-build review of the #92 merge 0bfb36b. No code takes, stores or logs a credential. CI (#145, F6): SWAMP_API_KEY and SWAMP_SIGNIN_TOKEN are set only on the steps that run swamp; GH_TOKEN only on Install swamp, the one step that calls gh; the app install uses --ignore-scripts. Signed in, behavior create and workflow validate (12/12) passed with no GH_TOKEN in the environment; publish-dry-run.sh calls only swamp and jq. Published git-history-secrets 2026.12.17.2, run 564f806a-715c-4cf6-88ce-bbb79530f71e, offline: clean, 320 commits, 0 findings, over all 206 refs of the repository (89 branches, 108 pull heads mapped under refs/remotes, 9 tags), not shallow, not partial. Match-only scans of every output: 0 copies of either sign-in value."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Each change logs one line with the request number, id, status and revision. Under real swamp add_requester and remove_requester log 'Already had that requester on' and 'Had no such requester on' on a retry (#151) and the revision does not move. The triage message lists a refused step apart from the cleared ones, with why (#158). No title, email or secret is added to a log line."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Triage apply records a request or repeat target gone since the plan as refused ('#N is gone since the plan was made.') and carries on; without the guard the test fails with a TypeError (mutant M22 caught). Under real swamp a changedSince without Z or an offset, and an unknown input, are refused on stderr before anything runs. reopen by an agent that no longer acts for the owner, or by a stand-in, is not_allowed. act_for on a request of someone the agent does not act for answers as missing."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "issue",
+      "note": "LOW T2: tests/app_test.ts:210-218, the built-app check treats any failure to read dist/assets as not built, so a dist/ with index.html but no or an unreadable assets folder shows as ignored rather than failed; smallest fix: ignore only when dist/ itself is absent (NotFound on dist) and fail otherwise. T1 is fixed: the test is ignored without a build, fails on egress JS or on assets with no JS, and ran (not ignored) against this build, 18/18. Signed out: 152 passed (509 steps), 0 failed, 6 ignored (5 Factory/Search contract tests needing those repositories, not run here, plus the built-app test without dist); check, lint and fmt clean. The S1 parse step fails when any of the four view fields is removed. Over the rounds 45 mutants aimed at #145, #92, #155, #151, #158, #160 and the fixes: every non-equivalent one is caught (M3, M24a, M33 are equivalent)."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "add_requester and remove_requester retries change nothing and keep the revision (real swamp); a retry on a request since closed as a duplicate is calm (#151). A recipe or app build may be recorded again under its label only as the same build, built later (#145); a build differing only in source.url spelling is now refused for recipes, as the README says. Triage plans first and applies only with apply=true; maxClears bounds one run (default 50). Two builds of the app gave the same dist (tree hash 0da994c59a5e8109b7444482b56b8da90c4074fb91d7da0d92ff3e5ed13eb076)."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "#92 adds versioned read contracts puddleworks.dev/capture-request/v1 and capture-request-list/v1, with JSON Schemas and examples shipped as additionalFiles; a test validates method output and the examples against them (ajv, test-only). Under real swamp the view and list carry the format markers, agreedVersion/agreedAt, etag and changedSince; changedSince is exclusive, compares instants and applies before max (mutants M5, M6b, M7, M10 caught). The 0bfb36b merge had one conflict in capture.ts (list etag vs changedSince); its resolution keeps both. The published @puddleworks/recipes 2026.12.24.1 loader loads all 6 recipe workflows, routes and renders every agreed phrase, and answers from its own run's output. Factory and Search contract tests were not run here."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "No new files, timers, servers or handles. find_similar, the page and the weekly triage walk every request and follow repeat chains, about O(n^2*d); ADR-0033 and ADR-0036 record this and name a per-run lookup as the later fix. The built app's JS makes no fetch, socket or beacon call, and index.html sets connect-src 'none'."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "issue",
+      "note": "LOW L1 (left deliberately): three older committed review notes in swamp-extension-review/ (the 6012d8cf..., e7cb2ed6... and 9a116036... files) still name the owner; smallest fix: write 'the owner' in them, or record them as accepted historical records. LOW L2 (left deliberately): the owner's GitHub handle is still on 7 older lines (docs/adr/ADR-001-three-separate-apps.md:6,19,37-39, docs/architecture/standalone.md:175, tests/independence_test.ts:34, the last a guard regex); smallest fix: write <owner> in the docs and build the regex from parts, or accept it. Fixed this batch: the README now says each status recipe answers from its own run (R1), the upgrade note is split so no line exceeds the limit (W1; the dry run's long-line warning is gone), and the prose names the owner as 'the owner' or 'the desk's owner'. The built dist holds no home path or personal name. Manifest: version, models, apps, 12 workflows and 9 additionalFiles present; visibility public."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "The view schema now declares requestedPhrase, loggedBy, registrySearch and requesters, all optional (S1); a view stored by real swamp at this build parses with all four kept, and views saved by older versions (none of the fields, or nulls) still parse, while a requesters that is not a list is refused. swamp refuses an unknown method input; the instance's settings are unchanged. maxClears is an int 1..500; remove_requester's sourceRef is trimmed, 1..500; published.version is trimmed (#145)."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "No resource is added. similar keeps its lifetime and garbageCollection and gains an optional searchedBy, absent from similar-latest saved before 2026.12.24.1."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Requesters can now be removed as well as added (remove_requester by sourceRef, #151), by the outcome owner or any builder, refusing stand-ins; a request keeps at most 200."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Permission is checked before any write: add/remove_requester need the outcome owner or a builder and answer as missing to anyone else; act_for hides other owners' requests; reopen by an agent needs the withdrawing agent, still acting for the owner, not a stand-in (mutants M30-M35 caught except the equivalent M33). Quick Agree counts only another reviewer's verdict posted after the proposal (#155). Triage closes only into a request the owner can read and never clears a draft someone was added as asking for (#158)."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "No new data names. No writeResource name is or can compute to the reserved 'latest', and the tests' stand-in store refuses it while accepting names such as view-latest. A changedSince list is saved under the same requests-<scope>-<status> name as the full list; the status recipes answer from their own run, and the README and contract tell readers of the stored list so."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Reads keep their permissions: changedSince filters within the caller's scope; a builder sees the number, title, status and score of drafts through find_similar, as ADR-0033 records, but not their requesters; act_for answers a request of someone the agent does not act for as missing; an agent loses its reopen with its actsFor."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "The manifest and the requests, web and Slack behaviors move to 2026.12.24.1, each with an upgrade entry that keeps the attributes; GlobalArgsSchema is unchanged since the published 2026.12.22.1, so no instance needs a setting it lacks. The requests note names #155, #151, #145, #158, #160 and #92."
+    }
+  ]
+}

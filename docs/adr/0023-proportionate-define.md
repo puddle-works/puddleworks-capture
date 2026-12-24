@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-11). Proposed 2026-11-30, after Mark decided (F6a, 30 Nov
+Accepted (2026-12-11). Proposed 2026-11-30, after the owner decided (F6a, 30 Nov
 2026) that Define becomes a feature of Capture, not a project of its own. The
 shape below shipped in 2026.12.01.1.
 

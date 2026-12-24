@@ -2,12 +2,12 @@
 
 ## Status
 
-Accepted (2026-12-11). Mark asked, through his portfolio manager, for Capture to
-be released to customers purely as a standalone requirements tracker, with no
-Factory, puddlerouter, Search or Herdr, and for the README and manifest to
-present it that way, with the rest as optional add-ons. On 12 Dec 2026 Mark
-chose how a request finishes without a factory (CT1 (a), #132) and how a general
-spec is shown (CT2 (a), #131).
+Accepted (2026-12-11). The owner asked, through his portfolio manager, for
+Capture to be released to customers purely as a standalone requirements tracker,
+with no Factory, puddlerouter, Search or Herdr, and for the README and manifest
+to present it that way, with the rest as optional add-ons. On 12 Dec 2026 the
+owner chose how a request finishes without a factory (CT1 (a), #132) and how a
+general spec is shown (CT2 (a), #131).
 
 ## Context
 
@@ -31,9 +31,9 @@ things a customer would trip over first:
 4. One person holding every role needed stand-in agents and a separate reviewer
    set up by hand, and the errors didn't say how (#126, fixed on main).
 
-Mark's own Capture relies on today's behavior: recipe specs, Search on, Factory
-build results and router tests. Whatever changes for customers must leave it as
-it is.
+The owner's own Capture relies on today's behavior: recipe specs, Search on,
+Factory build results and router tests. Whatever changes for customers must
+leave it as it is.
 
 ## Decision
 
@@ -57,7 +57,9 @@ it is.
   identical delivery may be recorded under it again (#138). It is only for
   general (app) specs: a recipe spec is still released only on a build result
   with its published recipe and a router test, so a desk with a factory and
-  recipes is unchanged.
+  recipes is unchanged. Since #145 a recipe's build result keeps the same
+  once-per-request label rule, as a router test counts for its label too: only
+  the same build, perhaps built later, may reuse a label.
 - **ADR-0007 to ADR-0020 come onto main** from the `puck/docs` branch, where
   they were drafted on 29 Nov from records of shipped decisions, so later ADRs
   no longer cite records that aren't here.
@@ -83,10 +85,10 @@ it is.
   its methods, can now meet a build-results entry that is a delivery
   (`apiVersion: capture/delivery`) with no extension or build ref.
 - The tracker setup needs two settings. Changing the defaults instead would
-  change Mark's own Capture and go against ADR-0027 CX1 and CX4.
+  change the owner's own Capture and go against ADR-0027 CX1 and CX4.
 - The spec kind is stored as `app`, Factory's word, but shown to people as
   general requirements: "General requirements, released on the acceptance test"
   in the spec form and "General requirements (kind app)" in the exported
-  Markdown (Mark, CT2 (a), #131). The data and `outcome-spec/v1` don't change.
-  Mark added: "it'll always be in swamp even if not using a factory", so a
-  tracker is never described as running outside swamp.
+  Markdown (the owner, CT2 (a), #131). The data and `outcome-spec/v1` don't
+  change. The owner added: "it'll always be in swamp even if not using a
+  factory", so a tracker is never described as running outside swamp.

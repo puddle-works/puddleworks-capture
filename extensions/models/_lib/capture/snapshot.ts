@@ -15,6 +15,8 @@ const PersonSchema = z.object({
   email: z.string().min(1),
   isBuilder: z.boolean(),
   standIn: z.enum(STAND_IN_ROLES).optional(),
+  // Whom they take steps for with Quick Agree; most people act for nobody.
+  actsFor: z.string().min(1).optional(),
   // Their swamp serve login; snapshots before logins have none.
   principal: z.string().regex(PRINCIPAL_PATTERN).optional(),
 });
@@ -26,6 +28,12 @@ const StoredSchema = z.object({
     id: z.string().min(1),
     status: z.string(),
     outcomeOwnerId: z.string(),
+    // The list page counts these, so a file with anything but a list is
+    // refused (#151); older requests have none.
+    requesters: z.array(z.looseObject({
+      name: z.string(),
+      sourceRef: z.string(),
+    })).optional(),
   }),
   version: z.number().int().min(1),
   idempotencyKeys: z.array(z.object({ userId: z.string(), key: z.string() }))

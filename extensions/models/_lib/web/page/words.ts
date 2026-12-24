@@ -321,6 +321,9 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
           : `Released ${b.result.published.version}`;
       }
     }
+    if (t.action === "reopen" && t.from === "duplicate") {
+      label = "Reopened after Quick Agree closed it as a duplicate";
+    }
     if (t.action === "closeAsDuplicate" && request.duplicateOf) {
       label = `Closed as a duplicate of ${numbered(request.duplicateOf)}`;
     }
@@ -328,10 +331,12 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
       const exported = request.exports.find((e) => e.exportedAt === t.at);
       label = exported ? exportedAs(exported) : "Exported";
     }
-    // An agent's step for the owner (Quick Agree) names both.
-    const by = t.onBehalf
-      ? `${t.onBehalf.agentName} for ${request.outcomeOwner.name}`
-      : t.byName;
+    // An agent's step for the owner (Quick Agree) names both: the owner it
+    // acted for then, who stays on the request after a transfer.
+    const of = t.onBehalf &&
+      (request.participants.find((p) => p.userId === t.onBehalf!.of)?.name ??
+        request.outcomeOwner.name);
+    const by = t.onBehalf ? `${t.onBehalf.agentName} for ${of}` : t.byName;
     return { label, by, at: t.at, note: t.note };
   });
   // An export once moved the status, so older ones are transitions too.

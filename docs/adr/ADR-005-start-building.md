@@ -2,7 +2,8 @@
 
 ## Status: Accepted (2026-12-03)
 
-Proposed 2026-11-08. Accepted by Mark (C4 (a)), as `start_building` is built.
+Proposed 2026-11-08. Accepted by the owner (C4 (a)), as `start_building` is
+built.
 
 Changes one line of [ADR-004](ADR-004-build-results.md), which made
 `record_build_result` the only way into Building.

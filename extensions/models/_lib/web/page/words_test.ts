@@ -5,6 +5,7 @@ import {
   builder,
   buildResult,
   discussingRequest,
+  draftRequest,
   goodSpec,
   owner,
   releasingResult,
@@ -13,8 +14,10 @@ import {
 } from "../../domain/test_fixtures.ts";
 import {
   editDetails,
+  quickSubmit,
   recordBuildResult,
   recordExport,
+  transferOwnership,
 } from "../../domain/index.ts";
 import { toWebRequest } from "../../capture/views.ts";
 import {
@@ -61,6 +64,32 @@ describe("historyEntries", () => {
     expect(entries.map((e) => e.label)).toContain("Submitted for discussion");
     expect(entries.map((e) => e.label)).toContain("Agreed to version 1");
     expect(entries.length).toBe(view.transitions.length + 1);
+  });
+
+  it("says which Quick Agree closing a reopen undid (#158)", () => {
+    const label = (from: "withdrawn" | "duplicate") => {
+      const request = agreedRequest();
+      request.transitions = [{
+        from,
+        to: "draft",
+        action: "reopen",
+        by: request.outcomeOwnerId,
+        at: request.updatedAt,
+        note: null,
+      }];
+      return historyEntries(toWebRequest({
+        request,
+        version: 2,
+        idempotencyKeys: [],
+        before: null,
+        legacy: null,
+        number: 1,
+      }))[1].label;
+    };
+    expect(label("withdrawn")).toBe("Reopened after Quick Agree withdrew it");
+    expect(label("duplicate")).toBe(
+      "Reopened after Quick Agree closed it as a duplicate",
+    );
   });
 
   it("words the change an import made", () => {
@@ -122,6 +151,29 @@ describe("historyEntries", () => {
       at: T2,
       note: null,
     });
+  });
+
+  it("names Quick Agree's step as for the owner it acted for, after a transfer too (#155)", () => {
+    const agent = {
+      userId: "u-qa",
+      name: "QA",
+      email: "qa@example.com",
+      isBuilder: false,
+      actsFor: owner.email,
+    };
+    const submitted = quickSubmit(draftRequest(), agent, owner, "strong", T2);
+    const handedOn = transferOwnership(submitted, owner, builder, T2);
+    const by = (request: typeof submitted) =>
+      historyEntries(toWebRequest({
+        request,
+        version: 2,
+        idempotencyKeys: [],
+        before: null,
+        legacy: null,
+        number: 1,
+      })).find((e) => e.by.startsWith("QA"))?.by;
+    expect(by(submitted)).toBe("QA for Olive Owner");
+    expect(by(handedOn)).toBe("QA for Olive Owner");
   });
 
   it("shows an older export, saved as a transition, once", () => {

@@ -3,15 +3,15 @@
 Each record says what was decided about Capture, why, and what it costs. Each
 has a Status, Context, Decision and Consequences. Where the reason for a
 decision was never written down, its Context says "rationale not recorded" and
-it ends with a question for Mark.
+it ends with a question for the owner.
 
 The first six use the older name form, `ADR-00N-title.md`. They are kept as they
 are, because the README and `tests/independence_test.ts` link to them. From 0007
 on, records are named `NNNN-title.md`.
 
 ADR-0007 to ADR-0020 were drafted on 2026-11-29 from decisions already recorded
-in this repository's issues, pull requests and commits, its Beads, and Mark's
-portfolio registry. Their dates are when each change was merged.
+in this repository's issues, pull requests and commits, its Beads, and the
+owner's portfolio registry. Their dates are when each change was merged.
 
 | ADR                                                              | Decision                                                                    | Status                                                |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -47,16 +47,17 @@ portfolio registry. Their dates are when each change was merged.
 | [ADR-0030](0030-a-standalone-requirements-tracker-first.md)      | Capture is presented first as a standalone requirements tracker             | Accepted (2026-12-11)                                 |
 | [ADR-0031](0031-two-trusts-capture-keeps.md)                     | Two trusts kept: a build result's address, and where exports go             | Accepted (2026-12-14)                                 |
 | [ADR-0032](0032-app-checks-with-deno.md)                         | The app builds with Bun, and checks and tests with Deno                     | Accepted (2026-12-14)                                 |
-| [ADR-0033](0033-gather-requesters-instead-of-repeats.md)         | A tool checks Capture first, and adds a requester instead of a repeat       | Proposed (2026-12-18)                                 |
+| [ADR-0033](0033-gather-requesters-instead-of-repeats.md)         | A tool checks Capture first, and adds a requester instead of a repeat       | Accepted (2026-12-24)                                 |
 | [ADR-0034](0034-reservoir-one-list-from-many-machines.md)        | Reservoir: one list of requests from many machines, on a hub                | Accepted (2026-12-18), not built, amended by ADR-0038 |
 | [ADR-0035](0035-quick-agree.md)                                  | Quick Agree: an agent takes the owner's steps within limits                 | Proposed (2026-12-18)                                 |
 | [ADR-0036](0036-weekly-triage.md)                                | The weekly triage clears drafts by rule and shortlists the rest             | Proposed (2026-12-18)                                 |
 | [ADR-0037](0037-batch-actions.md)                                | Many actions from one file, in one locked run                               | Accepted (2026-12-22)                                 |
 | [ADR-0038](0038-reservoir-hub-cache-and-queue.md)                | The Reservoir hub runs Capture's request cache and a separate work queue    | Accepted (2026-12-23), partly built                   |
+| [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                 |
 
-## Not recorded here, because Mark hasn't decided
+## Not recorded here, because the owner hasn't decided
 
 - Bringing in extensions built outside Capture (#28).
 
-ADR-0013, ADR-0017 and ADR-0019 each end with a question for Mark about a reason
-that was never recorded.
+ADR-0013, ADR-0017 and ADR-0019 each end with a question for the owner about a
+reason that was never recorded.

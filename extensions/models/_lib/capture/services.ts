@@ -46,6 +46,7 @@ import {
   recordStandInTurn,
   type RegistrySearch,
   removeParticipant,
+  removeRequester,
   reopen,
   type Request,
   requestChanges,
@@ -251,6 +252,30 @@ export function createServices(
   }
 
   /**
+   * A change to a request's requesters, which any builder may make on a
+   * request they can't read otherwise; anyone else sees what they can read.
+   */
+  async function changeRequesters(
+    as: string,
+    id: string,
+    change: (request: Request, person: Person, at: string) => Request,
+  ): Promise<{ stored: Stored; changed: boolean }> {
+    const person = await actor(as);
+    const stored = await find(id);
+    if (!stored || !(person.isBuilder || canRead(stored.request, person))) {
+      throw new DomainError(
+        "not_found",
+        `There is no request ${id}, or it isn't shared with you.`,
+      );
+    }
+    const next = change(stored.request, person, clock());
+    if (next === stored.request) return { stored, changed: false };
+    const saved = { ...stored, request: next, version: stored.version + 1 };
+    await store.saveRequest(saved);
+    return { stored: saved, changed: true };
+  }
+
+  /**
    * The request and the stand-in, once the rule gives it a turn. The stand-in
    * may not be on the request yet, so it isn't read as the stand-in.
    */
@@ -265,10 +290,6 @@ export function createServices(
     return { stored, standIn, at };
   }
 
-  /**
-   * A swamp serve login for `person`, checked: one person each, and never a
-   * stand-in, which acts only through its turn. "" means none.
-   */
   /** The email an agent may act for: someone else in the people list, not a stand-in. */
   async function checkActsFor(
     actsFor: string,
@@ -298,6 +319,10 @@ export function createServices(
     return forEmail;
   }
 
+  /**
+   * A swamp serve login for `person`, checked: one person each, and never a
+   * stand-in, which acts only through its turn. "" means none.
+   */
   async function checkPrincipal(principal: string, person: Person) {
     if (principal === "") return;
     if (person.standIn) {
@@ -688,34 +713,42 @@ export function createServices(
       as: string,
       text: string,
       options: { sourceRef?: string; max?: number },
-    ): Promise<SimilarRequest[]> {
+    ): Promise<
+      { matches: SimilarRequest[]; searchedAt: string; searchedBy: string }
+    > {
       const person = await actor(as);
       const all = (await store.allRequests()).filter((s) =>
         person.isBuilder || canRead(s.request, person)
       );
-      return similarRequests(text, all, options);
+      return {
+        matches: similarRequests(text, all, options),
+        searchedAt: clock(),
+        searchedBy: person.email,
+      };
     },
 
-    /** Any builder may add a requester, including to a draft they can't read otherwise. */
-    async addRequester(
+    /**
+     * Any builder may add a requester, including to a draft they can't read
+     * otherwise. `changed` is false when it was there already.
+     */
+    addRequester: (
       as: string,
       id: string,
       input: Parameters<typeof addRequester>[2],
-    ): Promise<Stored> {
-      const person = await actor(as);
-      const stored = await find(id);
-      if (!stored || !(person.isBuilder || canRead(stored.request, person))) {
-        throw new DomainError(
-          "not_found",
-          `There is no request ${id}, or it isn't shared with you.`,
-        );
-      }
-      const next = addRequester(stored.request, person, input, clock());
-      if (next === stored.request) return stored;
-      const saved = { ...stored, request: next, version: stored.version + 1 };
-      await store.saveRequest(saved);
-      return saved;
-    },
+    ) =>
+      changeRequesters(
+        as,
+        id,
+        (r, p, at) => addRequester(r, p, input, at),
+      ),
+
+    /** Takes away the requester added from `sourceRef`, as addRequester's people may. */
+    removeRequester: (as: string, id: string, sourceRef: string) =>
+      changeRequesters(
+        as,
+        id,
+        (r, p, at) => removeRequester(r, p, sourceRef, at),
+      ),
 
     /**
      * One of the outcome owner's steps, taken by the agent acting for them
@@ -730,17 +763,20 @@ export function createServices(
     ): Promise<{ stored: Stored; document: OutcomeSpecV1 | null }> {
       const agent = await actor(as);
       const stored = await find(id);
-      if (!stored || !agent.actsFor) {
+      const owner = stored && agent.actsFor &&
+        (await store.allPeople()).find((p) =>
+          p.userId === stored.request.outcomeOwnerId
+        );
+      // A request of someone it doesn't act for answers as missing, so the
+      // agent learns neither that it exists nor whose it is.
+      if (
+        !stored || !owner ||
+        (owner.email !== agent.actsFor && !canRead(stored.request, agent))
+      ) {
         throw new DomainError(
           "not_found",
           `There is no request ${id}, or it isn't shared with you.`,
         );
-      }
-      const owner = (await store.allPeople()).find((p) =>
-        p.userId === stored.request.outcomeOwnerId
-      );
-      if (!owner) {
-        throw new DomainError("not_found", "The request's owner has left.");
       }
       const at = clock();
       let next: Request;
@@ -812,18 +848,29 @@ export function createServices(
       const plan = planTriage(await store.allRequests(), owner.userId, {
         ...options,
         now: at,
+        canRead: (r) => canRead(r, owner),
       });
       const refused: { id: string; reason: string }[] = [];
       if (!apply) return { plan, refused };
       for (const a of plan.actions) {
         try {
-          const stored = (await store.getRequest(a.id))!;
+          const stored = await store.getRequest(a.id);
           const of = a.of && (await store.getRequest(a.of.id));
+          const gone = !stored ? a : a.of && !of ? a.of : undefined;
+          if (gone || !stored) {
+            refused.push({
+              id: a.id,
+              reason: `#${
+                gone?.number ?? "?"
+              } is gone since the plan was made.`,
+            });
+            continue;
+          }
           const next = a.step === "withdraw"
             ? quickWithdraw(stored.request, agent, owner, a.rule, at)
             : quickCloseAsDuplicate(
               stored.request,
-              of!.request,
+              (of as Stored).request,
               agent,
               owner,
               a.rule,
@@ -842,9 +889,28 @@ export function createServices(
       return { plan, refused };
     },
 
-    /** Undoes a withdrawal Quick Agree made. */
-    reopen: (as: string, id: string) =>
-      mutate(as, id, (r, p, at) => reopen(r, p, at)),
+    /**
+     * Undoes a withdrawal Quick Agree made. The agent that withdrew a request may reopen it without being on it;
+     * reopen() decides, and anyone else who can't read it finds nothing.
+     */
+    async reopen(as: string, id: string): Promise<Stored> {
+      const person = await actor(as);
+      const stored = await find(id);
+      if (
+        !stored ||
+        !(canRead(stored.request, person) ||
+          stored.request.transitions.at(-1)?.by === person.userId)
+      ) {
+        throw new DomainError(
+          "not_found",
+          "There is no such request, or it isn't shared with you.",
+        );
+      }
+      const next = reopen(stored.request, person, clock());
+      const saved = { ...stored, request: next, version: stored.version + 1 };
+      await store.saveRequest(saved);
+      return saved;
+    },
 
     propose: (as: string, id: string) =>
       mutate(as, id, (r, p, at) => propose(r, p, at)),

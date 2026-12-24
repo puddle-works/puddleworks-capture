@@ -1,7 +1,11 @@
 // The use cases against an in-memory store: who may do what, by email, and
 // what each one saves.
 import { describe, expect, it } from "../domain/test_bdd.ts";
-import { DomainError, specHashInput } from "../domain/index.ts";
+import {
+  DomainError,
+  type QuickAgreeLimits,
+  specHashInput,
+} from "../domain/index.ts";
 import { goodSpec, releasingResult } from "../domain/test_fixtures.ts";
 import { MemoryStore } from "./memory_store.ts";
 import { createServices, sha256 } from "./services.ts";
@@ -414,11 +418,13 @@ describe("similar requests and their requesters", () => {
     // Shares only "git" with both: not enough.
     await services.create(OLIVE, { ...draft, title: "Tidy git branches" });
 
-    const found = await services.similar(
+    const { matches: found, searchedAt, searchedBy } = await services.similar(
       BEA,
       "Secrets leaked into our git history",
       {},
     );
+    // The services' clock and the person acting (#151).
+    expect([searchedAt, searchedBy]).toEqual(["2026-10-22T09:00:00.000Z", BEA]);
     expect(found.map((f) => [f.number, f.status, f.askedBy, f.score]))
       .toEqual([[1, "discussing", 2, 1]]);
   });
@@ -426,7 +432,7 @@ describe("similar requests and their requesters", () => {
   it("matches a request logged with the same sourceRef whatever its words", async () => {
     const { services } = await setup();
     await services.create(OLIVE, draft, "harvester:stock");
-    const found = await services.similar(BEA, "Weekly inventory", {
+    const { matches: found } = await services.similar(BEA, "Weekly inventory", {
       sourceRef: "harvester:stock",
     });
     expect(found.map((f) => [f.number, f.score])).toEqual([[1, 1]]);
@@ -435,8 +441,11 @@ describe("similar requests and their requesters", () => {
   it("shows a builder every draft, and anyone else only what they can read", async () => {
     const { services } = await setup();
     await services.create(OLIVE, secrets);
-    expect(await services.similar(CAL, secrets.title, {})).toEqual([]);
-    expect(await services.similar(BEA, secrets.title, {})).toHaveLength(1);
+    expect((await services.similar(CAL, secrets.title, {})).matches).toEqual(
+      [],
+    );
+    expect((await services.similar(BEA, secrets.title, {})).matches)
+      .toHaveLength(1);
   });
 
   it("adds a requester once per sourceRef or email, and counts them as asking", async () => {
@@ -448,9 +457,9 @@ describe("similar requests and their requesters", () => {
       sourceRef: "harvester:secrets-in-history",
       note: "We grep by hand before each release.",
     });
-    expect(added.version).toBe(2);
-    expect(added.request.requesters).toHaveLength(1);
-    expect(added.request.requesters![0]).toMatchObject({
+    expect([added.stored.version, added.changed]).toEqual([2, true]);
+    expect(added.stored.request.requesters).toHaveLength(1);
+    expect(added.stored.request.requesters![0]).toMatchObject({
       name: "Payments team",
       email: "pay@example.com",
       sourceRef: "harvester:secrets-in-history",
@@ -464,8 +473,9 @@ describe("similar requests and their requesters", () => {
       email: "pay@example.com",
       sourceRef: "slack:123",
     });
-    expect([sameRef.version, sameEmail.version]).toEqual([2, 2]);
-    expect((await services.similar(BEA, secrets.title, {}))[0].askedBy)
+    expect([sameRef.stored.version, sameEmail.stored.version]).toEqual([2, 2]);
+    expect([sameRef.changed, sameEmail.changed]).toEqual([false, false]);
+    expect((await services.similar(BEA, secrets.title, {})).matches[0].askedBy)
       .toBe(2);
   });
 
@@ -486,7 +496,7 @@ describe("similar requests and their requesters", () => {
     await services.closeAsDuplicate(BEA, "#1", "#2");
     // Matched by the requester's sourceRef, whatever the words: #2, which #1
     // repeats. Asked by #2's owner, #1, Payments once and Data.
-    const found = await services.similar(BEA, "Weekly inventory", {
+    const { matches: found } = await services.similar(BEA, "Weekly inventory", {
       sourceRef: ref,
     });
     expect(found.map((f) => [f.number, f.score, f.askedBy])).toEqual([
@@ -507,11 +517,24 @@ describe("similar requests and their requesters", () => {
     await services.closeAsDuplicate(BEA, "#1", "#2");
     await services.closeAsDuplicate(BEA, "#2", "#3");
     // #3's owner, the repeats #1 and #2, and Payments.
-    const found = await services.similar(BEA, "Something else entirely", {
-      sourceRef: ref,
-    });
+    const { matches: found } = await services.similar(
+      BEA,
+      "Something else entirely",
+      { sourceRef: ref },
+    );
     expect(found.map((f) => [f.number, f.score, f.askedBy])).toEqual([
       [3, 1, 4],
+    ]);
+  });
+
+  it("finds a non-builder's repeat of a request they can't read, without naming that request (#160)", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    await services.create(CAL, { ...secrets, title: "Leaked secrets in git" });
+    await services.closeAsDuplicate(BEA, "#2", "#1");
+    const { matches: found } = await services.similar(CAL, secrets.title, {});
+    expect(found.map((f) => [f.number, f.status])).toEqual([
+      [2, "duplicate"],
     ]);
   });
 
@@ -529,6 +552,78 @@ describe("similar requests and their requesters", () => {
     await expect.rejects(
       services.addRequester(CAL, "#1", who),
       expect.objectContaining({ code: "not_found" }),
+    );
+  });
+
+  it("takes a retry calmly after the request was closed as a repeat (#151)", async () => {
+    const { services } = await setup();
+    const first = await services.create(OLIVE, secrets);
+    await services.submit(OLIVE, first.stored.request.id);
+    await services.create(OLIVE, secrets);
+    const who = { name: "Payments", sourceRef: "harvester:x" };
+    await services.addRequester(BEA, "#2", who);
+    await services.closeAsDuplicate(OLIVE, "#2", "#1");
+    const again = await services.addRequester(BEA, "#2", who);
+    expect(again.changed).toBe(false);
+    await expect.rejects(
+      services.addRequester(BEA, "#2", { name: "Data", sourceRef: "h:2" }),
+      expect.objectContaining({ code: "invalid_state" }),
+    );
+  });
+
+  it("keeps at most 200 requesters on a request (#151)", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, secrets);
+    for (let i = 0; i < 200; i++) {
+      await services.addRequester(BEA, "#1", {
+        name: `T${i}`,
+        sourceRef: `h:${i}`,
+      });
+    }
+    await expect.rejects(
+      services.addRequester(BEA, "#1", { name: "One more", sourceRef: "h:x" }),
+      expect.objectContaining({
+        code: "invalid_input",
+        message: expect.stringContaining("200"),
+      }),
+    );
+    // A retry of one already there still changes nothing.
+    expect(
+      (await services.addRequester(BEA, "#1", { name: "T0", sourceRef: "h:0" }))
+        .changed,
+    ).toBe(false);
+  });
+
+  it("removes a requester by sourceRef, for its owner or a builder, on any request (#151)", async () => {
+    const { services } = await setup();
+    const first = await services.create(OLIVE, secrets);
+    await services.submit(OLIVE, first.stored.request.id);
+    await services.create(OLIVE, secrets);
+    await services.addRequester(BEA, "#2", {
+      name: "Payments",
+      sourceRef: "h:1",
+    });
+    await services.addRequester(BEA, "#2", { name: "Data", sourceRef: "h:2" });
+    await services.closeAsDuplicate(OLIVE, "#2", "#1");
+    expect((await services.similar(BEA, secrets.title, {})).matches[0].askedBy)
+      .toBe(4);
+    const gone = await services.removeRequester(BEA, "#2", " h:1 ");
+    expect([gone.changed, gone.stored.request.requesters!.map((q) => q.name)])
+      .toEqual([true, ["Data"]]);
+    expect((await services.similar(BEA, secrets.title, {})).matches[0].askedBy)
+      .toBe(3);
+    // Gone already, or never there: nothing changes.
+    expect((await services.removeRequester(OLIVE, "#2", "h:1")).changed).toBe(
+      false,
+    );
+    expect((await services.removeRequester(OLIVE, "#2", "h:2")).changed).toBe(
+      true,
+    );
+    await services.addRequester(OLIVE, "#1", { name: "Ops", sourceRef: "h:3" });
+    await services.invite(OLIVE, "#1", { email: CAL, role: "observer" });
+    await expect.rejects(
+      services.removeRequester(CAL, "#1", "h:3"),
+      expect.objectContaining({ code: "not_allowed" }),
     );
   });
 });
@@ -671,6 +766,47 @@ describe("import", () => {
       before: { name: "Old name" },
       number: 2,
     });
+  });
+
+  it("refuses a file whose requesters aren't a list, before writing anything (#151)", async () => {
+    const { services } = await setup();
+    const { stored } = await services.create(OLIVE, draft);
+    const { store: there, services: other } = await setup();
+    await expect.rejects(
+      other.importSnapshot({
+        ...snapshot,
+        requests: [{
+          request: {
+            ...stored.request,
+            id: "r-bad",
+            requesters: "Payments" as unknown as [],
+          },
+          version: 1,
+          idempotencyKeys: [],
+          before: null,
+          legacy: null,
+        }],
+      }),
+      expect.objectContaining({ code: "invalid_input" }),
+    );
+    expect(await there.getRequest("r-bad")).toBe(undefined);
+  });
+
+  it("carries whom an agent acts for across (#155)", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    const exported = await services.exportSnapshot();
+    const { store: there, services: other } = await setup();
+    await other.importSnapshot(exported);
+    expect(
+      (await there.allPeople()).find((p) => p.email === "qa@example.com")
+        ?.actsFor,
+    ).toBe(OLIVE);
   });
 
   it("carries swamp logins across, each still one person's", async () => {
@@ -1009,6 +1145,8 @@ describe("build results", () => {
         ...result.source,
         url: `https://capture.example.com/requests/${id}`,
       },
+      // A label of its own: one already used can't name another result (#145).
+      published: { version: "2026.10.23.2", visibility: "public" },
     });
     expect(
       (await served.recordBuildResult(BEA, rewritten)).request.buildResults,
@@ -1119,7 +1257,7 @@ describe("Quick Agree through the services", () => {
     await services.create(CAL, draft);
     await expect.rejects(
       services.onBehalf("qa@example.com", "#2", "submit", "x"),
-      expect.objectContaining({ code: "not_allowed" }),
+      expect.objectContaining({ code: "not_found" }),
     );
   });
 
@@ -1160,7 +1298,7 @@ describe("Quick Agree through the services", () => {
     );
   });
 
-  it("refuses to agree while Quick Agree is off", async () => {
+  it("triage never closes the owner's draft into a request the owner can't read (#158)", async () => {
     const { services } = await setup();
     await services.addPerson({
       email: "qa@example.com",
@@ -1168,10 +1306,245 @@ describe("Quick Agree through the services", () => {
       builder: false,
       actsFor: OLIVE,
     });
-    await services.create(OLIVE, draft);
+    const cals = await services.create(CAL, {
+      ...draft,
+      title: "Scan git history for leaked secrets",
+    });
+    await services.submit(CAL, cals.stored.request.id);
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan git history for secrets",
+    });
+    const { plan } = await services.triage("qa@example.com", {}, false);
+    expect(plan.actions).toEqual([]);
+    expect(plan.shortlist.map((s) => s.number)).toEqual([2]);
+  });
+
+  it("triage records a step it can't take, a request gone or changed since the plan, and takes the rest (#158)", async () => {
+    const store = new MemoryStore();
+    let n = 0;
+    const services = createServices({
+      store,
+      clock: () => "2026-10-22T09:00:00.000Z",
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+    });
+    await services.addPerson({ email: OLIVE, name: "Olive", builder: false });
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    await services.create(OLIVE, { ...draft, title: "Recipe wanted: pwd" });
+    const gone = (await services.create(OLIVE, {
+      ...draft,
+      title: "Recipe wanted: ls",
+    })).stored.request.id;
+    const changed = (await services.create(OLIVE, {
+      ...draft,
+      title: "Recipe wanted: cd",
+    })).stored.request.id;
+    // #4 is the repeat target of #5, and is gone by the time #5 is closed.
+    const target = (await services.create(OLIVE, {
+      ...draft,
+      title: "Scan git history for secrets",
+    })).stored.request.id;
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan the git history for secrets",
+    });
+    const get = store.getRequest.bind(store);
+    let planned = false;
+    // After the plan, two requests are gone and another was withdrawn by hand.
+    store.getRequest = async (id: string) => {
+      if (planned && (id === gone || id === target)) return undefined;
+      const s = await get(id);
+      return planned && id === changed && s
+        ? { ...s, request: { ...s.request, status: "withdrawn" as const } }
+        : s;
+    };
+    const all = store.allRequests.bind(store);
+    store.allRequests = async () => {
+      const out = await all();
+      planned = true;
+      return out;
+    };
+    const { plan, refused } = await services.triage(
+      "qa@example.com",
+      {},
+      true,
+    );
+    expect(plan.actions.map((a) => [a.number, a.step])).toEqual([
+      [1, "withdraw"],
+      [2, "withdraw"],
+      [3, "withdraw"],
+      [5, "close_as_duplicate"],
+    ]);
+    expect(refused.map((r) => r.id)).toEqual([
+      gone,
+      changed,
+      plan.actions[3].id,
+    ]);
+    expect(refused[0].reason).toBe("#2 is gone since the plan was made.");
+    // The repeat's target went, so the repeat is refused, not crashed on.
+    expect(refused[2].reason).toBe("#4 is gone since the plan was made.");
+    planned = false;
+    expect((await services.get(OLIVE, "#1")).request.status).toBe(
+      "withdrawn",
+    );
+  });
+
+  /** Services with Quick Agree's limits, a clock to move, and QA acting for Olive. */
+  async function agreeing(limits?: QuickAgreeLimits) {
+    const store = new MemoryStore();
+    let n = 0;
+    const clock = { now: "2026-10-22T09:00:00.000Z" };
+    const services = createServices({
+      store,
+      clock: () => clock.now,
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+      quickAgree: limits,
+    });
+    await services.addPerson({ email: OLIVE, name: "Olive", builder: false });
+    await services.addPerson({ email: BEA, name: "Bea", builder: true });
+    await services.addPerson({ email: CAL, name: "Cal", builder: false });
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    /** A low-risk request up for agreement, submitted by QA, that Cal reviewed. */
+    const ready = async (review = true) => {
+      const { stored } = await services.create(OLIVE, draft);
+      const id = stored.request.id;
+      await services.onBehalf("qa@example.com", id, "submit", "strong");
+      await services.join(BEA, id);
+      await services.editSpecification(BEA, id, {
+        content: {
+          ...goodSpec,
+          risk: "low",
+          complexity: "small",
+          effects: { kind: "read" as const, changes: [] },
+        },
+        basedOnMessageIds: [],
+      }, null);
+      await services.propose(BEA, id);
+      if (review) {
+        await services.invite(OLIVE, id, { email: CAL, role: "reviewer" });
+        await services.recordReview(CAL, id, {
+          verdict: "ready",
+          summary: "",
+          findings: [],
+        }, 1);
+      }
+      return id;
+    };
+    return { services, clock, ready };
+  }
+
+  it("refuses to agree while Quick Agree is off, even a reviewed request (#155)", async () => {
+    const { services, ready } = await agreeing();
+    const id = await ready();
     await expect.rejects(
-      services.onBehalf("qa@example.com", "#1", "agree", "x"),
-      expect.objectContaining({ code: "invalid_state" }),
+      services.onBehalf("qa@example.com", id, "agree", "x"),
+      expect.objectContaining({
+        code: "not_allowed",
+        message: expect.stringContaining("Quick Agree is off"),
+      }),
+    );
+  });
+
+  it("counts its own agreements of the last 7 days, and the agreed requests waiting (#155)", async () => {
+    const { services, clock, ready } = await agreeing({
+      maxRisk: "low",
+      perWeek: 1,
+      pauseAt: 3,
+    });
+    const first = await ready();
+    expect(
+      (await services.onBehalf("qa@example.com", first, "agree", "x")).stored
+        .request.status,
+    ).toBe("agreed");
+    // Eight days on, that agreement no longer counts, nor does the owner's own.
+    clock.now = "2026-10-30T09:00:00.000Z";
+    await services.agree(OLIVE, await ready(), 1);
+    const third = await ready();
+    expect(
+      (await services.onBehalf("qa@example.com", third, "agree", "x")).stored
+        .request.status,
+    ).toBe("agreed");
+    const fourth = await ready();
+    const stopped = await services.onBehalf(
+      "qa@example.com",
+      fourth,
+      "agree",
+      "x",
+    ).catch((e) => e);
+    expect(stopped.message).toMatch(
+      /agreed 1 in the last 7 days.*paused: 3 agreed/,
+    );
+  });
+
+  it("refuses a verdict the agent recorded itself as the reviewer (#155)", async () => {
+    const { services, ready } = await agreeing({
+      maxRisk: "low",
+      perWeek: 5,
+      pauseAt: 5,
+    });
+    const id = await ready(false);
+    await services.invite(OLIVE, id, {
+      email: "qa@example.com",
+      role: "reviewer",
+    });
+    await services.recordReview("qa@example.com", id, {
+      verdict: "ready",
+      summary: "",
+      findings: [],
+    }, 1);
+    await expect.rejects(
+      services.onBehalf("qa@example.com", id, "agree", "x"),
+      expect.objectContaining({
+        message: expect.stringContaining("No reviewer has passed"),
+      }),
+    );
+  });
+
+  it("answers a request it doesn't act for as missing, and reopens its own withdrawal (#155)", async () => {
+    const { services } = await agreeing();
+    const mine = (await services.create(OLIVE, draft)).stored.request.id;
+    await services.create(CAL, draft);
+    const missing = await services.onBehalf(
+      "qa@example.com",
+      "#9",
+      "submit",
+      "x",
+    )
+      .catch((e) => e);
+    const cals = await services.onBehalf("qa@example.com", "#2", "submit", "x")
+      .catch((e) => e);
+    expect(cals.code).toBe("not_found");
+    expect([cals.code, cals.message])
+      .toEqual([missing.code, missing.message.replace("#9", "#2")]);
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    expect((await services.reopen("qa@example.com", mine)).request.status)
+      .toBe("draft");
+    // Once it no longer acts for the owner, it can't reopen what it withdrew (F5).
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    await services.updatePerson({ email: "qa@example.com", actsFor: "" });
+    await expect.rejects(
+      services.reopen("qa@example.com", mine),
+      expect.objectContaining({ code: "not_allowed" }),
+    );
+    expect((await services.reopen(OLIVE, mine)).request.status).toBe("draft");
+    await services.updatePerson({ email: "qa@example.com", actsFor: OLIVE });
+    // Someone else who can't read it still finds nothing.
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    await expect.rejects(
+      services.reopen(CAL, mine),
+      expect.objectContaining({ code: "not_found" }),
     );
   });
 });

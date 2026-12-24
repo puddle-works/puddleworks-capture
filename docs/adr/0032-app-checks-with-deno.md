@@ -2,11 +2,11 @@
 
 ## Status
 
-Accepted (2026-12-14), for issue #112. On 10 Dec 2026 Mark asked for the browser
-app's build and tests to move from Bun to Deno (BDN (a)). Removing Bun entirely
-turned out not to be possible, so on 14 Dec 2026 he chose to move the type check
-and tests to Deno and keep Bun only for `swamp app build` and publishing (C112
-(a)).
+Accepted (2026-12-14), for issue #112. On 10 Dec 2026 the owner asked for the
+browser app's build and tests to move from Bun to Deno (BDN (a)). Removing Bun
+entirely turned out not to be possible, so on 14 Dec 2026 he chose to move the
+type check and tests to Deno and keep Bun only for `swamp app build` and
+publishing (C112 (a)).
 
 ## Context
 

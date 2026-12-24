@@ -65,20 +65,21 @@ jobs:
   # real build, so the bundle test reads what ships; every workflow checked
   # against the requests behavior's methods; and the publish dry run. swamp
   # is the version .swamp.yaml names, checked against its release's
-  # checksums. Nothing here signs in to swamp-club or needs a secret.
+  # checksums.
   swamp:
     runs-on: ubuntu-24.04
-    env:
-      GH_TOKEN: ${{ github.token }}
-      # swamp needs a signed-in account in CI; only this job gets them.
-      SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
-      SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
+    # swamp needs a signed-in account in CI. Only the steps that run swamp get
+    # its secrets, so bun install's scripts and the tests can't read them
+    # (#145).
     steps:
       # swamp needs a swamp-club account in CI. Without both secrets, as on a
       # fork's pull request, the job says so in a warning and skips the rest,
       # rather than failing.
       - name: Check for swamp credentials
         id: creds
+        env:
+          SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+          SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
         run: |
           if [ -n "$SWAMP_API_KEY" ] && [ -n "$SWAMP_SIGNIN_TOKEN" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -102,20 +103,31 @@ jobs:
         with:
           bun-version: 1.4.3
 
+      # Only this step talks to GitHub, so only it gets the token.
       - name: Install swamp
         if: steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/install-swamp.sh "$RUNNER_TEMP/swamp"
           echo "$RUNNER_TEMP/swamp" >> "$GITHUB_PATH"
 
       # The build writes .swamp-platform, swamp's app SDK, which the type
       # check reads, so it comes first.
+      - name: Install the Capture app's packages
+        if: steps.creds.outputs.ready == 'true'
+        working-directory: extensions/apps/capture
+        # No package's install script runs (vite's esbuild comes as a
+        # prebuilt optional package, so it needs none).
+        run: bun install --frozen-lockfile --ignore-scripts
+
       - name: Build the Capture app
         if: steps.creds.outputs.ready == 'true'
         working-directory: extensions/apps/capture
-        run: |
-          bun install --frozen-lockfile
-          swamp --no-telemetry app build .
+        env:
+          SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+          SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
+        run: swamp --no-telemetry app build .
 
       # With Deno, as the rest of the repository is (#112); Bun only builds.
       - name: Typecheck the Capture app
@@ -131,6 +143,9 @@ jobs:
       # validate checks every step's method and inputs against it.
       - name: Validate the workflows
         if: steps.creds.outputs.ready == 'true'
+        env:
+          SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+          SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
         run: |
           swamp --no-telemetry behavior create @puddleworks/capture/requests capture
           swamp --no-telemetry workflow validate
@@ -139,4 +154,7 @@ jobs:
       # nothing. A version already published is expected outside a release.
       - name: Publish dry run
         if: steps.creds.outputs.ready == 'true'
+        env:
+          SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+          SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
         run: .github/scripts/publish-dry-run.sh

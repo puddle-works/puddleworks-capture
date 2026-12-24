@@ -2,15 +2,16 @@
 
 ## Status
 
-Accepted (2026-12-03). Mark chose C1BC (c), a turn with its own timeout or a
-renewed claim, and then (b): the timeout as a Capture setting.
+Accepted (2026-12-03). The owner chose C1BC (c), a turn with its own timeout or
+a renewed claim, and then (b): the timeout as a Capture setting.
 
-A change is proposed (2026-12-10, issue #84), and is accepted when Mark merges
-it. Mark first chose a claim of 1 hour plus 5 minutes, held to the workflow's
-`maxWallClock` (CLM (a)). Swamp turned out not to stop a run at that tag, and
-the Capture app can't give a run a deadline through serve. Mark then chose CLM2
-(a): the claim stays the turn's own limit plus 5 minutes, and a stand-in agent
-must honour `wallTimeoutMs`. The changes are marked "Proposed change" below.
+A change is proposed (2026-12-10, issue #84), and is accepted when the owner
+merges it. The owner first chose a claim of 1 hour plus 5 minutes, held to the
+workflow's `maxWallClock` (CLM (a)). Swamp turned out not to stop a run at that
+tag, and the Capture app can't give a run a deadline through serve. The owner
+then chose CLM2 (a): the claim stays the turn's own limit plus 5 minutes, and a
+stand-in agent must honour `wallTimeoutMs`. The changes are marked "Proposed
+change" below.
 
 ## Context
 
@@ -35,8 +36,8 @@ the agent's step, and no step runs beside it to renew the claim.
 - `app_stand_in` passes it to the turn as `turnTimeoutMs`. The
   `@puddleworks/capture-stand-in` workflow passes that to the agent's
   `invokeAndParse` as `wallTimeoutMs`, so the agent is stopped then. Run by hand
-  or from Slack, the workflow uses 25 minutes. (Since changed by issue #73,
-  Mark's answer C73 (a), 9 Dec 2026: when the agent behavior has its own
+  or from Slack, the workflow uses 25 minutes. (Since changed by issue #73, the
+  owner's answer C73 (a), 9 Dec 2026: when the agent behavior has its own
   `wallTimeoutMs` setting and it is lower, the workflow passes that instead, so
   the lower of the two wins.)
 - **The claim records when it lapses** (`until`): the turn's timeout plus 5

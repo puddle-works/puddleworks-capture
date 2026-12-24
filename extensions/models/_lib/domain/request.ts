@@ -302,12 +302,6 @@ export function addRequester(
       "Only the outcome owner or a builder can add a requester.",
     );
   }
-  if (request.status === "duplicate") {
-    throw new DomainError(
-      "invalid_state",
-      "This request is closed as a duplicate; add the requester to the request it repeats.",
-    );
-  }
   const name = input.name.trim();
   const sourceRef = input.sourceRef.trim();
   const email = input.email?.trim().toLowerCase() || null;
@@ -317,12 +311,25 @@ export function addRequester(
       "Say who asked (name) and where the ask was found (sourceRef).",
     );
   }
+  // A retry changes nothing, even after the request was closed as a repeat.
   const already = request.requesters ?? [];
   if (
     already.some((r) =>
       r.sourceRef === sourceRef || (email !== null && r.email === email)
     )
   ) return request;
+  if (request.status === "duplicate") {
+    throw new DomainError(
+      "invalid_state",
+      "This request is closed as a duplicate; add the requester to the request it repeats.",
+    );
+  }
+  if (already.length >= MAX_REQUESTERS) {
+    throw new DomainError(
+      "invalid_input",
+      `This request already has ${MAX_REQUESTERS} requesters, the most it keeps.`,
+    );
+  }
   return {
     ...request,
     requesters: [...already, {
@@ -333,6 +340,37 @@ export function addRequester(
       addedBy: actor.userId,
       addedAt: at,
     }],
+    updatedAt: at,
+  };
+}
+
+/** The most requesters a request keeps. */
+export const MAX_REQUESTERS = 200;
+
+/**
+ * Takes away the requester added from `sourceRef`, such as a wrong match, so
+ * they no longer count as asking. Its outcome owner or any builder can, on any
+ * request. One not there changes nothing.
+ */
+export function removeRequester(
+  request: Request,
+  actor: Person,
+  sourceRef: string,
+  at: string,
+): Request {
+  refuseStandIn(actor, "remove a requester");
+  if (actor.userId !== request.outcomeOwnerId && !actor.isBuilder) {
+    throw new DomainError(
+      "not_allowed",
+      "Only the outcome owner or a builder can remove a requester.",
+    );
+  }
+  const ref = sourceRef.trim();
+  const already = request.requesters ?? [];
+  if (!already.some((r) => r.sourceRef === ref)) return request;
+  return {
+    ...request,
+    requesters: already.filter((r) => r.sourceRef !== ref),
     updatedAt: at,
   };
 }

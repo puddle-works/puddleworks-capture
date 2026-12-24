@@ -2,10 +2,10 @@
 
 ## Status
 
-Accepted (2026-12-07). Mark answered the twelve scope questions (CX1–CX12) on 7
-Dec 2026, in his portfolio manager thread. He then looked again at CX2 and CX4
-against his own rule ([The rule](#the-rule-capture-or-loop-exchange)) and, at
-about 11:00 UTC the same day, changed both to (a) (CX2R and CX4R). This ADR
+Accepted (2026-12-07). The owner answered the twelve scope questions (CX1–CX12)
+on 7 Dec 2026, in his portfolio manager thread. He then looked again at CX2 and
+CX4 against his own rule ([The rule](#the-rule-capture-or-loop-exchange)) and,
+at about 11:00 UTC the same day, changed both to (a) (CX2R and CX4R). This ADR
 builds nothing itself: each decision is its own later change, and so is the
 README rewrite. The State column under [Decisions](#decisions) says which are
 built.
@@ -15,9 +15,10 @@ still asks Search itself.
 
 ## Context
 
-Mark wants one Capture, and one set of Puddleworks products, that a team grows
-into. There should be no "lite" Capture for a small team and another one for the
-full loop. Harvester's README ("Where Harvester fits") sets out the stages:
+The owner wants one Capture, and one set of Puddleworks products, that a team
+grows into. There should be no "lite" Capture for a small team and another one
+for the full loop. Harvester's README ("Where Harvester fits") sets out the
+stages:
 
 1. **One team** uses Capture and Factory.
 2. **Several teams** add Search, for a view of what already exists.
@@ -40,7 +41,7 @@ manifest and README, and the code behind them.
 
 ### loop-exchange
 
-Mark has agreed to split today's `@puddleworks/agent-exchange`, which hands
+The owner has agreed to split today's `@puddleworks/agent-exchange`, which hands
 agreed Capture requests to Factory and Herdr agents through a Git exchange,
 driven by router recipes ("hand #42 to factory", "pick up the last thing from
 capture"). It becomes:
@@ -56,7 +57,7 @@ loop-exchange, Herdr, Amp"). In this ADR, "Loop" means loop-exchange.
 
 ## The rule: Capture or loop-exchange
 
-In Mark's words:
+In the owner's words:
 
 > A general rule is that stuff belongs in loop-exchange where it's about coms
 > between capture and factory and in capture where it coule be used in
@@ -141,7 +142,7 @@ as `write`).
 
 ## Decisions
 
-| Question | About                                   | Mark's answer         | State   |
+| Question | About                                   | The owner's answer    | State   |
 | -------- | --------------------------------------- | --------------------- | ------- |
 | CX1      | What kind a new spec is                 | (a)                   | Decided |
 | CX2      | Router test as a recipe's release rule  | (a) keep in Capture   | Decided |
@@ -158,10 +159,10 @@ as `write`).
 
 ### CX1. Every surface can switch a spec to an app, and release one
 
-- Every request still starts as a recipe. Mark said on 5 Dec, in the Capture
-  product scope thread: "1 They all start as recipes". A stored spec with no
-  `kind` still reads as `recipe`, so nothing already saved, hashed or agreed
-  changes, and `outcome-spec/v1` doesn't change.
+- Every request still starts as a recipe. The owner said on 5 Dec, in the
+  Capture product scope thread: "1 They all start as recipes". A stored spec
+  with no `kind` still reads as `recipe`, so nothing already saved, hashed or
+  agreed changes, and `outcome-spec/v1` doesn't change.
 - The shared spec form in Slack and the Capture app gains a Kind choice, so
   someone can switch a request to an app later, and it hides the recipe fields
   for an app.
@@ -170,7 +171,7 @@ as `write`).
 - Later (#131): a Capture used only as a requirements tracker, with no
   puddlerouter, can set `newSpecKind: app` on the requests behavior, so its new
   requests start as apps. The default stays `recipe`, so every request on a desk
-  that doesn't set it still starts as a recipe, as Mark decided. A request
+  that doesn't set it still starts as a recipe, as the owner decided. A request
   raised with a phrase starts as a recipe either way.
 
 Rule: Capture. Any Capture uses it.
@@ -186,12 +187,12 @@ check that the published recipe in the `build-result/v2` has every agreed phrase
 and the agreed `whenEmpty`. Both stay in Capture, unchanged. After CX1 they
 apply only to recipe specs.
 
-Mark first wrote "CX2 belongs in loop-exchange", read as (b), moving the rule to
-loop-exchange. He changed it to (a) (CX2R) after it was checked against his
-rule: the router test is about puddlerouter, not communication between Capture
-and Factory, and the published-recipe check reads the `build-result/v2` any
-factory writes. A Capture running alone, with someone else's factory publishing
-a recipe, uses both.
+The owner first wrote "CX2 belongs in loop-exchange", read as (b), moving the
+rule to loop-exchange. He changed it to (a) (CX2R) after it was checked against
+his rule: the router test is about puddlerouter, not communication between
+Capture and Factory, and the published-recipe check reads the `build-result/v2`
+any factory writes. A Capture running alone, with someone else's factory
+publishing a recipe, uses both.
 
 Rule: Capture.
 
@@ -222,10 +223,10 @@ Built in #88: swamp answers a missing behavior with exit code 1 and
 `ok: false` and `setUp: false`, and the page leaves out "In the registry". Any
 other failure keeps `setUp` absent and says Search couldn't be asked.
 
-Mark first chose (b), moving the Search call to loop-exchange. He changed it to
-(a) (CX4R) after it was checked against his rule: Search isn't communication
-between Capture and Factory, a Capture running alone can use it, and the growth
-path puts Search at stage 2, before any loop.
+The owner first chose (b), moving the Search call to loop-exchange. He changed
+it to (a) (CX4R) after it was checked against his rule: Search isn't
+communication between Capture and Factory, a Capture running alone can use it,
+and the growth path puts Search at stage 2, before any loop.
 
 Rule: Capture.
 
@@ -240,8 +241,8 @@ Not chosen: (b) move to loop-exchange; (c) turn `searchRegistry` off by default;
 
 The README and manifest lead with what stage 1 needs: raise, discuss, agree,
 record a build, acceptance test. A "Grow into it" section says what to turn on
-at each stage. The manifest stops saying "Every specification has a recipe".
-Mark added: make sure no work that belongs in loop-exchange is put in Capture.
+at each stage. The manifest stops saying "Every specification has a recipe". The
+owner added: make sure no work that belongs in loop-exchange is put in Capture.
 [What Capture keeps and what moves](#what-capture-keeps-and-what-moves) is that
 check. The rewrite is later work.
 

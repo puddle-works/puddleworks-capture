@@ -2,24 +2,24 @@
 
 ## Status
 
-Accepted (2026-12-18), not built. Mark named the phase Reservoir and answered
-its nine questions (AG1 to AG9) on 18 Dec 2026, through his portfolio manager:
-1a 2c 3a 4a 5a 6a 7a 8a 9a. He took every recommendation except AG2, where he
-chose an Amp Box over a separate server. AG2 (c) was held until a test Box
-showed it could run the hub. **That test passed on 18 Dec 2026** on the b1.tiny
-Box `mellens/reservoir-test` (see
+Accepted (2026-12-18), not built. The owner named the phase Reservoir and
+answered its nine questions (AG1 to AG9) on 18 Dec 2026, through his portfolio
+manager: 1a 2c 3a 4a 5a 6a 7a 8a 9a. He took every recommendation except AG2,
+where he chose an Amp Box over a separate server. AG2 (c) was held until a test
+Box showed it could run the hub. **That test passed on 18 Dec 2026** on the
+b1.tiny Box `<owner>/reservoir-test` (see
 [Running the hub on a Box](#running-the-hub-on-a-box)), except device sign-in,
-which is checked when the real hub is deployed (Mark, RT1 (b)). Whether the Box
-runs all the time is decided once the hub is built and the workspace has more
-credits (RT3 (a)).
+which is checked when the real hub is deployed (the owner, RT1 (b)). Whether the
+Box runs all the time is decided once the hub is built and the workspace has
+more credits (RT3 (a)).
 
-On 11 Dec Mark also decided that Reservoir doesn't use agent-exchange in either
-direction.
+On 11 Dec the owner also decided that Reservoir doesn't use agent-exchange in
+either direction.
 
 **Amended by [ADR-0038](0038-reservoir-hub-cache-and-queue.md) on 23 Dec 2026.**
-Mark reversed the 11 Dec ruling: the hub also runs agent-exchange's work queue,
-as a separate piece beside the request cache. So the hub as a whole is no longer
-read only, though requests on it still are, as AG6 says.
+The owner reversed the 11 Dec ruling: the hub also runs agent-exchange's work
+queue, as a separate piece beside the request cache. So the hub as a whole is no
+longer read only, though requests on it still are, as AG6 says.
 
 The plan this records is the "Capture Reservoir plan" artifact in the Amp thread
 that drafted it (T-01a26364-f3ae-7769-b389-02b0528881fb).
@@ -27,8 +27,8 @@ that drafted it (T-01a26364-f3ae-7769-b389-02b0528881fb).
 ## Context
 
 Each machine that runs Capture has its own record: its own people list, its own
-requests and its own numbering. Mark's live record is on his desk
-([ADR-003](ADR-003-capture-swamp-extension.md), note of 9 Nov). Mark wants
+requests and its own numbering. The owner's live record is on his desk
+([ADR-003](ADR-003-capture-swamp-extension.md), note of 9 Nov). The owner wants
 several machines, his own and other teams', each to run Capture, with their
 requests in one combined list on a swamp serve somewhere.
 
@@ -49,15 +49,15 @@ swamp namespaces needs the least new code, but namespaces have no access
 control, so every machine's drafts would be readable by all, and the hub would
 read stored data. Dropping files in a shared bucket needs bucket credentials on
 every machine and a second way to prove which machine wrote what. agent-exchange
-was considered because Mark asked whether its Git handoffs could carry messages
-both ways. A handoff fits a one-off step better than a list that changes often,
-and the exchange has no remote, no signed commits and no access control within
-the repository. Swamp serve already gives each machine and person a login it can
-check.
+was considered because the owner asked whether its Git handoffs could carry
+messages both ways. A handoff fits a one-off step better than a list that
+changes often, and the exchange has no remote, no signed commits and no access
+control within the repository. Swamp serve already gives each machine and person
+a login it can check.
 
 ## Decision
 
-| Question | About                            | Mark's answer                                                                   |
+| Question | About                            | The owner's answer                                                              |
 | -------- | -------------------------------- | ------------------------------------------------------------------------------- |
 | AG1      | Where the record lives           | (a) Each machine keeps its own; the hub holds a read-only copy                  |
 | AG2      | Where the hub's swamp serve runs | (c) An Amp Box, subject to a test Box                                           |
@@ -153,10 +153,10 @@ token mode with server tokens for two machines:
   "Off-loopback binding requires TLS — provide --cert-file and --key-file, or
   bind to 127.0.0.1".
 
-Then on the b1.tiny Box `mellens/reservoir-test`, started for two hours, with
+Then on the b1.tiny Box `<owner>/reservoir-test`, started for two hours, with
 the throwaway hub on branch `puck/reservoir-box-test` (commit 94877d9). serve
 ran in OAuth mode with swamp-club sign-in, a puddleworks collective key with
-`serve:*` and `oauth:manage` as a deployment secret, and `mellens` as admin:
+`serve:*` and `oauth:manage` as a deployment secret, and `<owner>` as admin:
 
 - **The Box reaches serve on loopback.** serve listened on 127.0.0.1 at `$PORT`
   with `--trust-proxy --trusted-hosts <host>`, and onamp.dev provided HTTPS and
@@ -204,7 +204,7 @@ credits.
   machine to act on it.
 - The hub is a public address on the internet, kept safe only by swamp serve's
   sign-in and grants. A Box costs $18 (`b1.tiny`) or $30 (`b1.small`) per 30
-  days, from Mark's included orb hours first.
+  days, from the owner's included orb hours first.
 - Every machine needs a server token kept safe, and a timer set up outside swamp
   where it has no serve.
 - The hub trusts each machine's account of who did what, because `as` is a claim

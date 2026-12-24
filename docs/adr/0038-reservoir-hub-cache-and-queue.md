@@ -2,8 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-23), partly built. Mark answered three questions on 23 Dec
-2026, in his Puck thread (T-01a2a24b-f0a9-7684-808b-7cd991c77ed8), one at a
+Accepted (2026-12-23), partly built. The owner answered three questions on 23
+Dec 2026, in his Puck thread (T-01a2a24b-f0a9-7684-808b-7cd991c77ed8), one at a
 time:
 
 - HUB-SHAPE (a): one swamp hub runs two independent pieces, agent-exchange's
@@ -13,7 +13,7 @@ time:
   contract, and build a test version of the queue on a local swamp hub.
 
 This ADR amends [ADR-0034](0034-reservoir-one-list-from-many-machines.md) in two
-places. It reverses Mark's 11 Dec ruling that Reservoir doesn't use
+places. It reverses the owner's 11 Dec ruling that Reservoir doesn't use
 agent-exchange. And it changes what AG6 means for the hub as a whole: the hub no
 longer holds only a read-only copy, because the queue on it is written to.
 Requests on the hub stay read only, as AG6 says. Everything else in ADR-0034
@@ -24,14 +24,14 @@ What is built so far: Capture's read contracts `capture-request-list/v1` and
 first version of the queue is built in agent-exchange (its ADR-0002) and
 released in 2026.12.23.1, tested only against a local swamp serve in an orb. The
 Capture hub type, the sender, loop-exchange and the edge pieces are not built.
-Nothing runs on the Box, on Mark's Mac or anywhere that costs money until Mark
-says so.
+Nothing runs on the Box, on the owner's Mac or anywhere that costs money until
+the owner says so.
 
 ## Context
 
-Mark works with agents in two tools: Herdr on his Mac, and Amp, both on the Mac
-and in orbs. On 23 Dec he asked for the shared part to belong to neither: "While
-the endpoints can be amp and herdr specific the central stuff should be
+The owner works with agents in two tools: Herdr on his Mac, and Amp, both on the
+Mac and in orbs. On 23 Dec he asked for the shared part to belong to neither:
+"While the endpoints can be amp and herdr specific the central stuff should be
 independent. Use swamp".
 
 Three things stood in the way:
@@ -74,7 +74,7 @@ Everything specific to one tool lives at the edges, on the machines:
 | Edge piece         | Runs on                | What it does                                                                                                                     |
 | ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | loop-exchange      | A machine with Capture | Opens a job when a request is agreed, and records the build result in Capture once the job's holder closes it. Capture's wiring. |
-| herdr-agent        | Mark's Mac             | Claims a job, starts a Herdr agent on it, and reports whether the agent is alive or stuck.                                       |
+| herdr-agent        | The owner's Mac        | Claims a job, starts a Herdr agent on it, and reports whether the agent is alive or stuck.                                       |
 | amp-thread-control | The Mac or an orb      | The same for Amp threads (already published as 2026.12.22.8).                                                                    |
 | Capture's sender   | Each Capture machine   | Sends changed requests to the cache (ADR-0034).                                                                                  |
 
@@ -135,7 +135,7 @@ agents holds the job.
   Git behavior, its recipes and `handAndStartLead` until loop-exchange and
   herdr-agent take them over, as the 5 Dec split plan orders. The queue is a new
   type in the same package, so the Mac desk stays on its pinned version until
-  Mark approves an update. Nightwire's Exchange panel and Factory's
+  the owner approves an update. Nightwire's Exchange panel and Factory's
   `/factory-build` still read the Git layout.
 - **The request cache stays read only.** People still act on a request on its
   own machine. ADR-0034's next phase, where the hub queues a Capture step for a
@@ -195,14 +195,14 @@ sender, not with this version of the contract.
   thread's link as the claim's `worker` label. It is created when the hub is
   deployed.
 - **The queue's spec (QSPEC (a), 24 Dec 2026).** The queue needs its own spec
-  version; Mark's HUB-SHAPE (a) answer is not its agreement. He first chose (b)
-  on 23 Dec, then reopened it. Version 2 of request 44e19b0f, adding the queue,
-  is drafted in agent-exchange and is proposed on the Mac's Capture Desk for
-  Mark to agree from 26 Dec. agent-exchange's ADR-0002 records it.
+  version; the owner's HUB-SHAPE (a) answer is not its agreement. He first chose
+  (b) on 23 Dec, then reopened it. Version 2 of request 44e19b0f, adding the
+  queue, is drafted in agent-exchange and is proposed on the Mac's Capture Desk
+  for the owner to agree from 26 Dec. agent-exchange's ADR-0002 records it.
 
 ## Not decided yet
 
-These wait for Mark, and are asked in the hub build's report:
+These wait for the owner, and are asked in the hub build's report:
 
 - When the Git exchange retires, and whether Nightwire's Exchange panel and
   Factory's `/factory-build` move to the queue first.

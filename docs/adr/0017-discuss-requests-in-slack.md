@@ -11,7 +11,7 @@ decided later, in [ADR-0024](0024-slack-parity.md).
 ## Context
 
 **Rationale not recorded.** The records say what was built and how it is kept
-safe, but not why Slack was chosen as a place to discuss requests. Mark's
+safe, but not why Slack was chosen as a place to discuss requests. The owner's
 portfolio registry gives Capture's outcome as "Raise, discuss, spec and agree
 build requests in Slack and the Capture app, with stand-in agents", which states
 the aim without a reason.
@@ -56,6 +56,6 @@ more than outcome owners".
   say.
 - PR #50 was checked against a stand-in for Slack, not real Slack.
 
-## Question for Mark
+## Question for the owner
 
 Why Slack? The reason for adding a Slack app isn't recorded.

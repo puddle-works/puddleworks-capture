@@ -599,7 +599,11 @@ swamp behavior run capture record_build_result --input as=bea@example.com \
 `result` is a file path, relative to the repository or in full, an https URL,
 JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
-version's, so a build of something else is refused.
+version's, so a build of something else is refused. Each build needs a published
+version label of its own, trimmed of spaces: a label already used on the
+request, such as one a router test or acceptance test tried, is refused unless
+it is the same build again, perhaps built later. So a revised spec's build can't
+borrow the label the version before was tested under.
 
 An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
 follows up to 5 redirects itself and refuses one that leaves https before asking
@@ -844,7 +848,12 @@ recipe passes what it captures unchanged, so the status can't be a captured
 word. They need what the recipe above needs: the requester in
 `puddlerouter.yaml`, a `capture` behavior, and `list_requests` under `reads` to
 answer without asking first. Like it, they only read: `list_requests` rewrites
-nothing but its own stored list (`requests-mine-<status>`).
+nothing but its own stored list (`requests-mine-<status>`). Each recipe answers
+from its own `list_requests` run, without `changedSince`, so a filtered run
+never changes its answer. A `list_requests` run with `changedSince` does save
+its list under that same stored name, so anything that reads the stored list
+afterwards gets the filtered one. A later version will name filtered lists
+apart.
 
 ### Capture asks Search about every new request
 
@@ -1236,15 +1245,19 @@ Each match has its `number`, `title`, `status`, `score` (0.5 to 1) and
 `askedBy`: 1 for whoever raised it, plus its added requesters and the repeats
 closed into it. Closing a repeat loses nobody: the requesters added to it count
 on the request it repeats, and the page names them there, each source once. A
-repeat of a repeat counts on the request at the end of the chain. A builder
-searches every request, drafts included; anyone else only the ones they can
-read.
+repeat of a repeat counts on the request at the end of the chain. The output
+also says when the search ran (`searchedAt`) and who searched (`searchedBy`). A
+builder searches every request, drafts included, so a builder sees the number,
+title, status and score of a draft they aren't on, as they may already close any
+draft as a duplicate; anyone else only the ones they can read.
 
 `add_requester` records that someone else asked for what a request asks for.
 They need not be in the people list, as a tool often names a team. The outcome
 owner or any builder can, on any request but a duplicate. The same `sourceRef`,
-or the same email, again changes nothing, so a tool can retry safely. The page
-counts them in "asked N times" and names them:
+or the same email, again changes nothing, even once the request has been closed
+as a duplicate, so a tool can retry safely; the run then says it already had
+that requester. A request keeps at most 200 requesters. The page counts them in
+"asked N times" and names them, and `get_request`'s view lists them:
 
 ```bash
 swamp behavior run capture add_requester --input id=9 --input name="Payments team" \
@@ -1252,7 +1265,17 @@ swamp behavior run capture add_requester --input id=9 --input name="Payments tea
   --input note="We grep for keys by hand before each release" --input as=bea@example.com
 ```
 
-Adding a requester never changes the request's status, owner or spec.
+If a match was wrong, `remove_requester` takes the requester away again by the
+`sourceRef` it was added with, so they stop counting. The same people can, on
+any request:
+
+```bash
+swamp behavior run capture remove_requester --input id=9 \
+  --input sourceRef=harvester:secrets-in-history --input as=bea@example.com
+```
+
+Adding or removing a requester never changes the request's status, owner or
+spec.
 
 ### Quick Agree: an agent takes your steps within limits you set
 
@@ -1276,7 +1299,9 @@ swamp behavior edit capture # set quickAgreeMaxRisk: medium
 - `quickAgreePerWeek`: the most it may agree in any 7 days, 100 unless set.
 - `quickAgreePauseAt`: it stops agreeing while this many agreed requests or more
   are waiting to be built, 50 unless set, and starts again once fewer are.
-- It agrees only a version a reviewer passed (ready or minor revision).
+- It agrees only a version a reviewer passed (ready or minor revision) after the
+  version was proposed. Its own verdict never counts, even if you invite it as a
+  reviewer.
 
 The agent takes a step with `act_for`, naming the rule it followed:
 
@@ -1288,8 +1313,10 @@ swamp behavior run capture act_for --input id=42 --input step=agree \
 To check its work, read the history: each of its steps names the agent and the
 rule. To undo one, revise an agreed spec back to discussion as usual, or
 `reopen` a request it withdrew or closed as a duplicate, which puts it back at
-the step it was at. You or the agent can reopen; a request a person closed stays
-closed.
+the step it was at. You or the agent can reopen, even when the agent isn't on
+the request, but the agent only while it still acts for you; a request a person
+closed stays closed. The agent can't see requests of people it doesn't act for:
+`act_for` on one answers that there is no such request.
 
 To stop it, set `quickAgreeMaxRisk=off`, or take its `actsFor` away with
 `update_person --input actsFor=`.
@@ -1302,16 +1329,19 @@ Capture checks each step it takes. Each week it:
 
 1. **Clears drafts by rule.** It withdraws a one-off command ("Recipe wanted: cd
    …"), a draft for an extension that is already published, and a draft nobody
-   else asked for that nobody has touched in 60 days. It closes a repeat of
-   another request as a duplicate, which counts the repeat as one more person
-   asking on the request that stays. Two titles count as a repeat when they
-   score 0.8 or more on the same word match `find_similar` uses.
+   has touched in 60 days that no repeat was closed into. It closes a repeat of
+   another request you can read as a duplicate, which counts the repeat as one
+   more person asking on the request that stays. Two titles count as a repeat
+   when they score 0.8 or more on the same word match `find_similar` uses. It
+   never clears a draft that someone was added as asking for; you decide those.
+   One run clears at most 50 drafts (`maxClears`).
 2. **Ranks the rest** by how many asked (the sessions Dredge saw it in, plus
-   added requesters and repeats closed into it), then Dredge's score, then
-   oldest first.
+   added requesters and repeats, counted as `find_similar` counts them), then
+   Dredge's score, then oldest first.
 3. **Writes you one message** (`triage-latest`): the top 20 drafts, one line
    each with the agent's suggestion, for you to answer (a) submit, (b) withdraw
-   or (c) leave; then every step it took, with 5 marked "Please check".
+   or (c) leave; then every step it took, with 5 marked "Please check", and
+   apart from them any step Capture refused, with why.
 
 It doesn't agree anything; agreeing stays with `act_for` and its limits.
 
@@ -1537,7 +1567,7 @@ publish audit reads the app's `bun.lock`
 push refuses an app with no build:
 
 ```bash
-(cd extensions/apps/capture && bun install && swamp app build)  # writes dist/ and .swamp-platform/, which git ignores
+(cd extensions/apps/capture && bun install --ignore-scripts && swamp app build)  # writes dist/ and .swamp-platform/, which git ignores
 deno check extensions/apps/capture/src/  # typecheck, the shared page code included
 ```
 
@@ -1547,17 +1577,21 @@ run with the rest under `deno test`.
 
 CI does all of this on every pull request, in its `swamp` job. swamp needs a
 swamp-club account in CI, so the job runs only when the repository has the
-secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`. Without them, as on a fork's
-pull request, it passes with a warning that nothing was checked. It installs the
-swamp version `.swamp.yaml` names from swamp's GitHub release, checked against
-that release's checksums (`.github/scripts/install-swamp.sh`, which works on
-your machine too). Then it builds and typechecks the app, runs the app tests
-against the real build, checks every workflow against the requests behavior's
-methods (`swamp workflow validate`, with a behavior named `capture` made for
-it), and runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The
-dry run fails on anything that would stop a publish except a version already
-published, as the version changes only in a release. It lists its warnings
-without failing; they are accepted when publishing.
+secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`, and only the steps that run
+swamp get them. GitHub's token goes only to the step that installs swamp. The
+app's packages are installed with `--ignore-scripts`, so no package's own
+install script runs. Without the swamp secrets, as on a fork's pull request, it
+passes with a warning that nothing was checked. It installs the swamp version
+`.swamp.yaml` names from swamp's GitHub release, checked against that release's
+checksums (`.github/scripts/install-swamp.sh`, which works on your machine too).
+Then it builds and typechecks the app, runs the app tests against the real
+build, checks every workflow against the requests behavior's methods
+(`swamp workflow validate`, with a behavior named `capture` made for it), and
+runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The dry run
+fails on anything that would stop a publish except a version already published,
+as the version changes only in a release. It prints the content hash, each
+registry check and each warning not yet accepted, without failing on the
+warnings; they are accepted when publishing.
 
 To try the extension from this checkout without publishing, in another swamp
 repository: `swamp extension source add <path to this checkout>`.

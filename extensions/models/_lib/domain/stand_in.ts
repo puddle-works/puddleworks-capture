@@ -282,16 +282,24 @@ export function repeatsOf(request: Request, all: Request[]): Request[] {
 
 /**
  * Everyone added as asking for `request`, with those added to the repeats
- * closed into it, so closing a repeat loses nobody. Each sourceRef counts once.
+ * closed into it, so closing a repeat loses nobody. Each person counts once,
+ * matched by sourceRef or by email, as add_requester matches them.
  */
 export function gatheredRequesters(
   request: Request,
   all: Request[],
 ): Requester[] {
-  const seen = new Set<string>();
+  const refs = new Set<string>();
+  const emails = new Set<string>();
   return [request, ...repeatsOf(request, all)]
     .flatMap((r) => r.requesters ?? [])
-    .filter((q) => !seen.has(q.sourceRef) && seen.add(q.sourceRef));
+    .filter((q) => {
+      const email = q.email?.toLowerCase();
+      if (refs.has(q.sourceRef) || (email && emails.has(email))) return false;
+      refs.add(q.sourceRef);
+      if (email) emails.add(email);
+      return true;
+    });
 }
 
 /** A request that may already ask for some text, and how closely. */

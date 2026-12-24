@@ -376,9 +376,10 @@ export function recordBuildResult(
   ) {
     return request;
   }
-  // An app spec is released on the owner's test of a version label, as a
-  // delivery is, so a build can't reuse a label tested for something else.
-  if (specKind(agreed.content) === "app" && result.published) {
+  // A spec is released on a test of a version label: the owner's acceptance
+  // test for an app, as for a delivery, or the router test for a recipe. So
+  // a build can't reuse a label used or tested for something else (#145).
+  if (result.published) {
     const mine = withoutBuiltAt(result);
     refuseUsedLabel(
       request,
@@ -421,7 +422,9 @@ function refuseUsedLabel(
     (request.acceptanceTests ?? []).some((t) =>
       t.version === version && !request.buildResults.some(isThis)
     ) ||
-    (request.routerTests ?? []).some((t) => t.version === version);
+    (request.routerTests ?? []).some((t) =>
+      t.version === version && !request.buildResults.some(isThis)
+    );
   if (used) {
     throw new DomainError(
       "invalid_input",

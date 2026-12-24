@@ -2,13 +2,13 @@
 
 ## Status
 
-Accepted (2026-12-01). Mark approved S1–S8 (a) of the proposal "Search as its
-own component". Supersedes [ADR-0022](0022-search-every-request.md).
+Accepted (2026-12-01). The owner approved S1–S8 (a) of the proposal "Search as
+its own component". Supersedes [ADR-0022](0022-search-every-request.md).
 
 ## Context
 
 ADR-0022 moved the router's registry search into Capture, so every new request
-came with candidate extensions. Mark then asked for search to come out of
+came with candidate extensions. The owner then asked for search to come out of
 Capture into its own component, with the two talking to each other. Harvester
 also worked out each extension's adoption barriers, so "what already exists" was
 worked out in three places. ADR-001 says the apps share no code, don't read each
