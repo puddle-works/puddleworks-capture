@@ -21,10 +21,11 @@ stands.
 
 What is built so far: Capture's read contracts `capture-request-list/v1` and
 `capture-request/v1` (CX6 in [ADR-0027](0027-one-capture-teams-grow-into.md)). A
-first version of the queue is built in agent-exchange (its ADR-0002), not yet
-released, and tested only against a local swamp serve in an orb. The Capture hub
-type, the sender, loop-exchange and the edge pieces are not built. Nothing runs
-on the Box, on Mark's Mac or anywhere that costs money until Mark says so.
+first version of the queue is built in agent-exchange (its ADR-0002) and
+released in 2026.12.23.1, tested only against a local swamp serve in an orb. The
+Capture hub type, the sender, loop-exchange and the edge pieces are not built.
+Nothing runs on the Box, on Mark's Mac or anywhere that costs money until Mark
+says so.
 
 ## Context
 
@@ -193,9 +194,11 @@ sender, not with this version of the contract.
   share one hub login, `user:amp`, kept as an Amp workspace secret, with each
   thread's link as the claim's `worker` label. It is created when the hub is
   deployed.
-- **The queue's agreement (QSPEC (b), 23 Dec 2026).** Mark's HUB-SHAPE (a)
-  answer is the agreement for the queue in agent-exchange; no Capture request is
-  revised for it. agent-exchange's ADR-0002 records it.
+- **The queue's spec (QSPEC (a), 24 Dec 2026).** The queue needs its own spec
+  version; Mark's HUB-SHAPE (a) answer is not its agreement. He first chose (b)
+  on 23 Dec, then reopened it. Version 2 of request 44e19b0f, adding the queue,
+  is drafted in agent-exchange and is proposed on the Mac's Capture Desk for
+  Mark to agree from 26 Dec. agent-exchange's ADR-0002 records it.
 
 ## Not decided yet
 
