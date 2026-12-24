@@ -1573,7 +1573,9 @@ deno check extensions/apps/capture/src/  # typecheck, the shared page code inclu
 
 Build first: the type check reads swamp's app SDK, which `swamp app build`
 writes into `.swamp-platform/`. The app's tests are in `tests/app_test.ts` and
-run with the rest under `deno test`.
+run with the rest under `deno test`. Until the app is built, the check of the
+built app shows as ignored; once `dist/` is there, a missing or unreadable
+`dist/assets` fails it.
 
 CI does all of this on every pull request, in its `swamp` job. swamp needs a
 swamp-club account in CI, so the job runs only when the repository has the

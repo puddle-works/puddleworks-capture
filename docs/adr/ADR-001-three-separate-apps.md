@@ -3,8 +3,8 @@
 ## Status: Accepted
 
 **Note, 2026-11-04:** the packages in the table below now publish under
-`@puddleworks/` (`@puddleworks/puddleworks-factory`, and so on), not `@mesgme/`.
-The decision and rules are unchanged.
+`@puddleworks/` (`@puddleworks/puddleworks-factory`, and so on), not
+`@<owner>/`. The decision and rules are unchanged.
 
 **Note, 2026-11-09:** the table's contracts now match what the apps exchange.
 Capture puts out an `outcome-spec/v1`, which Factory prefills into a starter
@@ -16,7 +16,7 @@ Recorded identically in `puddleworks-capture`, `puddleworks-factory` and
 
 ## Context
 
-Puddleworks did three jobs in one swamp extension, `@mesgme/puddleworks`:
+Puddleworks did three jobs in one swamp extension, `@<owner>/puddleworks`:
 capturing what someone wants, building a swamp extension from it, and putting
 that extension in front of people. The jobs were coupled through shared imports,
 workflow steps that read another job's swamp data, and instance names derived
@@ -32,11 +32,11 @@ manifest, so no single job can be swapped out.
 Three separate swamp applications, each in its own repository with its own
 manifest, models, workflows, releases and CI:
 
-| Repository                 | Package                            | Job                                                                                | Takes in                                                                          | Puts out                                      |
-| -------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------- |
-| `puddleworks-capture`      | `@mesgme/puddleworks-capture`      | Capture requirements: take a request, discuss it, agree the outcome                | a request, and a `build-result/v1` to record against it                           | an `outcome-spec/v1` file                     |
-| `puddleworks-factory`      | `@mesgme/puddleworks-factory`      | Build, test and validate a swamp extension from a spec that can come from anywhere | `app-spec/v1` (path, URL or inline), or an `outcome-spec/v1` it prefills into one | the extension's files and a `build-result/v1` |
-| `puddleworks-distribution` | `@mesgme/puddleworks-distribution` | Deploy any swamp extension, whoever built it                                       | an extension name and version, plus an optional `app-definition/v1`               | a running app on swamp serve or locally       |
+| Repository                 | Package                             | Job                                                                                | Takes in                                                                          | Puts out                                      |
+| -------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------- |
+| `puddleworks-capture`      | `@<owner>/puddleworks-capture`      | Capture requirements: take a request, discuss it, agree the outcome                | a request, and a `build-result/v1` to record against it                           | an `outcome-spec/v1` file                     |
+| `puddleworks-factory`      | `@<owner>/puddleworks-factory`      | Build, test and validate a swamp extension from a spec that can come from anywhere | `app-spec/v1` (path, URL or inline), or an `outcome-spec/v1` it prefills into one | the extension's files and a `build-result/v1` |
+| `puddleworks-distribution` | `@<owner>/puddleworks-distribution` | Deploy any swamp extension, whoever built it                                       | an extension name and version, plus an optional `app-definition/v1`               | a running app on swamp serve or locally       |
 
 Rules:
 

@@ -172,7 +172,7 @@ puddleworks-capture/
 `packages/domain` → `service_layer` → `adapters`/`routes` follows the
 ports-and-adapters layering the global instructions ask for. A test (like
 today's `standalone_test.ts`) fails the build if anything imports swamp, reads
-`.swamp`, or names `@mesgme/`/`vault.get`.
+`.swamp`, or names `@<owner>/`/`vault.get`.
 
 ---
 

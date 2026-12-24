@@ -41,7 +41,7 @@
     {
       "id": "published-surface-hygiene",
       "verdict": "pass",
-      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). The README's new section shows only placeholders — T-…@2026-12-06T09:00:00Z, dredge, made-up counts (README.md:818-862) — and its record_usage examples match the method's arguments. The manifest's record_usage description likewise (capture.ts:1245). ADR-0028 quotes an aggregate from Mark's own day and no identifier, and docs/ don't ship: the archive's resolved additionalFiles are README.md, docs/slack/capture-app-manifest.yaml and LICENSE only. NOTE: ADR-0028 still carries Status Proposed while the feature ships; Mark flips it on acceptance, as ADR-0027's acceptance on main this week shows the flow."
+      "note": "Release r1, 2026.12.06.2, reviewed at 8db2402f88f743bb641d17f163345b4a1dc16976 (diff 93f5a99..8db2402). The README's new section shows only placeholders — T-…@2026-12-06T09:00:00Z, dredge, made-up counts (README.md:818-862) — and its record_usage examples match the method's arguments. The manifest's record_usage description likewise (capture.ts:1245). ADR-0028 quotes an aggregate from the owner's own day and no identifier, and docs/ don't ship: the archive's resolved additionalFiles are README.md, docs/slack/capture-app-manifest.yaml and LICENSE only. NOTE: ADR-0028 still carries Status Proposed while the feature ships; the owner flips it on acceptance, as ADR-0027's acceptance on main this week shows the flow."
     },
     {
       "id": "schema-strictness",
