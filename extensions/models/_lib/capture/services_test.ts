@@ -1,7 +1,11 @@
 // The use cases against an in-memory store: who may do what, by email, and
 // what each one saves.
 import { describe, expect, it } from "../domain/test_bdd.ts";
-import { DomainError, specHashInput } from "../domain/index.ts";
+import {
+  DomainError,
+  type QuickAgreeLimits,
+  specHashInput,
+} from "../domain/index.ts";
 import { goodSpec, releasingResult } from "../domain/test_fixtures.ts";
 import { MemoryStore } from "./memory_store.ts";
 import { createServices, sha256 } from "./services.ts";
@@ -684,6 +688,23 @@ describe("import", () => {
     });
   });
 
+  it("carries whom an agent acts for across (#155)", async () => {
+    const { services } = await setup();
+    await services.addPerson({
+      email: "qa@example.com",
+      name: "QA",
+      builder: false,
+      actsFor: OLIVE,
+    });
+    const exported = await services.exportSnapshot();
+    const { store: there, services: other } = await setup();
+    await other.importSnapshot(exported);
+    expect(
+      (await there.allPeople()).find((p) => p.email === "qa@example.com")
+        ?.actsFor,
+    ).toBe(OLIVE);
+  });
+
   it("carries swamp logins across, each still one person's", async () => {
     const { services } = await setup();
     await services.updatePerson({ email: OLIVE, principal: "user:alice" });
@@ -1130,7 +1151,7 @@ describe("Quick Agree through the services", () => {
     await services.create(CAL, draft);
     await expect.rejects(
       services.onBehalf("qa@example.com", "#2", "submit", "x"),
-      expect.objectContaining({ code: "not_allowed" }),
+      expect.objectContaining({ code: "not_found" }),
     );
   });
 
@@ -1248,18 +1269,147 @@ describe("Quick Agree through the services", () => {
     );
   });
 
-  it("refuses to agree while Quick Agree is off", async () => {
-    const { services } = await setup();
+  /** Services with Quick Agree's limits, a clock to move, and QA acting for Olive. */
+  async function agreeing(limits?: QuickAgreeLimits) {
+    const store = new MemoryStore();
+    let n = 0;
+    const clock = { now: "2026-10-22T09:00:00.000Z" };
+    const services = createServices({
+      store,
+      clock: () => clock.now,
+      newId: () => `id-${++n}`,
+      appUrl: "http://127.0.0.1:3002",
+      quickAgree: limits,
+    });
+    await services.addPerson({ email: OLIVE, name: "Olive", builder: false });
+    await services.addPerson({ email: BEA, name: "Bea", builder: true });
+    await services.addPerson({ email: CAL, name: "Cal", builder: false });
     await services.addPerson({
       email: "qa@example.com",
       name: "QA",
       builder: false,
       actsFor: OLIVE,
     });
-    await services.create(OLIVE, draft);
+    /** A low-risk request up for agreement, submitted by QA, that Cal reviewed. */
+    const ready = async (review = true) => {
+      const { stored } = await services.create(OLIVE, draft);
+      const id = stored.request.id;
+      await services.onBehalf("qa@example.com", id, "submit", "strong");
+      await services.join(BEA, id);
+      await services.editSpecification(BEA, id, {
+        content: {
+          ...goodSpec,
+          risk: "low",
+          complexity: "small",
+          effects: { kind: "read" as const, changes: [] },
+        },
+        basedOnMessageIds: [],
+      }, null);
+      await services.propose(BEA, id);
+      if (review) {
+        await services.invite(OLIVE, id, { email: CAL, role: "reviewer" });
+        await services.recordReview(CAL, id, {
+          verdict: "ready",
+          summary: "",
+          findings: [],
+        }, 1);
+      }
+      return id;
+    };
+    return { services, clock, ready };
+  }
+
+  it("refuses to agree while Quick Agree is off, even a reviewed request (#155)", async () => {
+    const { services, ready } = await agreeing();
+    const id = await ready();
     await expect.rejects(
-      services.onBehalf("qa@example.com", "#1", "agree", "x"),
-      expect.objectContaining({ code: "invalid_state" }),
+      services.onBehalf("qa@example.com", id, "agree", "x"),
+      expect.objectContaining({
+        code: "not_allowed",
+        message: expect.stringContaining("Quick Agree is off"),
+      }),
+    );
+  });
+
+  it("counts its own agreements of the last 7 days, and the agreed requests waiting (#155)", async () => {
+    const { services, clock, ready } = await agreeing({
+      maxRisk: "low",
+      perWeek: 1,
+      pauseAt: 3,
+    });
+    const first = await ready();
+    expect(
+      (await services.onBehalf("qa@example.com", first, "agree", "x")).stored
+        .request.status,
+    ).toBe("agreed");
+    // Eight days on, that agreement no longer counts, nor does the owner's own.
+    clock.now = "2026-10-30T09:00:00.000Z";
+    await services.agree(OLIVE, await ready(), 1);
+    const third = await ready();
+    expect(
+      (await services.onBehalf("qa@example.com", third, "agree", "x")).stored
+        .request.status,
+    ).toBe("agreed");
+    const fourth = await ready();
+    const stopped = await services.onBehalf(
+      "qa@example.com",
+      fourth,
+      "agree",
+      "x",
+    ).catch((e) => e);
+    expect(stopped.message).toMatch(
+      /agreed 1 in the last 7 days.*paused: 3 agreed/,
+    );
+  });
+
+  it("refuses a verdict the agent recorded itself as the reviewer (#155)", async () => {
+    const { services, ready } = await agreeing({
+      maxRisk: "low",
+      perWeek: 5,
+      pauseAt: 5,
+    });
+    const id = await ready(false);
+    await services.invite(OLIVE, id, {
+      email: "qa@example.com",
+      role: "reviewer",
+    });
+    await services.recordReview("qa@example.com", id, {
+      verdict: "ready",
+      summary: "",
+      findings: [],
+    }, 1);
+    await expect.rejects(
+      services.onBehalf("qa@example.com", id, "agree", "x"),
+      expect.objectContaining({
+        message: expect.stringContaining("No reviewer has passed"),
+      }),
+    );
+  });
+
+  it("answers a request it doesn't act for as missing, and reopens its own withdrawal (#155)", async () => {
+    const { services } = await agreeing();
+    const mine = (await services.create(OLIVE, draft)).stored.request.id;
+    await services.create(CAL, draft);
+    const missing = await services.onBehalf(
+      "qa@example.com",
+      "#9",
+      "submit",
+      "x",
+    )
+      .catch((e) => e);
+    const cals = await services.onBehalf("qa@example.com", "#2", "submit", "x")
+      .catch((e) => e);
+    expect(cals.code).toBe("not_found");
+    expect([cals.code, cals.message])
+      .toEqual([missing.code, missing.message.replace("#9", "#2")]);
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    expect((await services.reopen("qa@example.com", mine)).request.status)
+      .toBe("draft");
+    // Someone else who can't read it still finds nothing.
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    await expect.rejects(
+      services.reopen(CAL, mine),
+      expect.objectContaining({ code: "not_found" }),
     );
   });
 });

@@ -1276,7 +1276,9 @@ swamp behavior edit capture # set quickAgreeMaxRisk: medium
 - `quickAgreePerWeek`: the most it may agree in any 7 days, 100 unless set.
 - `quickAgreePauseAt`: it stops agreeing while this many agreed requests or more
   are waiting to be built, 50 unless set, and starts again once fewer are.
-- It agrees only a version a reviewer passed (ready or minor revision).
+- It agrees only a version a reviewer passed (ready or minor revision) after the
+  version was proposed. Its own verdict never counts, even if you invite it as a
+  reviewer.
 
 The agent takes a step with `act_for`, naming the rule it followed:
 
@@ -1288,8 +1290,10 @@ swamp behavior run capture act_for --input id=42 --input step=agree \
 To check its work, read the history: each of its steps names the agent and the
 rule. To undo one, revise an agreed spec back to discussion as usual, or
 `reopen` a request it withdrew or closed as a duplicate, which puts it back at
-the step it was at. You or the agent can reopen; a request a person closed stays
-closed.
+the step it was at. You or the agent can reopen, even when the agent isn't on
+the request; a request a person closed stays closed. The agent can't see
+requests of people it doesn't act for: `act_for` on one answers that there is no
+such request.
 
 To stop it, set `quickAgreeMaxRisk=off`, or take its `actsFor` away with
 `update_person --input actsFor=`.

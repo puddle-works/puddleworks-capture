@@ -91,11 +91,12 @@ const RISK_ORDER = { low: 1, medium: 2, high: 3 } as const;
 
 /**
  * Why Quick Agree may not agree this request now, or [] when it may: within
- * the limits, the spec says its risk, and a reviewer passed the version up
- * for agreement.
+ * the limits, the spec says its risk, and a reviewer other than `agent`
+ * passed the version after it was proposed.
  */
 export function quickAgreeProblems(
   request: Request,
+  agent: Person,
   limits: QuickAgreeLimits,
   { agreedThisWeek, waiting }: QuickAgreeCounts,
 ): string[] {
@@ -122,9 +123,16 @@ export function quickAgreeProblems(
       `The spec is ${risk} risk; Quick Agree agrees up to ${limits.maxRisk}.`,
     );
   }
-  // recordReview posts its verdict as a decision in these words.
+  // recordReview posts its verdict as a decision in these words. Only a
+  // reviewer other than the agent counts, and only once the version was up
+  // for agreement, so neither the agent nor an early message can pass it.
+  const proposedAt =
+    request.transitions.findLast((t) => t.action === "propose")?.at ??
+      spec?.updatedAt ?? "";
   const passed = spec && request.messages.some((m) =>
     m.kind === "decision" &&
+    m.authorId !== agent.userId &&
+    m.createdAt >= proposedAt &&
     roleOf(request, m.authorId) === "reviewer" &&
     (m.body.startsWith(`Review of version ${spec.version}: ready.`) ||
       m.body.startsWith(`Review of version ${spec.version}: minor revision.`))
@@ -150,7 +158,7 @@ export function quickAgree(
 ): Request {
   requireActsFor(request, agent, owner);
   if (request.status === "ready_for_agreement") {
-    const problems = quickAgreeProblems(request, limits, counts);
+    const problems = quickAgreeProblems(request, agent, limits, counts);
     if (problems.length > 0) {
       throw new DomainError("not_allowed", problems.join(" "));
     }

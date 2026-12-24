@@ -265,10 +265,6 @@ export function createServices(
     return { stored, standIn, at };
   }
 
-  /**
-   * A swamp serve login for `person`, checked: one person each, and never a
-   * stand-in, which acts only through its turn. "" means none.
-   */
   /** The email an agent may act for: someone else in the people list, not a stand-in. */
   async function checkActsFor(
     actsFor: string,
@@ -298,6 +294,10 @@ export function createServices(
     return forEmail;
   }
 
+  /**
+   * A swamp serve login for `person`, checked: one person each, and never a
+   * stand-in, which acts only through its turn. "" means none.
+   */
   async function checkPrincipal(principal: string, person: Person) {
     if (principal === "") return;
     if (person.standIn) {
@@ -730,17 +730,20 @@ export function createServices(
     ): Promise<{ stored: Stored; document: OutcomeSpecV1 | null }> {
       const agent = await actor(as);
       const stored = await find(id);
-      if (!stored || !agent.actsFor) {
+      const owner = stored && agent.actsFor &&
+        (await store.allPeople()).find((p) =>
+          p.userId === stored.request.outcomeOwnerId
+        );
+      // A request of someone it doesn't act for answers as missing, so the
+      // agent learns neither that it exists nor whose it is.
+      if (
+        !stored || !owner ||
+        (owner.email !== agent.actsFor && !canRead(stored.request, agent))
+      ) {
         throw new DomainError(
           "not_found",
           `There is no request ${id}, or it isn't shared with you.`,
         );
-      }
-      const owner = (await store.allPeople()).find((p) =>
-        p.userId === stored.request.outcomeOwnerId
-      );
-      if (!owner) {
-        throw new DomainError("not_found", "The request's owner has left.");
       }
       const at = clock();
       let next: Request;
@@ -853,9 +856,28 @@ export function createServices(
       return { plan, refused };
     },
 
-    /** Undoes a withdrawal Quick Agree made. */
-    reopen: (as: string, id: string) =>
-      mutate(as, id, (r, p, at) => reopen(r, p, at)),
+    /**
+     * Undoes a withdrawal Quick Agree made. The agent that withdrew a request may reopen it without being on it;
+     * reopen() decides, and anyone else who can't read it finds nothing.
+     */
+    async reopen(as: string, id: string): Promise<Stored> {
+      const person = await actor(as);
+      const stored = await find(id);
+      if (
+        !stored ||
+        !(canRead(stored.request, person) ||
+          stored.request.transitions.at(-1)?.by === person.userId)
+      ) {
+        throw new DomainError(
+          "not_found",
+          "There is no such request, or it isn't shared with you.",
+        );
+      }
+      const next = reopen(stored.request, person, clock());
+      const saved = { ...stored, request: next, version: stored.version + 1 };
+      await store.saveRequest(saved);
+      return saved;
+    },
 
     propose: (as: string, id: string) =>
       mutate(as, id, (r, p, at) => propose(r, p, at)),

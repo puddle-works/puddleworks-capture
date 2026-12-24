@@ -10,7 +10,15 @@ import {
   reopen,
   type Request,
 } from "./index.ts";
-import { draftRequest, owner, readyRequest, T2 } from "./test_fixtures.ts";
+import {
+  builder,
+  draftRequest,
+  owner,
+  readyRequest,
+  T0,
+  T1,
+  T2,
+} from "./test_fixtures.ts";
 
 const agent: Person = {
   userId: "u-agent",
@@ -100,6 +108,89 @@ describe("Quick Agree", () => {
     );
     expect(go(readyRequest())).toMatch(/doesn't say how risky/);
     expect(go(reviewed("low", "minor revision"))).toBe("");
+  });
+
+  it("counts only a verdict by someone else on the reviewers' list, posted after the version was proposed (#155)", () => {
+    const go = (r: Request) =>
+      refused(() =>
+        quickAgree(r, agent, owner, agreement, limits, counts, "x", T2)
+      );
+    const good = reviewed("low");
+    expect(go(good)).toBe("");
+    const verdict = good.messages.at(-1)!;
+    const rest = good.messages.slice(0, -1);
+    // (a) The agent, invited as a reviewer, records its own verdict.
+    const byAgent: Request = {
+      ...good,
+      participants: [...good.participants, {
+        userId: agent.userId,
+        name: agent.name,
+        email: agent.email,
+        role: "reviewer",
+        invitedBy: owner.userId,
+        joinedAt: T2,
+      }],
+      messages: [...rest, {
+        ...verdict,
+        authorId: agent.userId,
+        authorName: agent.name,
+      }],
+    };
+    expect(go(byAgent)).toMatch(/No reviewer has passed/);
+    // (b) Posted before version 1 was proposed (at T1).
+    const early: Request = {
+      ...good,
+      messages: [...rest, { ...verdict, createdAt: T0 }],
+    };
+    expect(go(early)).toMatch(/No reviewer has passed/);
+    // At the moment it was proposed counts.
+    expect(go({ ...good, messages: [...rest, { ...verdict, createdAt: T1 }] }))
+      .toBe("");
+    // Someone who isn't a reviewer, such as the builder.
+    const byBuilder: Request = {
+      ...good,
+      messages: [...rest, {
+        ...verdict,
+        authorId: builder.userId,
+        authorName: builder.name,
+      }],
+    };
+    expect(go(byBuilder)).toMatch(/No reviewer has passed/);
+    // A verdict on another version.
+    const other: Request = {
+      ...good,
+      messages: [...rest, {
+        ...verdict,
+        body: "Review of version 2: ready. Fine.",
+      }],
+    };
+    expect(go(other)).toMatch(/No reviewer has passed/);
+  });
+
+  it("refuses a stand-in agent, and an owner who doesn't own the request (#155)", () => {
+    expect(
+      refused(() =>
+        quickSubmit(
+          draftRequest(),
+          { ...agent, standIn: "requester" },
+          owner,
+          "x",
+          T2,
+        )
+      ),
+    ).toMatch(/stand-in agent/);
+    const notOwner = { ...builder, email: "b@example.com" };
+    expect(
+      refused(() =>
+        quickSubmit(
+          draftRequest(),
+          { ...agent, actsFor: notOwner.email },
+          notOwner,
+          "x",
+          T2,
+        )
+      ),
+    ).toMatch(/isn't the outcome owner/);
   });
 
   it("stops at the weekly limit, and pauses at 50 waiting but not at 49", () => {

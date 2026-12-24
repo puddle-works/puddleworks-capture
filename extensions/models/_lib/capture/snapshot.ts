@@ -15,6 +15,8 @@ const PersonSchema = z.object({
   email: z.string().min(1),
   isBuilder: z.boolean(),
   standIn: z.enum(STAND_IN_ROLES).optional(),
+  // Whom they take steps for with Quick Agree; most people act for nobody.
+  actsFor: z.string().min(1).optional(),
   // Their swamp serve login; snapshots before logins have none.
   principal: z.string().regex(PRINCIPAL_PATTERN).optional(),
 });

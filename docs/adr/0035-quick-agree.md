@@ -37,12 +37,20 @@ history. He set the limits as low or medium risk, at most 100 agreed a week
   `quickAgreeMaxRisk` (`off`, `low` or `medium`; `off` by default),
   `quickAgreePerWeek` (100) and `quickAgreePauseAt` (50). It also needs the spec
   to say its risk, and a reviewer's ready or minor revision verdict on the
-  version up for agreement. High risk is never agreed this way.
+  version up for agreement. High risk is never agreed this way. Only a verdict
+  by a reviewer other than the agent, posted once the version was proposed,
+  counts (#155): the agent can't pass its own work, even when invited as a
+  reviewer, and a verdict typed in before the version existed doesn't count.
 - **`reopen`** undoes a withdrawal Quick Agree made, or a duplicate closing the
   weekly triage made ([ADR-0036](0036-weekly-triage.md)), back to the step the
-  request was at. The owner or that agent can. A request a person closed stays
-  closed.
-- **The page** shows each such step as "<agent> for <owner>", with its note.
+  request was at. The owner or that agent can, even when the agent isn't on the
+  request. A request a person closed stays closed.
+- **An agent learns nothing about requests it doesn't act for.** `act_for` on a
+  request of someone else answers "no such request", the same as a request that
+  doesn't exist, unless the agent can read it anyway.
+- **`actsFor` travels in a snapshot**, so an exported desk keeps its agents.
+- **The page** shows each such step as "<agent> for <owner>", with its note,
+  naming the owner it acted for even after the request changed hands.
 
 ## Consequences
 
@@ -62,5 +70,10 @@ history. He set the limits as low or medium risk, at most 100 agreed a week
   it agrees, which is fine at today's few hundred requests
 - Agreeing for the owner skips the owner's own reading of the spec; the
   reviewer's verdict is what stands in for it
+- A verdict is still read from the words of a decision message, so a reviewer
+  who types "Review of version 2: ready." with `post_message` passes the version
+  as surely as with `record_review`. A reviewer is trusted with their verdict
+  either way; a field only `record_review` writes would make it stricter, at the
+  cost of a change to the stored messages
 - Which requests to clear, score and put on the Friday shortlist is the triage
   agent's job, outside Capture
