@@ -12,7 +12,9 @@ Capture puts out an `outcome-spec/v1`, which Factory prefills into a starter
 decision on build results). The decision and rules are unchanged.
 
 Recorded identically in `puddleworks-capture`, `puddleworks-factory` and
-`puddleworks-distribution`. Epic: puddle-works/puddleworks#207.
+`puddleworks-distribution`, except that this copy writes the owner's former
+package scope as `@<owner>/` (since 2026-12-24). Epic:
+puddle-works/puddleworks#207.
 
 ## Context
 
