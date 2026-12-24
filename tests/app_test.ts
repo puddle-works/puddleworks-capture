@@ -1,7 +1,7 @@
 // The Capture app (extensions/apps/capture) only reads, and sends nothing
 // anywhere: Capture holds people's emails. The dashboard lets an app fetch
 // from any https site, so the app's own page policy and source must not.
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertThrows } from "@std/assert";
 import { dirname, join } from "@std/path";
 import {
   agreedRequest,
@@ -205,24 +205,55 @@ Deno.test("the app's code calls no site and navigates nowhere", () => {
   assertEquals(hits, []);
 });
 
-// swamp app build makes dist/; without it this test shows as ignored, not
-// passed (T1). CI's swamp job builds the app first, so it runs there.
-const built = (() => {
-  const assets = join(app, "dist/assets");
+/** Whether `dir` has a dist/ at all; any error but its absence throws. */
+function hasDist(dir: string): boolean {
   try {
-    return [...Deno.readDirSync(assets)].filter((e) => e.name.endsWith(".js"))
-      .map((e) => join(assets, e.name));
-  } catch {
-    return undefined;
+    Deno.statSync(join(dir, "dist"));
+    return true;
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return false;
+    throw e;
   }
-})();
+}
+
+/**
+ * The built app's scripts, or undefined when `dir` has no dist/ at all.
+ * Once dist/ is there, a missing or unreadable dist/assets throws, so a broken
+ * build fails the check instead of skipping it (T2).
+ */
+function builtScripts(dir: string): string[] | undefined {
+  if (!hasDist(dir)) return undefined;
+  const assets = join(dir, "dist/assets");
+  return [...Deno.readDirSync(assets)].filter((e) => e.name.endsWith(".js"))
+    .map((e) => join(assets, e.name));
+}
+
+Deno.test("a missing dist/ skips the built-app check, and a broken one fails it (T2)", () => {
+  const dir = Deno.makeTempDirSync();
+  try {
+    assertEquals(builtScripts(dir), undefined);
+    Deno.mkdirSync(join(dir, "dist"));
+    Deno.writeTextFileSync(join(dir, "dist/index.html"), "");
+    assertThrows(() => builtScripts(dir), Deno.errors.NotFound);
+    Deno.writeTextFileSync(join(dir, "dist/assets"), "");
+    assertThrows(() => builtScripts(dir));
+    Deno.removeSync(join(dir, "dist/assets"));
+    Deno.mkdirSync(join(dir, "dist/assets"));
+    Deno.writeTextFileSync(join(dir, "dist/assets/a.js"), "");
+    Deno.writeTextFileSync(join(dir, "dist/assets/a.css"), "");
+    assertEquals(builtScripts(dir), [join(dir, "dist/assets/a.js")]);
+  } finally {
+    Deno.removeSync(dir, { recursive: true });
+  }
+});
 
 Deno.test({
   name: "the built app calls no site and navigates nowhere",
-  ignore: built === undefined,
+  ignore: !hasDist(app),
   fn: () => {
-    assert(built!.length > 0, "dist/assets has no JavaScript");
-    assertEquals(built!.filter((file) => egress.test(read(file))), []);
+    const built = builtScripts(app)!;
+    assert(built.length > 0, "dist/assets has no JavaScript");
+    assertEquals(built.filter((file) => egress.test(read(file))), []);
   },
 });
 

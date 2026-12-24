@@ -31,7 +31,10 @@ Deno.test("scans something", () => {
 
 Deno.test("never mentions the other Puddleworks apps or their vaults", () => {
   const forbidden = [
-    /@mesgme\//,
+    // The owner's old personal scope, from before the packages moved to
+    // @puddleworks/ (ADR-001). Built from parts so the handle isn't written
+    // out here.
+    new RegExp(["@", "mes" + "gme", "/"].join("")),
     /vault\.get/,
     /puddleworks-(factory|distribution)/i,
   ];
