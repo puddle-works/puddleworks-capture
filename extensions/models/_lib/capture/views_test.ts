@@ -217,6 +217,28 @@ describe("duplicates on the page", () => {
       title: "Stock counts",
     });
   });
+
+  it("count a repeat of a repeat on the request at the end of the chain (#160)", () => {
+    const target = stored();
+    const repeat = (id: string, n: number, of: string, at: string): Stored => ({
+      ...stored({
+        ...draftRequest(),
+        id,
+        createdAt: at,
+        status: "duplicate",
+        duplicateOf: of,
+      }),
+      number: n,
+    });
+    const direct = repeat("r-8", 8, "r-1", "2026-10-24T09:00:00.000Z");
+    const second = repeat("r-9", 9, "r-8", "2026-10-25T09:00:00.000Z");
+    const all = [target, direct, second];
+    expect(toWebSummary(target, all).duplicates).toEqual([
+      { id: "r-8", number: 8, title: "Stock counts" },
+      { id: "r-9", number: 9, title: "Stock counts" },
+    ]);
+    expect(toWebSummary(direct, all).duplicates).toEqual([]);
+  });
 });
 
 describe("build results on the page", () => {

@@ -25,7 +25,14 @@ import {
   withdraw,
 } from "./index.ts";
 import {
+  gatheredRequesters,
+  repeatedRequestId,
+  type Requester,
+  similarRequests,
+} from "./index.ts";
+import {
   builder,
+  draftRequest,
   goodSpec,
   releasingResult,
   T0,
@@ -377,5 +384,58 @@ describe("the builder agent's prompt", () => {
     expect(
       standInPrompt(soloDiscussing(), requesterAgent, "clarify", []),
     ).toMatch(/an extension, package or library to build on/);
+  });
+});
+
+describe("repeats and their requesters (#160)", () => {
+  const asker = (sourceRef: string, email: string | null): Requester => ({
+    name: "Asker",
+    email,
+    sourceRef,
+    note: "",
+    addedBy: "u",
+    addedAt: T0,
+  });
+
+  it("stops at a loop of repeats, which only hand-edited or imported data can make", () => {
+    const a = {
+      ...draftRequest(),
+      id: "r-a",
+      status: "duplicate" as const,
+      duplicateOf: "r-b",
+    };
+    const b = { ...a, id: "r-b", duplicateOf: "r-a" };
+    const byId = new Map([[a.id, a], [b.id, b]]);
+    expect(repeatedRequestId("r-a", byId)).toBe("r-a");
+    expect(repeatedRequestId("r-b", byId)).toBe("r-b");
+    expect(
+      similarRequests("Stock counts", [
+        { number: 1, request: a },
+        { number: 2, request: b },
+      ]).map((s) => s.number),
+    ).toEqual([1, 2]);
+    expect(gatheredRequesters(a, [a, b])).toEqual([]);
+  });
+
+  it("counts a person once whether they came by the same sourceRef or the same email", () => {
+    const target = {
+      ...draftRequest(),
+      id: "r-t",
+      requesters: [asker("harvester:a", "pay@example.com")],
+    };
+    const rep = {
+      ...draftRequest(),
+      id: "r-r",
+      status: "duplicate" as const,
+      duplicateOf: "r-t",
+      requesters: [
+        asker("slack:b", "pay@example.com"),
+        asker("harvester:a", null),
+        asker("h:c", null),
+        asker("h:d", null),
+      ],
+    };
+    expect(gatheredRequesters(target, [target, rep]).map((q) => q.sourceRef))
+      .toEqual(["harvester:a", "h:c", "h:d"]);
   });
 });

@@ -50,7 +50,9 @@ stand-in agent the open requests that may repeat the one it is on.
   add one, on any request but a duplicate (add to the one it repeats). The same
   `sourceRef` or email again changes nothing, so a tool can retry.
 - **The page counts them.** "Asked N times" counts the request, its repeats and
-  its requesters, and names the requesters.
+  its requesters, and names the requesters. A person counts once, matched by
+  `sourceRef` or email as `add_requester` matches them, even when they were
+  added to two requests and one was later closed into the other.
 - **No model decides a match.** Words only, as with Search
   ([ADR-0022](0022-search-every-request.md)). The caller decides what to do with
   a match, and its threshold.
