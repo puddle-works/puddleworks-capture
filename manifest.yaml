@@ -74,6 +74,13 @@ description: |
   - `@puddleworks/capture/slack`: each request discussed in its own Slack
     thread, with buttons for each person's steps, acting as the person whose
     Slack email is in the people list.
+  - `@puddleworks/capture/hub`: Reservoir's request cache, for a swamp serve
+    hub. receive keeps the latest copy of each request a machine sends, as
+    the machine that is the run's own login, and refuses another machine's
+    list and drafts; list shows every machine's shared requests with their
+    machine and number there ("mac-desk #12") and likely repeats. Each
+    machine's sender (docs/hub/send.sh) reads list_requests scope=shared and
+    runs the hub's receive remotely with its own server token.
 
   ## Apps
 
@@ -123,6 +130,10 @@ description: |
     a duplicate, ask for changes) in one locked run, as the person named. An
     action on a request that changed since it was read, or that doesn't fit
     its state, is skipped and says why.
+  - `@puddleworks/capture-hub-receive` and `@puddleworks/capture-hub-list`:
+    on a Reservoir hub, a machine's send and the combined list, each as the
+    run's own login. docs/hub/grants-hub.yaml gives each login only what it
+    needs.
   - `@puddleworks/capture-triage-latest` and
     `@puddleworks/capture-triage-failures`: what came of the last such run, and
     what wasn't done and why, read from its record. Both are puddlerouter
@@ -140,6 +151,7 @@ models:
   - capture.ts
   - capture_web.ts
   - capture_slack.ts
+  - capture_hub.ts
 apps:
   - capture
 workflows:
@@ -155,6 +167,8 @@ workflows:
   - workflow-capture-triage.yaml
   - workflow-capture-triage-latest.yaml
   - workflow-capture-triage-failures.yaml
+  - workflow-capture-hub-receive.yaml
+  - workflow-capture-hub-list.yaml
 additionalFiles:
   - README.md
   - docs/contracts/capture-request-v1.md
@@ -164,4 +178,6 @@ additionalFiles:
   - docs/contracts/capture-request-list-v1.schema.json
   - docs/contracts/capture-request-list-v1.example.json
   - docs/slack/capture-app-manifest.yaml
+  - docs/hub/grants-hub.yaml
+  - docs/hub/send.sh
   - LICENSE

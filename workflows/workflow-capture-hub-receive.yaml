@@ -1,0 +1,41 @@
+id: 7126a54f-2907-4bb0-9cba-5708dc246779
+name: "@puddleworks/capture-hub-receive"
+description: >-
+  On a Reservoir hub, keep the latest copy of each request in one machine's
+  request list (capture-request-list/v1), as the machine that is the run's own
+  login (run.initiatedBy, without user:). A list sent for another machine is
+  refused, and drafts are left out. Each machine's sender runs this remotely
+  with its own server token. Needs a @puddleworks/capture/hub behavior named
+  capture-hub.
+version: 1
+tags:
+  maxWallClock: "5m"
+inputs:
+  type: object
+  properties:
+    machine:
+      type: string
+      description: "The machine the list is from: your own login without user:."
+    list:
+      type: object
+      description: "The machine's request list, as list_requests wrote it (capture-request-list/v1)."
+    full:
+      type: boolean
+      description: "The list is every request the machine shares, so any the hub holds that it leaves out are marked gone."
+      default: false
+  required: [machine, list]
+jobs:
+  - name: main
+    description: "Run the hub's receive as this run's login."
+    steps:
+      - name: receive
+        description: "Keep the latest copy of each request the machine sent."
+        task:
+          type: model_method
+          modelIdOrName: capture-hub
+          methodName: receive
+          inputs:
+            by: ${{ run.initiatedBy }}
+            machine: ${{ inputs.machine }}
+            list: ${{ inputs.list }}
+            full: ${{ inputs.full }}

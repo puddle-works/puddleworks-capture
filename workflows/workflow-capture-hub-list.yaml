@@ -1,0 +1,40 @@
+id: f93975fb-eba8-4980-a367-680a313bdeaa
+name: "@puddleworks/capture-hub-list"
+description: >-
+  On a Reservoir hub, list every machine's shared requests, newest change
+  first, each with its machine and its number there ("mac-desk #12"), where it
+  moved to, and likely repeats on other machines. Read only. Needs a
+  @puddleworks/capture/hub behavior named capture-hub.
+version: 1
+tags:
+  maxWallClock: "2m"
+inputs:
+  type: object
+  properties:
+    machine:
+      type: string
+      description: "Only this machine's requests. Leave it empty for all."
+      default: ""
+    status:
+      type: string
+      description: "Only requests in this status, such as agreed. Leave it empty for all."
+      default: ""
+    max:
+      type: integer
+      description: "Stop after this many requests, 1 to 1000."
+      default: 200
+jobs:
+  - name: main
+    description: "Run the hub's list as this run's login."
+    steps:
+      - name: list
+        description: "List the shared requests."
+        task:
+          type: model_method
+          modelIdOrName: capture-hub
+          methodName: list
+          inputs:
+            by: ${{ run.initiatedBy }}
+            machine: ${{ inputs.machine }}
+            status: ${{ inputs.status }}
+            max: ${{ inputs.max }}

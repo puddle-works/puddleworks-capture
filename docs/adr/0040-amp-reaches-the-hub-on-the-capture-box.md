@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-24), not built. The owner answered "Rec" in the portfolio
+Accepted (2026-12-24), partly built. The owner answered "Rec" in the portfolio
 manager's chat (T-01a22126-5787-7209-8df9-4424707d4738) on 24 Dec 2026, which
 took the recommended option of two questions:
 
@@ -19,6 +19,11 @@ This ADR amends [ADR-0034](0034-reservoir-one-list-from-many-machines.md) and
 rule. It deploys nothing, moves no data and creates no login. Deploying the hub
 app, running the cutover and creating or storing the `user:amp` login each wait
 for the owner's own yes, asked as its own question.
+
+What is built: Capture's hub type (`@puddleworks/capture/hub`) with its
+`capture-hub-receive` and `capture-hub-list` workflows, `list_requests`
+`scope=shared`, and the sender script `docs/hub/send.sh`, all tested only in an
+orb. The Amp-thread heartbeat in amp-thread-control is not built yet.
 
 ## Context
 
@@ -87,6 +92,44 @@ This rule is interim. The hub's claims and heartbeats replace it.
 
 A separate thread on the Mac checks that Herdr marks a request Building when it
 picks one up.
+
+### Who may read every shared request (HUB-D1 (a), narrowed to builders)
+
+A machine's sender reads `list_requests` with `scope=shared`: every request
+except drafts, each with its people and their roles. The portfolio manager took
+HUB-D1 (a) for the owner on 24 Dec 2026, under AUTO-REC. Option (a) as asked let
+any account in the people list ask for it. The access decision here narrows that
+to builders, to match the read rule Capture already has. It is still (a): no new
+flag or account. Option (b) would have added a sender flag.
+
+- **Only a builder in the people list may ask for it.** Capture already lets a
+  builder read any request that isn't a draft, one at a time (`canRead`), and
+  lets everyone who can open the app see every request. `scope=shared` gives a
+  builder that same set in one list, so it adds no reader who couldn't read each
+  request already. Anyone else is refused.
+- **Drafts never leave the machine** (AG4), whoever asks.
+- **On the hub, everyone let in sees every shared request** (AG5). The hub's
+  grants decide who is let in: each machine may run only `capture-hub-receive`,
+  and people, or Amp's login, run `capture-hub-list`.
+
+To narrow it later to one sender account per machine (HUB-D1 (b)), Capture would
+add a person flag, such as `sender`, set with `update_person`, and
+`scope=shared` would refuse anyone without it. The sender would then run as that
+account. Nothing else changes: the list's format stays the same.
+
+### How the sender and the Amp heartbeat work (HUB-D2 (a), HUB-D3 (a))
+
+- **The sender is a short script** (`docs/hub/send.sh` in Capture), run by the
+  operating system's timer as ADR-0034 says. It reads `scope=shared` changed
+  since its last successful send, less a few minutes' overlap, and runs the
+  hub's `capture-hub-receive` remotely with the machine's own server token. Once
+  a day, and on the first send, it sends every shared request with `full`, so
+  the hub marks any that left the list as gone. Its checkpoint moves only after
+  the hub accepts a send.
+- **The Amp-thread heartbeat lives in amp-thread-control**, the Amp edge, so the
+  queue still knows nothing about Amp. A thread claims with a 60-minute lease
+  and its own link as the worker, sends `alive` between steps, and closes the
+  job when it is done.
 
 ### What follows
 

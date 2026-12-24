@@ -1,0 +1,32 @@
+# Grants for Capture's request cache on a Reservoir hub (ADR-0034). Copy into
+# the hub repository's grants/ folder and change the logins to your own. Each
+# machine runs only capture-hub-receive, which takes the machine from the
+# run's own login, and reads the cache's data to fetch its answer. People who
+# may see the combined list run capture-hub-list. Nobody but an admin gets
+# `run` on the behavior itself, so nobody can send as another machine.
+grants:
+  - subject: user:mac-desk
+    effect: allow
+    actions: [run]
+    resource: workflow:@puddleworks/capture-hub-receive
+  - subject: user:mac-desk
+    effect: allow
+    actions: [read]
+    resource: data:capture-hub
+  - subject: user:studio
+    effect: allow
+    actions: [run]
+    resource: workflow:@puddleworks/capture-hub-receive
+  - subject: user:studio
+    effect: allow
+    actions: [read]
+    resource: data:capture-hub
+  # A person, or Amp's login, who reads the combined list.
+  - subject: user:amp
+    effect: allow
+    actions: [run]
+    resource: workflow:@puddleworks/capture-hub-list
+  - subject: user:amp
+    effect: allow
+    actions: [read]
+    resource: data:capture-hub

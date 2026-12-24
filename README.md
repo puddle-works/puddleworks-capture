@@ -1496,9 +1496,10 @@ recorded. An agent that reports no tokens, such as Herdr's or a Grok provider,
 records nothing there and the run still succeeds. Usage isn't carried in a
 `capture-snapshot/v1`. See [ADR-0028](docs/adr/0028-request-usage.md).
 
-### Several machines, one list (Reservoir, planned)
+### Several machines, one list (Reservoir, partly built)
 
-**This is planned, not built.** Nothing below works yet.
+**The hub's request cache and the sender are built, but no hub is running yet.**
+They have only been tested in an orb. Deploying a hub waits for the owner.
 
 Each machine that runs Capture has its own requests, people and numbers.
 Reservoir puts every machine's shared requests in one list, on a hub: a swamp
@@ -1549,6 +1550,37 @@ live, a request marked Building is the lock:** a tool that finds a request
 Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
+
+#### Run a hub and send to it
+
+On the hub, a swamp repository with this extension installed:
+
+```bash
+swamp behavior create @puddleworks/capture/hub capture-hub
+cp docs/hub/grants-hub.yaml grants/hub.yaml   # then change the logins to yours
+swamp access token mint mac-desk --principal user:mac-desk --duration 30d
+swamp serve --auth-mode token --admins user:you
+```
+
+Each machine's login may run only `@puddleworks/capture-hub-receive`, which
+takes the machine's name from the login itself, so `user:mac-desk` can only send
+mac-desk's requests. People, or Amp's login, run `@puddleworks/capture-hub-list`
+to see every machine's requests.
+
+On each machine, in the repository that holds its Capture, run the sender from
+the operating system's timer every few minutes:
+
+```bash
+CAPTURE_HUB=wss://hub.example CAPTURE_HUB_TOKEN=~/.config/capture-hub/token \
+CAPTURE_MACHINE=mac-desk CAPTURE_AS=builder@example.com \
+  docs/hub/send.sh
+```
+
+`CAPTURE_AS` must be a builder in that Capture's people list: the sender reads
+`list_requests` with `scope=shared`, which lists every request except drafts,
+with its people, and only a builder may ask for it. The first send, and one a
+day after, sends everything; the others send what changed since the last
+successful send. The script's header lists its other settings.
 
 ## Develop and maintain
 
