@@ -4,10 +4,11 @@
 
 Proposed (2026-12-18). Merged as PR #149 and published in Capture 2026.12.18.3,
 with the weekly triage (ADR-0036), and with Quick Agree switched off
-(`quickAgreeMaxRisk` off) until the owner says to turn it on. The owner approved
-merging and releasing it on 18 December 2026 ("1a"). The owner decided it on 18
-December 2026 in his answers to the Capture backlog triage plan: "T1a T2c but
-with a limit of 100 a week T3b T4a T5c T6a T7a T8a", and then "Pause at 50".
+(`quickAgreeMaxRisk` off) until the desk's owner says to turn it on. The desk's
+owner approved merging and releasing it on 18 December 2026 ("1a"). The desk's
+owner decided it on 18 December 2026 in his answers to the Capture backlog
+triage plan: "T1a T2c but with a limit of 100 a week T3b T4a T5c T6a T7a T8a",
+and then "Pause at 50".
 
 ## Context
 
@@ -59,11 +60,11 @@ week (T2), pausing while 50 or more agreed requests wait to be built.
 
 **Good:**
 
-- The owner sets the limits in one place, and Capture refuses anything past
-  them, whatever the agent thinks
+- The desk's owner sets the limits in one place, and Capture refuses anything
+  past them, whatever the agent thinks
 - Every step the agent takes can be found, checked and undone
 - With `quickAgreeMaxRisk` off by default, nothing changes on an existing desk
-  until the owner turns it on
+  until the desk's owner turns it on
 
 **Trade-offs:**
 

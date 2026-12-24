@@ -1166,6 +1166,21 @@ describe("@puddleworks/capture/requests", () => {
       yourRole: "outcome_owner",
       viewer: "olive@example.com",
     });
+    // The view's schema names every field get_request writes, so none is
+    // dropped by a reader that parses with it (S1).
+    const parsed = model.resources.view.schema.parse(
+      swamp.data(`view-${id}`),
+    ) as Record<string, unknown>;
+    for (
+      const field of [
+        "requestedPhrase",
+        "loggedBy",
+        "registrySearch",
+        "requesters",
+      ]
+    ) {
+      expect(field in parsed).toBe(true);
+    }
     await run("list_requests", { max: "10" });
     expect(swamp.data("requests-mine-all")).toMatchObject({
       scope: "mine",

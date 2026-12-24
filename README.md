@@ -848,11 +848,12 @@ recipe passes what it captures unchanged, so the status can't be a captured
 word. They need what the recipe above needs: the requester in
 `puddlerouter.yaml`, a `capture` behavior, and `list_requests` under `reads` to
 answer without asking first. Like it, they only read: `list_requests` rewrites
-nothing but its own stored list (`requests-mine-<status>`). Each recipe runs
-`list_requests` itself, without `changedSince`. A `list_requests` run with
-`changedSince` saves its list under that same name, though, so if one lands
-between a recipe's own `list_requests` step and its read, the recipe answers
-from the filtered list. A later version will name filtered lists apart.
+nothing but its own stored list (`requests-mine-<status>`). Each recipe answers
+from its own `list_requests` run, without `changedSince`, so a filtered run
+never changes its answer. A `list_requests` run with `changedSince` does save
+its list under that same stored name, so anything that reads the stored list
+afterwards gets the filtered one. A later version will name filtered lists
+apart.
 
 ### Capture asks Search about every new request
 

@@ -580,7 +580,22 @@ export const model = {
     {
       toVersion: "2026.12.24.1",
       description:
-        "Quick Agree counts only a verdict by a reviewer other than the agent, posted after the version was proposed; act_for answers a request of someone the agent doesn't act for as missing; the agent can reopen its own withdrawal; snapshots keep actsFor (#155). remove_requester takes a requester away by sourceRef; get_request's view lists requesters; add_requester and remove_requester say when they changed nothing; a request keeps at most 200 requesters; similar-latest says who searched (#151). A recipe build can't reuse a label used for something else, and a published version is trimmed (#145). The weekly triage takes maxClears and refuses steps it can't take (#158), and counts a requester once by sourceRef or email (#160). Also the versioned read contracts and list_requests' changedSince (#92). No setting is added, removed or renamed.",
+        "Quick Agree counts only a verdict by a reviewer other than the agent, " +
+        "posted after the version was proposed; " +
+        "act_for answers a request of someone the agent doesn't act for as missing; " +
+        "the agent can reopen its own withdrawal; " +
+        "snapshots keep actsFor (#155). " +
+        "remove_requester takes a requester away by sourceRef; " +
+        "get_request's view lists requesters; " +
+        "add_requester and remove_requester say when they changed nothing; " +
+        "a request keeps at most 200 requesters; " +
+        "similar-latest says who searched (#151). " +
+        "A recipe build can't reuse a label used for something else, " +
+        "and a published version is trimmed (#145). " +
+        "The weekly triage takes maxClears and refuses steps it can't take (#158), " +
+        "and counts a requester once by sourceRef or email (#160). " +
+        "Also the versioned read contracts and list_requests' changedSince (#92). " +
+        "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -706,7 +721,15 @@ export const model = {
         viewer: z.string(),
         initialDescription: z.string(),
         currentProcess: z.string(),
+        // Written by get_request; optional, as views saved before have none.
+        requestedPhrase: z.string().nullable().optional(),
+        loggedBy: z.looseObject({}).nullable().optional(),
+        registrySearch: z.looseObject({}).nullable().optional(),
         closedReason: z.string().nullable(),
+        requesters: z.array(z.looseObject({
+          name: z.string(),
+          sourceRef: z.string(),
+        })).optional(),
         participants: z.array(
           z.looseObject({
             userId: z.string(),

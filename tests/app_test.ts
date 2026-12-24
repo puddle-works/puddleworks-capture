@@ -205,16 +205,25 @@ Deno.test("the app's code calls no site and navigates nowhere", () => {
   assertEquals(hits, []);
 });
 
-Deno.test("the built app calls no site and navigates nowhere", () => {
+// swamp app build makes dist/; without it this test shows as ignored, not
+// passed (T1). CI's swamp job builds the app first, so it runs there.
+const built = (() => {
   const assets = join(app, "dist/assets");
-  let built: string[];
   try {
-    built = [...Deno.readDirSync(assets)].filter((e) => e.name.endsWith(".js"))
+    return [...Deno.readDirSync(assets)].filter((e) => e.name.endsWith(".js"))
       .map((e) => join(assets, e.name));
   } catch {
-    return; // Not built here; swamp app build makes dist/ before a push.
+    return undefined;
   }
-  assertEquals(built.filter((file) => egress.test(read(file))), []);
+})();
+
+Deno.test({
+  name: "the built app calls no site and navigates nowhere",
+  ignore: built === undefined,
+  fn: () => {
+    assert(built!.length > 0, "dist/assets has no JavaScript");
+    assertEquals(built!.filter((file) => egress.test(read(file))), []);
+  },
 });
 
 // What Slack announces, shown in the app as Recent changes, and each person's
