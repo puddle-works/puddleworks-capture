@@ -1345,11 +1345,20 @@ describe("Quick Agree through the services", () => {
       ...draft,
       title: "Recipe wanted: cd",
     })).stored.request.id;
+    // #4 is the repeat target of #5, and is gone by the time #5 is closed.
+    const target = (await services.create(OLIVE, {
+      ...draft,
+      title: "Scan git history for secrets",
+    })).stored.request.id;
+    await services.create(OLIVE, {
+      ...draft,
+      title: "Scan the git history for secrets",
+    });
     const get = store.getRequest.bind(store);
     let planned = false;
-    // After the plan, one request is gone and another was withdrawn by hand.
+    // After the plan, two requests are gone and another was withdrawn by hand.
     store.getRequest = async (id: string) => {
-      if (planned && id === gone) return undefined;
+      if (planned && (id === gone || id === target)) return undefined;
       const s = await get(id);
       return planned && id === changed && s
         ? { ...s, request: { ...s.request, status: "withdrawn" as const } }
@@ -1366,9 +1375,20 @@ describe("Quick Agree through the services", () => {
       {},
       true,
     );
-    expect(plan.actions.map((a) => a.number)).toEqual([1, 2, 3]);
-    expect(refused.map((r) => r.id)).toEqual([gone, changed]);
+    expect(plan.actions.map((a) => [a.number, a.step])).toEqual([
+      [1, "withdraw"],
+      [2, "withdraw"],
+      [3, "withdraw"],
+      [5, "close_as_duplicate"],
+    ]);
+    expect(refused.map((r) => r.id)).toEqual([
+      gone,
+      changed,
+      plan.actions[3].id,
+    ]);
     expect(refused[0].reason).toBe("#2 is gone since the plan was made.");
+    // The repeat's target went, so the repeat is refused, not crashed on.
+    expect(refused[2].reason).toBe("#4 is gone since the plan was made.");
     planned = false;
     expect((await services.get(OLIVE, "#1")).request.status).toBe(
       "withdrawn",
@@ -1511,6 +1531,15 @@ describe("Quick Agree through the services", () => {
     await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
     expect((await services.reopen("qa@example.com", mine)).request.status)
       .toBe("draft");
+    // Once it no longer acts for the owner, it can't reopen what it withdrew (F5).
+    await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
+    await services.updatePerson({ email: "qa@example.com", actsFor: "" });
+    await expect.rejects(
+      services.reopen("qa@example.com", mine),
+      expect.objectContaining({ code: "not_allowed" }),
+    );
+    expect((await services.reopen(OLIVE, mine)).request.status).toBe("draft");
+    await services.updatePerson({ email: "qa@example.com", actsFor: OLIVE });
     // Someone else who can't read it still finds nothing.
     await services.onBehalf("qa@example.com", mine, "withdraw", "repeat");
     await expect.rejects(

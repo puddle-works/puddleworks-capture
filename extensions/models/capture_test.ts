@@ -68,6 +68,19 @@ describe("@puddleworks/capture/requests", () => {
     );
   });
 
+  it("uses a test store that refuses swamp's reserved data name latest", async () => {
+    const context = new FakeSwamp().context({});
+    let message = "";
+    try {
+      await context.writeResource("view", "latest", {});
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toMatch(/reserved/);
+    expect((await context.writeResource("view", "view-latest", {})).name)
+      .toBe("view-latest");
+  });
+
   it("is at the version the manifest publishes", async () => {
     const manifest = await Deno.readTextFile(
       new URL("../../manifest.yaml", import.meta.url),

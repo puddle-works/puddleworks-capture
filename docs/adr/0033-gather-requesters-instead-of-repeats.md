@@ -2,11 +2,11 @@
 
 ## Status
 
-Accepted (2026-12-18). Merged as PR #148 and published in Capture 2026.12.18.1.
-Amended by PR #154, published in 2026.12.18.4, so closing a repeat keeps its
-requesters and a chain of repeats counts at its end. Mark asked for it on 18 Dec
-2026: "add the ability for harvester to see if something is already in capture
-so that we can gather consensus from requesters".
+Accepted (2026-12-24) on its release record: merged as PR #148 and published in
+Capture 2026.12.18.1. Amended by PR #154, published in 2026.12.18.4, so closing
+a repeat keeps its requesters and a chain of repeats counts at its end. Mark
+asked for it on 18 Dec 2026: "add the ability for harvester to see if something
+is already in capture so that we can gather consensus from requesters".
 
 ## Context
 
@@ -88,3 +88,8 @@ stand-in agent the open requests that may repeat the one it is on.
   builders once it is submitted
 - Requesters are on the request, so they travel in `capture-snapshot/v1`; an
   older Capture reading a snapshot ignores them
+- find_similar, the page and the weekly triage each look up a request's repeats
+  and requesters by walking every request, and follow each chain of repeats, so
+  one run costs about O(n²·d) for n requests and chains d long (#160). That is
+  fine at a few hundred requests; building the lookup once per run is the fix
+  when desks grow

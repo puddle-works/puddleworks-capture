@@ -68,8 +68,6 @@ jobs:
   # checksums.
   swamp:
     runs-on: ubuntu-24.04
-    env:
-      GH_TOKEN: ${{ github.token }}
     # swamp needs a signed-in account in CI. Only the steps that run swamp get
     # its secrets, so bun install's scripts and the tests can't read them
     # (#145).
@@ -105,8 +103,11 @@ jobs:
         with:
           bun-version: 1.4.3
 
+      # Only this step talks to GitHub, so only it gets the token.
       - name: Install swamp
         if: steps.creds.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           .github/scripts/install-swamp.sh "$RUNNER_TEMP/swamp"
           echo "$RUNNER_TEMP/swamp" >> "$GITHUB_PATH"
@@ -116,7 +117,9 @@ jobs:
       - name: Install the Capture app's packages
         if: steps.creds.outputs.ready == 'true'
         working-directory: extensions/apps/capture
-        run: bun install --frozen-lockfile
+        # No package's install script runs (vite's esbuild comes as a
+        # prebuilt optional package, so it needs none).
+        run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Build the Capture app
         if: steps.creds.outputs.ready == 'true'

@@ -44,6 +44,12 @@ export class FakeSwamp {
         name: string,
         data: Record<string, unknown>,
       ) => {
+        // swamp keeps "latest" for the newest version of any data name.
+        if (name === "latest") {
+          return Promise.reject(
+            new Error('"latest" is a reserved data name in swamp.'),
+          );
+        }
         const version = this.written.filter((r) => r.name === name).length + 1;
         this.written.push({
           name,

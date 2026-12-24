@@ -237,6 +237,19 @@ describe("Quick Agree", () => {
     expect([back.status, back.closedReason, back.transitions.at(-1)!.action])
       .toEqual(["discussing", null, "reopen"]);
     expect(reopen(gone, agent, T2).status).toBe("discussing");
+    // The agent reopens only while it still acts for the owner, and isn't a
+    // stand-in (F5).
+    for (
+      const was of [
+        { ...agent, actsFor: undefined },
+        { ...agent, actsFor: "someone@example.com" },
+        { ...agent, standIn: "requester" as const },
+      ]
+    ) {
+      expect(refused(() => reopen(gone, was, T2))).toMatch(
+        /Only the outcome owner/,
+      );
+    }
     const stranger = { ...agent, userId: "u-x", actsFor: undefined };
     expect(refused(() => reopen(gone, stranger, T2))).toMatch(
       /Only the outcome owner/,

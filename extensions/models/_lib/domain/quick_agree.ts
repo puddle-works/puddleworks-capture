@@ -243,7 +243,14 @@ export function reopen(
     );
   }
   const owner = actor.userId === request.outcomeOwnerId;
-  if (!owner && actor.userId !== last.by) {
+  // The agent only while it still acts for the owner, and isn't a stand-in:
+  // taking actsFor away also takes away its undo.
+  const ownerEmail = request.participants.find((p) =>
+    p.userId === request.outcomeOwnerId
+  )?.email;
+  const agent = actor.userId === last.by && !actor.standIn &&
+    actor.actsFor !== undefined && actor.actsFor === ownerEmail;
+  if (!owner && !agent) {
     throw new DomainError(
       "not_allowed",
       "Only the outcome owner, or the agent that withdrew it, can reopen it.",

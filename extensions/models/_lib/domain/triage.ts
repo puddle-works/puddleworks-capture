@@ -194,7 +194,9 @@ export function planTriage(
       continue;
     }
     if (
-      !repeatsOf(r, requests).length && !closedInto.has(r.id) &&
+      // Nothing planned yet closes into r: only later drafts close into
+      // earlier ones, and they come after it.
+      !repeatsOf(r, requests).length &&
       now - Date.parse(r.updatedAt) >= ageOut
     ) {
       act(

@@ -44,7 +44,9 @@ history. He set the limits as low or medium risk, at most 100 agreed a week
 - **`reopen`** undoes a withdrawal Quick Agree made, or a duplicate closing the
   weekly triage made ([ADR-0036](0036-weekly-triage.md)), back to the step the
   request was at. The owner or that agent can, even when the agent isn't on the
-  request. A request a person closed stays closed.
+  request, but the agent only while it still acts for the owner: taking its
+  `actsFor` away takes its undo away too, and a stand-in never can. A request a
+  person closed stays closed.
 - **An agent learns nothing about requests it doesn't act for.** `act_for` on a
   request of someone else answers "no such request", the same as a request that
   doesn't exist, unless the agent can read it anyway.

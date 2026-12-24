@@ -64,3 +64,8 @@ steps within limits, but something has to decide which steps.
   description; a draft without them counts as asked once
 - Sending the message to Mark and scheduling the run are the desk's job, outside
   Capture
+- The weekly triage, like find_similar and the page, look up a request's repeats
+  and requesters by walking every request, and follow each chain of repeats, so
+  one run costs about O(n²·d) for n requests and chains d long (#160). That is
+  fine at a few hundred requests; building the lookup once per run is the fix
+  when desks grow

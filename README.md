@@ -848,7 +848,10 @@ recipe passes what it captures unchanged, so the status can't be a captured
 word. They need what the recipe above needs: the requester in
 `puddlerouter.yaml`, a `capture` behavior, and `list_requests` under `reads` to
 answer without asking first. Like it, they only read: `list_requests` rewrites
-nothing but its own stored list (`requests-mine-<status>`).
+nothing but its own stored list (`requests-mine-<status>`). A `list_requests`
+run with `changedSince` saves its list under that same name, so a recipe asked
+right after it answers from the filtered list until `list_requests` runs again
+without one. A later version will name filtered lists apart.
 
 ### Capture asks Search about every new request
 
@@ -1309,9 +1312,9 @@ To check its work, read the history: each of its steps names the agent and the
 rule. To undo one, revise an agreed spec back to discussion as usual, or
 `reopen` a request it withdrew or closed as a duplicate, which puts it back at
 the step it was at. You or the agent can reopen, even when the agent isn't on
-the request; a request a person closed stays closed. The agent can't see
-requests of people it doesn't act for: `act_for` on one answers that there is no
-such request.
+the request, but the agent only while it still acts for you; a request a person
+closed stays closed. The agent can't see requests of people it doesn't act for:
+`act_for` on one answers that there is no such request.
 
 To stop it, set `quickAgreeMaxRisk=off`, or take its `actsFor` away with
 `update_person --input actsFor=`.
@@ -1562,7 +1565,7 @@ publish audit reads the app's `bun.lock`
 push refuses an app with no build:
 
 ```bash
-(cd extensions/apps/capture && bun install && swamp app build)  # writes dist/ and .swamp-platform/, which git ignores
+(cd extensions/apps/capture && bun install --ignore-scripts && swamp app build)  # writes dist/ and .swamp-platform/, which git ignores
 deno check extensions/apps/capture/src/  # typecheck, the shared page code included
 ```
 
@@ -1573,10 +1576,11 @@ run with the rest under `deno test`.
 CI does all of this on every pull request, in its `swamp` job. swamp needs a
 swamp-club account in CI, so the job runs only when the repository has the
 secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`, and only the steps that run
-swamp get them, so package install scripts and tests can't read them. Without
-them, as on a fork's pull request, it passes with a warning that nothing was
-checked. It installs the swamp version `.swamp.yaml` names from swamp's GitHub
-release, checked against that release's checksums
+swamp get them. GitHub's token goes only to the step that installs swamp. The
+app's packages are installed with `--ignore-scripts`, so no package's own
+install script runs. Without them, as on a fork's pull request, it passes with a
+warning that nothing was checked. It installs the swamp version `.swamp.yaml`
+names from swamp's GitHub release, checked against that release's checksums
 (`.github/scripts/install-swamp.sh`, which works on your machine too). Then it
 builds and typechecks the app, runs the app tests against the real build, checks
 every workflow against the requests behavior's methods
