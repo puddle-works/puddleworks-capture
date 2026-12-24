@@ -4,16 +4,17 @@
 
 Accepted (2026-12-24) on its release record: merged as PR #148 and published in
 Capture 2026.12.18.1. Amended by PR #154, published in 2026.12.18.4, so closing
-a repeat keeps its requesters and a chain of repeats counts at its end. Mark
-asked for it on 18 Dec 2026: "add the ability for harvester to see if something
-is already in capture so that we can gather consensus from requesters".
+a repeat keeps its requesters and a chain of repeats counts at its end. The
+owner asked for it on 18 Dec 2026: "add the ability for harvester to see if
+something is already in capture so that we can gather consensus from
+requesters".
 
 ## Context
 
-Tools log most of Capture's requests. On Mark's desk on 18 Dec 2026, 355 of the
-356 drafts were logged by Intake Bot for Dredge or puddlerouter. A need asked
-for again became another draft, and the only way to show that it kept coming up
-was for a builder to close each repeat with `close_as_duplicate`
+Tools log most of Capture's requests. On the owner's desk on 18 Dec 2026, 355 of
+the 356 drafts were logged by Intake Bot for Dredge or puddlerouter. A need
+asked for again became another draft, and the only way to show that it kept
+coming up was for a builder to close each repeat with `close_as_duplicate`
 ([ADR-0012](0012-group-by-next-step-and-close-duplicates.md)), after the fact.
 30 requests were closed that way.
 

@@ -4,24 +4,25 @@
 
 Proposed (2026-12-18). Merged as PR #149 and published in Capture 2026.12.18.3,
 with the weekly triage (ADR-0036), and with Quick Agree switched off
-(`quickAgreeMaxRisk` off) until Mark says to turn it on. Mark approved merging
-and releasing it on 18 December 2026 ("1a"). Mark decided it on 18 December 2026
-in his answers to the Capture backlog triage plan: "T1a T2c but with a limit of
-100 a week T3b T4a T5c T6a T7a T8a", and then "Pause at 50".
+(`quickAgreeMaxRisk` off) until the owner says to turn it on. The owner approved
+merging and releasing it on 18 December 2026 ("1a"). The owner decided it on 18
+December 2026 in his answers to the Capture backlog triage plan: "T1a T2c but
+with a limit of 100 a week T3b T4a T5c T6a T7a T8a", and then "Pause at 50".
 
 ## Context
 
-Mark's desk held 364 drafts on 18 December 2026, nearly all raised by tools, and
-about 140 more arrive each week. He can't read them all. Only the outcome owner
-can submit, agree or withdraw a request, and a stand-in agent may only talk,
-draft and propose ([ADR-0018](0018-stand-in-agents-for-one-person-requests.md)).
-So an agent could help only by signing in as Mark, and its steps would look like
-his. A withdrawn request couldn't be reopened.
+The owner's desk held 364 drafts on 18 December 2026, nearly all raised by
+tools, and about 140 more arrive each week. He can't read them all. Only the
+outcome owner can submit, agree or withdraw a request, and a stand-in agent may
+only talk, draft and propose
+([ADR-0018](0018-stand-in-agents-for-one-person-requests.md)). So an agent could
+help only by signing in as the owner, and its steps would look like his. A
+withdrawn request couldn't be reopened.
 
-Mark chose (T4 a) to let an agent agree on his behalf within limits he sets, and
-to let Quick Agree's withdrawals be reopened, with both on the request's
-history. He set the limits as low or medium risk, at most 100 agreed a week
-(T2), pausing while 50 or more agreed requests wait to be built.
+The owner chose (T4 a) to let an agent agree on his behalf within limits he
+sets, and to let Quick Agree's withdrawals be reopened, with both on the
+request's history. He set the limits as low or medium risk, at most 100 agreed a
+week (T2), pausing while 50 or more agreed requests wait to be built.
 
 ## Decision
 
@@ -58,16 +59,16 @@ history. He set the limits as low or medium risk, at most 100 agreed a week
 
 **Good:**
 
-- Mark sets the limits in one place, and Capture refuses anything past them,
-  whatever the agent thinks
+- The owner sets the limits in one place, and Capture refuses anything past
+  them, whatever the agent thinks
 - Every step the agent takes can be found, checked and undone
 - With `quickAgreeMaxRisk` off by default, nothing changes on an existing desk
-  until Mark turns it on
+  until the owner turns it on
 
 **Trade-offs:**
 
 - The rule an agent gives is its own words; Capture checks the limits, not the
-  rule. Spot-checking stays Mark's
+  rule. Spot-checking stays the owner's
 - The weekly count and the waiting count are read from every request each time
   it agrees, which is fine at today's few hundred requests
 - Agreeing for the owner skips the owner's own reading of the spec; the

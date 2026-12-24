@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-11). Proposed 2026-11-30, after Mark decided (F6a, 30 Nov
+Accepted (2026-12-11). Proposed 2026-11-30, after the owner decided (F6a, 30 Nov
 2026) that Search and Define become features of Capture and Factory, and a
 Capture spec can describe an app as well as a chat recipe. The shape below
 shipped in 2026.12.01.1, and [ADR-0027](0027-one-capture-teams-grow-into.md) CX1

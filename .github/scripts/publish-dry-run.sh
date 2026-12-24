@@ -3,7 +3,7 @@
 # read-only, pushing nothing. Fails on anything that would stop a publish,
 # except that the manifest's version is already published: that is so on
 # every pull request but a release's, which is the one that bumps it.
-# Warnings are listed, not failed: Mark accepts them when he publishes.
+# Warnings are listed, not failed: the owner accepts them when he publishes.
 #
 #   .github/scripts/publish-dry-run.sh   (from the repository root)
 #

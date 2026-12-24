@@ -63,7 +63,7 @@ which goes beyond ADR-003's read-only page.
 - The `web` behavior stays for now (PR #52), so there are two ways to show the
   page.
 
-## Question for Mark
+## Question for the owner
 
 Why did the app move from read-only to taking steps? It's recorded what it does
 and how it's kept safe, but not why.

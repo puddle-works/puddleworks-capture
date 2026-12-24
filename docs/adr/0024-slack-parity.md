@@ -2,10 +2,10 @@
 
 ## Status
 
-Accepted (2026-11-30). Mark chose this on 30 Nov (C2, option a), and confirmed
-the two choices below the same day: a role with no stand-in named brings in no
-turn, as in Slack, and only the person who holds both roles on a request runs
-its catch-up.
+Accepted (2026-11-30). The owner chose this on 30 Nov (C2, option a), and
+confirmed the two choices below the same day: a role with no stand-in named
+brings in no turn, as in Slack, and only the person who holds both roles on a
+request runs its catch-up.
 
 ## Context
 
@@ -68,7 +68,7 @@ in to swamp serve.
   app looks at. Records left from when stand-ins were last on cost one catch-up
   step each, which brings in no one, and then the app runs none. Turned on
   again, stand-ins start fresh: the first look only notes where a request is, as
-  above. Mark chose to clear rather than keep the records (SB74 (a)), and to
-  leave records of requests closed before the change (OC74 (a)).
+  above. The owner chose to clear rather than keep the records (SB74 (a)), and
+  to leave records of requests closed before the change (OC74 (a)).
 - The app's and Slack's records are separate, so with both running, both may
   bring in a turn for the same change, as both already do after a step.

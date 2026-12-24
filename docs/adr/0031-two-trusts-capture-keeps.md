@@ -4,7 +4,7 @@
 
 Accepted (2026-12-14), for issue #120. The adversarial review of 2026.12.10.1
 found two places where Capture trusts its caller more than it has to, and asked
-for each to be kept and recorded, or tightened. This ADR keeps both. Mark
+for each to be kept and recorded, or tightened. This ADR keeps both. The owner
 accepted it by approving its merge (#143, his answer CFX (a) on 14 Dec 2026). If
 he would rather tighten either later, the change is small and is described under
 each decision.

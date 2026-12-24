@@ -2,21 +2,22 @@
 
 ## Status
 
-Accepted (2026-12-11). Proposed on 2026-12-06, when Mark asked for Claude usage
-per request, kept in Capture and shown on the request page, so he can work
+Accepted (2026-12-11). Proposed on 2026-12-06, when the owner asked for Claude
+usage per request, kept in Capture and shown on the request page, so he can work
 through as many requests a day as his weekly Claude subscription allows. It
-shipped in 2026.12.06.2, and Mark accepted it on 11 Dec 2026 with his answer U4
-(a) on issue #109, which also settled how records are read.
+shipped in 2026.12.06.2, and the owner accepted it on 11 Dec 2026 with his
+answer U4 (a) on issue #109, which also settled how records are read.
 
 ## Context
 
 Claude is spent on requests in several places, and nothing adds it up per
 request:
 
-- **Amp threads**, which use his Claude subscription through Amp. Mark works the
-  queue in one shared thread, in batches, so one thread covers many requests.
-  Amp records each thread's tokens, and `amp threads usage <thread> --details`
-  reports them by model for any window (`--start`, `--end`).
+- **Amp threads**, which use his Claude subscription through Amp. The owner
+  works the queue in one shared thread, in batches, so one thread covers many
+  requests. Amp records each thread's tokens, and
+  `amp threads usage <thread> --details` reports them by model for any window
+  (`--start`, `--end`).
 - **cli-agent runs on the Mac**: stand-in turns and spec reviews, through
   `@mgreten/cli-agent`. Each `invokeAndParse` writes an invocation record with
   its `invocationId`, `model`, `invokedAt` and `tokens` (`input`, which counts
@@ -65,10 +66,10 @@ kind, rather than one number that hides the split.
 - **The page** shows each request's runs and total under "Model tokens". The
   list shows the last 7 days, today first, each day's tokens, cache reads,
   requests and runs, and the 7 days' total, counted in the page's own time zone.
-- **Every record is kept, and the page reads only what it shows** (#109, Mark's
-  U4 (a)). The list asks swamp only for records spent in the last 8 days (its 7,
-  and one more for time zones), with `attributes.spentAt` in the query. A
-  request's page asks only for that request's own records, with
+- **Every record is kept, and the page reads only what it shows** (#109, the
+  owner's U4 (a)). The list asks swamp only for records spent in the last 8 days
+  (its 7, and one more for time zones), with `attributes.spentAt` in the query.
+  A request's page asks only for that request's own records, with
   `attributes.requestId`, so its total stays all-time. Keeping records for a set
   time, or folding old runs into one total, were the other options; both lose or
   reshape history, and neither was needed at today's volume.

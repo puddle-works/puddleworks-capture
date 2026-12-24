@@ -42,7 +42,7 @@ from a guess."
 - Carrying it through the Factory to the router was left as follow-up work there
   (PR #33).
 
-## Question for Mark
+## Question for the owner
 
 Issue #12 said every spec needs `effects`, but PR #33 made proposing not require
 it. The reason for that choice isn't recorded.

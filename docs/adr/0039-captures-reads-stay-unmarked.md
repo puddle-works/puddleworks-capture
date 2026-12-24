@@ -3,8 +3,8 @@
 ## Status
 
 Accepted (2026-12-24) by the portfolio manager under AUTO-REC, answer Q147-KIND
-(a). Mark can still switch to (b) before the next Capture version ships. Ships
-with Capture's next version.
+(a). The owner can still switch to (b) before the next Capture version ships.
+Ships with Capture's next version.
 
 ## Context
 
@@ -56,8 +56,8 @@ changes.
   running under the behavior's lock, so each caller's saved output is its own.
 - If a lifecycle is ever proposed, revisit this decision together with that
   proposal.
-- Mark can still choose option (b): give each saved output a per-viewer name
-  (and per-limit for lists), then mark `get_request`, `list_requests` and
+- The owner can still choose option (b): give each saved output a per-viewer
+  name (and per-limit for lists), then mark `get_request`, `list_requests` and
   `review_prompt` as reads, with an upgrade step and tests that run overlapping
   readers. That changes the names that recipes and `data.latest` readers use, so
   it needs its own version.

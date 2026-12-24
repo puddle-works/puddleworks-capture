@@ -52,7 +52,7 @@ the reasoning behind it.
 - The Slack app and the Capture app bring turns in at different moments, and
   pick the stand-in differently (README, Stand-in agents).
 
-## Questions for Mark
+## Questions for the owner
 
 Why does a one-person request need a second side, and why are decisions kept
 from stand-ins? The rule is recorded; the reasons aren't.

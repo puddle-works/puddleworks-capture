@@ -46,6 +46,6 @@ what it needs, but not why Capture should answer a puddlerouter phrase itself.
 - Without a `capture` behavior holding the requester on its people list, every
   ask fails, and puddlerouter only says swamp exited 1.
 
-## Question for Mark
+## Question for the owner
 
 Why should Capture carry its own recipe, given the sync cost above?

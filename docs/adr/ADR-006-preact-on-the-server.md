@@ -2,8 +2,8 @@
 
 ## Status: Accepted (2026-12-03)
 
-Proposed 2026-11-09. Accepted by Mark (C4 (a)), as the page is rendered this
-way.
+Proposed 2026-11-09. Accepted by the owner (C4 (a)), as the page is rendered
+this way.
 
 The same rule is in puddle-template (README and `CLAUDE.md`), builder-workbench
 (`CLAUDE.md`) and puddleworks-factory, word for word. Capture's page already
@@ -16,7 +16,7 @@ a read-only Preact page served by `@puddleworks/capture/web`. That page is now
 rendered on the server, from `extensions/models/_lib/web/page/`.
 
 No guidance for builders named a UI stack, so an app built from a request could
-use any of them, Rails included. Mark decided that every web UI is React or
+use any of them, Rails included. The owner decided that every web UI is React or
 Preact, not Rails.
 
 A page that ships inside a swamp extension has to pass the registry's file

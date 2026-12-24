@@ -3,15 +3,15 @@
 Each record says what was decided about Capture, why, and what it costs. Each
 has a Status, Context, Decision and Consequences. Where the reason for a
 decision was never written down, its Context says "rationale not recorded" and
-it ends with a question for Mark.
+it ends with a question for the owner.
 
 The first six use the older name form, `ADR-00N-title.md`. They are kept as they
 are, because the README and `tests/independence_test.ts` link to them. From 0007
 on, records are named `NNNN-title.md`.
 
 ADR-0007 to ADR-0020 were drafted on 2026-11-29 from decisions already recorded
-in this repository's issues, pull requests and commits, its Beads, and Mark's
-portfolio registry. Their dates are when each change was merged.
+in this repository's issues, pull requests and commits, its Beads, and the
+owner's portfolio registry. Their dates are when each change was merged.
 
 | ADR                                                              | Decision                                                                    | Status                                                |
 | ---------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -55,9 +55,9 @@ portfolio registry. Their dates are when each change was merged.
 | [ADR-0038](0038-reservoir-hub-cache-and-queue.md)                | The Reservoir hub runs Capture's request cache and a separate work queue    | Accepted (2026-12-23), partly built                   |
 | [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                 |
 
-## Not recorded here, because Mark hasn't decided
+## Not recorded here, because the owner hasn't decided
 
 - Bringing in extensions built outside Capture (#28).
 
-ADR-0013, ADR-0017 and ADR-0019 each end with a question for Mark about a reason
-that was never recorded.
+ADR-0013, ADR-0017 and ADR-0019 each end with a question for the owner about a
+reason that was never recorded.

@@ -1,4 +1,4 @@
-// The weekly triage clears the owner's drafts by Mark's rules and ranks the
+// The weekly triage clears the owner's drafts by the rules they set and ranks the
 // rest; it never touches anyone else's.
 import { describe, expect, it } from "./test_bdd.ts";
 import {

@@ -1,7 +1,7 @@
 // The weekly triage: which of the owner's drafts Quick Agree may clear by
 // rule, and a ranked shortlist of the rest for the owner to decide on. It
 // only plans; the triage method takes each step with act_for's rules, so
-// Capture still checks every one. Mark decided the rules on 18 December
+// Capture still checks every one. The owner decided the rules on 18 December
 // 2026 (Capture backlog triage T1 a, T3 b, T5 c).
 import { isClosed } from "./lifecycle.ts";
 import type { Request } from "./model.ts";

@@ -13,9 +13,9 @@ same `recipeId` on every example and `router.version` equal to
 `published.version`. `router.source` is shown, not checked, so a recipe built
 for another request can answer this one (factory#55's reused recipe).
 
-Amended (2026-11-10, issue #27, factory#78): Mark decided the person who asked
-runs the router test, `whenEmpty` must match exactly, and the result moves to
-build-result/v2. This replaces the 2026-11-09 amendment:
+Amended (2026-11-10, issue #27, factory#78): the owner decided the person who
+asked runs the router test, `whenEmpty` must match exactly, and the result moves
+to build-result/v2. This replaces the 2026-11-09 amendment:
 
 - **The outcome owner records the router test in Capture**, with
   `record_router_test`: the version installed on their desk and, per agreed
