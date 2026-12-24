@@ -53,7 +53,7 @@ their file access.
 
 - A factory, or anyone, can record a build result against a request by its id
   from any address. It is still refused unless its version and spec hash are the
-  ones agreed, and only builders can record one.
+  ones agreed, and only builders and the request's outcome owner can record one.
 - A participant can write an export anywhere they could write a file themselves,
   including over a file already there. Nothing is written for a request they
   can't read.

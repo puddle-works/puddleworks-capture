@@ -114,6 +114,20 @@ describe("reading a build result", () => {
     if (parsed.ok) expect("extra" in parsed.result).toBe(false);
   });
 
+  it("trims the published version, as an acceptance test's label is trimmed (#145)", () => {
+    const parsed = parseBuildResult(
+      releasingResult({
+        published: { version: " 2026.10.23.1 ", visibility: "public" },
+      }),
+    );
+    expect(parsed.ok && parsed.result.published?.version).toBe("2026.10.23.1");
+    expect(
+      parseBuildResult(
+        releasingResult({ published: { version: "  ", visibility: "public" } }),
+      ).ok,
+    ).toBe(false);
+  });
+
   it("says in plain words what is wrong with one that isn't", () => {
     expect(
       parseBuildResult({ ...buildResult(), apiVersion: "x" }),
@@ -668,6 +682,31 @@ describe("after a build", () => {
     expect(currentBuild(r)).toBe(undefined);
     expect(() => recordBuildResult(r, builder, releasingResult(), T3))
       .toThrowError(expect.objectContaining({ code: "invalid_state" }));
+  });
+
+  it("refuses a revised recipe's build under the label the version before was router-tested with (#145)", () => {
+    let r = routerTested(
+      recordBuildResult(agreedRequest(), builder, releasingResult(), T3),
+    );
+    expect(r.status).toBe("released");
+    r = revise(r, owner, T3);
+    r = propose(r, builder, T3);
+    r = agree(r, owner, { version: 2, specHash: "hash-v2" }, T3);
+    const v2 = releasingResult({
+      source: { ...releasingResult().source!, version: 2, specHash: "hash-v2" },
+      builtAt: "2026-10-24T09:00:00.000Z",
+    });
+    expect(() => recordBuildResult(r, builder, v2, T3)).toThrowError(
+      expect.objectContaining({
+        code: "invalid_input",
+        message: expect.stringContaining("2026.10.23.1"),
+      }),
+    );
+    const fresh = recordBuildResult(r, builder, {
+      ...v2,
+      published: { version: "2026.10.24.1", visibility: "public" },
+    }, T3);
+    expect(fresh.status).toBe("building");
   });
 
   it("can still be exported and withdrawn while building", () => {

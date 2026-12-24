@@ -24,7 +24,8 @@ jq -s -e 'map(select(has("registryChecks"))) | length == 1' "$out" \
 }
 jq -s -r '.[] | select(has("registryChecks")) |
   "content hash \(.contentHash)",
-  (.registryChecks[] | "\(.name): \(.status) - \(.message)")' "$out"
+  (.registryChecks[] | "\(.name): \(.status) - \(.message)"),
+  (.unresolvedWarnings[]? | "warning \(.ruleId): \(.message)")' "$out"
 jq -s -e '[.[] | .registryChecks[]?
   | select(.status != "passed" and .name != "version-exists")] | length == 0' \
   "$out" >/dev/null || {

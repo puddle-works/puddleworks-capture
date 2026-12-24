@@ -58,7 +58,8 @@ const common = {
     specHash: z.string().min(1).optional(),
   }).optional(),
   published: z.object({
-    version: z.string().min(1).max(100),
+    // Trimmed, as record_acceptance_test trims the label it tests (#145).
+    version: z.string().trim().min(1).max(100),
     visibility: z.enum(["public", "private"]),
   }).optional(),
   builtAt: z.iso.datetime(),

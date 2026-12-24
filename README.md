@@ -599,7 +599,11 @@ swamp behavior run capture record_build_result --input as=bea@example.com \
 `result` is a file path, relative to the repository or in full, an https URL,
 JSON text or, from a workflow, an object. The outcome owner or a builder may
 record one. Its `source.version` and `source.specHash` must be the agreed
-version's, so a build of something else is refused.
+version's, so a build of something else is refused. Each build needs a published
+version label of its own, trimmed of spaces: a label already used on the
+request, such as one a router test or acceptance test tried, is refused unless
+it is the same build again, perhaps built later. So a revised spec's build can't
+borrow the label the version before was tested under.
 
 An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
 follows up to 5 redirects itself and refuses one that leaves https before asking
@@ -1568,17 +1572,20 @@ run with the rest under `deno test`.
 
 CI does all of this on every pull request, in its `swamp` job. swamp needs a
 swamp-club account in CI, so the job runs only when the repository has the
-secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`. Without them, as on a fork's
-pull request, it passes with a warning that nothing was checked. It installs the
-swamp version `.swamp.yaml` names from swamp's GitHub release, checked against
-that release's checksums (`.github/scripts/install-swamp.sh`, which works on
-your machine too). Then it builds and typechecks the app, runs the app tests
-against the real build, checks every workflow against the requests behavior's
-methods (`swamp workflow validate`, with a behavior named `capture` made for
-it), and runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The
-dry run fails on anything that would stop a publish except a version already
-published, as the version changes only in a release. It lists its warnings
-without failing; they are accepted when publishing.
+secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN`, and only the steps that run
+swamp get them, so package install scripts and tests can't read them. Without
+them, as on a fork's pull request, it passes with a warning that nothing was
+checked. It installs the swamp version `.swamp.yaml` names from swamp's GitHub
+release, checked against that release's checksums
+(`.github/scripts/install-swamp.sh`, which works on your machine too). Then it
+builds and typechecks the app, runs the app tests against the real build, checks
+every workflow against the requests behavior's methods
+(`swamp workflow validate`, with a behavior named `capture` made for it), and
+runs the publish dry run (`.github/scripts/publish-dry-run.sh`). The dry run
+fails on anything that would stop a publish except a version already published,
+as the version changes only in a release. It prints the content hash, each
+registry check and each warning not yet accepted, without failing on the
+warnings; they are accepted when publishing.
 
 To try the extension from this checkout without publishing, in another swamp
 repository: `swamp extension source add <path to this checkout>`.

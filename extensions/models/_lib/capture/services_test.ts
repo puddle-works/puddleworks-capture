@@ -1145,6 +1145,8 @@ describe("build results", () => {
         ...result.source,
         url: `https://capture.example.com/requests/${id}`,
       },
+      // A label of its own: one already used can't name another result (#145).
+      published: { version: "2026.10.23.2", visibility: "public" },
     });
     expect(
       (await served.recordBuildResult(BEA, rewritten)).request.buildResults,

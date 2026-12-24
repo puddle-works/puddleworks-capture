@@ -57,7 +57,9 @@ it is.
   identical delivery may be recorded under it again (#138). It is only for
   general (app) specs: a recipe spec is still released only on a build result
   with its published recipe and a router test, so a desk with a factory and
-  recipes is unchanged.
+  recipes is unchanged. Since #145 a recipe's build result keeps the same
+  once-per-request label rule, as a router test counts for its label too: only
+  the same build, perhaps built later, may reuse a label.
 - **ADR-0007 to ADR-0020 come onto main** from the `puck/docs` branch, where
   they were drafted on 29 Nov from records of shipped decisions, so later ADRs
   no longer cite records that aren't here.
