@@ -18,6 +18,7 @@
  * @module
  */
 import { z } from "npm:zod@4.6.7";
+import { REQUEST_STATUSES } from "./_lib/domain/model.ts";
 import { titleSimilarity } from "./_lib/domain/stand_in.ts";
 
 export const ROW_FORMAT = "puddleworks.dev/capture-hub-row/v1";
@@ -33,10 +34,14 @@ const By = z.string().min(1).max(200).describe(
   "Who is acting: the hub's capture-hub-* workflows pass the run's login (run.initiatedBy).",
 );
 const Time = z.iso.datetime({ offset: true });
+/** The most a sent list may hold, as JSON: far above Capture's scale. */
+export const MAX_LIST_CHARS = 10_000_000;
 const Bool = z.preprocess(
   (v) => (v === "true" ? true : v === "false" || v === "" ? false : v),
   z.boolean().default(false),
 );
+
+// Extra fields a sender adds are dropped, never saved (z.object strips them).
 
 /** One person on a request, as the sender reads them. */
 const PersonSchema = z.object({
@@ -50,19 +55,19 @@ const ItemSchema = z.object({
   id: z.string().min(1).max(100),
   number: z.number().int().positive().nullable(),
   title: z.string().max(500),
-  status: z.string().min(1).max(40),
+  status: z.enum(REQUEST_STATUSES),
   updatedAt: Time,
   agreedVersion: z.number().int().positive().nullable(),
   agreedAt: Time.nullable(),
   people: z.array(PersonSchema).max(200).optional(),
-}).passthrough();
+});
 
 /** What a machine sends: one capture-request-list/v1 document. */
 const SentListSchema = z.object({
   format: z.literal(LIST_FORMAT),
   items: z.array(ItemSchema).max(5000),
   truncated: z.boolean(),
-}).passthrough();
+});
 
 export const ReceiveArgsSchema = z.object({
   by: By,
@@ -70,7 +75,18 @@ export const ReceiveArgsSchema = z.object({
     "The machine the list is from. It must be the run's own login without user:.",
   ),
   list: z.preprocess(
-    (v) => typeof v === "string" ? JSON.parse(v) : v,
+    (v, ctx) => {
+      const text = typeof v === "string" ? v : JSON.stringify(v ?? null);
+      if (text.length > MAX_LIST_CHARS) {
+        ctx.addIssue({
+          code: "custom",
+          message:
+            `A sent list may be at most ${MAX_LIST_CHARS} characters of JSON.`,
+        });
+        return z.NEVER;
+      }
+      return typeof v === "string" ? JSON.parse(v) : v;
+    },
     SentListSchema,
   ).describe("The machine's request list, as capture-request-list/v1."),
   full: Bool.describe(
@@ -140,6 +156,21 @@ const ResultSchema = z.object({
   text: z.string(),
 });
 export type Result = z.infer<typeof ResultSchema>;
+
+/**
+ * A row's data name: a hash of machine and id, so no two machine and id pairs
+ * share one, whatever '-' or other characters they hold (review CAP-H1).
+ */
+export async function rowName(machine: string, id: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${machine}\0${id}`),
+  );
+  return `row-${
+    [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0"))
+      .join("")
+  }`;
+}
 
 /** The machine a login stands for: user:mac-desk is mac-desk. */
 export function machineOf(by: string): string {
@@ -344,9 +375,9 @@ async function save(
 ): Promise<{ dataHandles: { name: string }[] }> {
   const handles = [];
   for (const r of changed) {
-    // Data names allow letters, digits, '.', '_' and '-' only.
-    const name = `row-${r.machine}-${r.id}`.replace(/[^A-Za-z0-9._-]/g, "_");
-    handles.push(await context.writeResource(ROW_SPEC, name, r));
+    handles.push(
+      await context.writeResource(ROW_SPEC, await rowName(r.machine, r.id), r),
+    );
   }
   const full: Result = {
     format: RESULT_FORMAT,

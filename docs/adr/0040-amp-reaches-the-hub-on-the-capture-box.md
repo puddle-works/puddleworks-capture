@@ -16,14 +16,17 @@ over, Capture's Building status is the shared signal between Herdr and Amp.
 
 This ADR amends [ADR-0034](0034-reservoir-one-list-from-many-machines.md) and
 [ADR-0038](0038-reservoir-hub-cache-and-queue.md). It records a route and a
-rule. It deploys nothing, moves no data and creates no login. Deploying the hub
-app, running the cutover and creating or storing the `user:amp` login each wait
-for the owner's own yes, asked as its own question.
+rule. It deploys nothing, moves no data, creates no login, changes no Desk pin
+and publishes nothing. Each of these five waits for the owner's own yes, asked
+as its own question: deploying the hub app, running the cutover that moves the
+Desk's data, creating or storing the `user:amp` login, changing the Mac Desk's
+pinned versions, and publishing a release.
 
 What is built: Capture's hub type (`@puddleworks/capture/hub`) with its
 `capture-hub-receive` and `capture-hub-list` workflows, `list_requests`
 `scope=shared`, and the sender script `docs/hub/send.sh`, all tested only in an
-orb. The Amp-thread heartbeat in amp-thread-control is not built yet.
+orb. The Amp-thread heartbeat is built in amp-thread-control's `skills/hub-beat`
+and not yet released.
 
 ## Context
 
@@ -131,6 +134,22 @@ account. Nothing else changes: the list's format stays the same.
   and its own link as the worker, sends `alive` between steps, and closes the
   job when it is done.
 
+### What the hub's cache trusts
+
+- **Each machine's rows are its own.** A row is keyed on its machine and request
+  id, and stored under a hash of the two, so one machine can't write or mark
+  gone another machine's row, whatever characters the names hold.
+- **A request's id is the sender's word.** When two machines hold the same id,
+  `list` shows the older copy as moved to the newer one (`movedTo`), as a move
+  with `export_snapshot` and `import` does. So a machine that sends another
+  machine's id with a newer time makes the other's row look moved to it. It
+  hides nothing, since both rows stay listed, and it is accepted for now: the
+  hub trusts its senders' ids, as it trusts their account of who did what
+  (ADR-0034).
+- **What a machine sends is bounded.** A list holds only Capture's own statuses
+  and fields, at most 5,000 requests and 10 million characters of JSON; extra
+  fields are dropped.
+
 ### What follows
 
 - **agent-exchange's Git folder is Herdr's alone** until herdr-agent moves onto
@@ -172,4 +191,6 @@ These go to the owner, each as its own question:
 - Deploying the hub app to the `capture` Box.
 - Running the cutover that moves the main Desk onto it.
 - Creating and storing the `user:amp` login.
+- Changing the Mac Desk's pinned versions to a release with this work.
+- Publishing a Capture or amp-thread-control release with this work.
 - How a blocked Amp thread is spotted.

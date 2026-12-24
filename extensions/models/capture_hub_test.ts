@@ -1,7 +1,8 @@
 import { describe, expect, it } from "./_lib/domain/test_bdd.ts";
+import { FakeSwamp } from "./_lib/capture/fake_swamp.ts";
 import {
-  type HubContext,
   ListArgsSchema,
+  MAX_LIST_CHARS,
   model,
   ReceiveArgsSchema,
 } from "./capture_hub.ts";
@@ -9,26 +10,12 @@ import {
 // deno-lint-ignore no-explicit-any
 type Loose = Record<string, any>;
 
-/** swamp's data as the hub sees it: every version written, read back in order. */
-function hub(): HubContext & { results: Record<string, unknown>[] } {
-  const saved: { spec: string; data: Record<string, unknown> }[] = [];
-  const results: Record<string, unknown>[] = [];
-  return {
-    definition: { name: "reservoir" },
-    readModelData: (_m, spec) =>
-      Promise.resolve(
-        saved.filter((s) => s.spec === spec).map((s) => ({
-          attributes: structuredClone(s.data),
-        })),
-      ),
-    writeResource: (spec, name, data) => {
-      saved.push({ spec, data: structuredClone(data) });
-      if (spec === "result") results.push(data);
-      return Promise.resolve({ name });
-    },
-    results,
-  };
+/** The hub on the repo's FakeSwamp: data keyed by name, "latest" refused. */
+function hub() {
+  const swamp = new FakeSwamp("capture-hub", "@puddleworks/capture/hub");
+  return Object.assign(swamp.context({}), { swamp });
 }
+type Hub = ReturnType<typeof hub>;
 
 const item = (
   id: string,
@@ -44,7 +31,7 @@ const item = (
   updatedAt,
   agreedVersion: status === "agreed" ? 2 : null,
   agreedAt: status === "agreed" ? "2026-12-20T10:00:00Z" : null,
-  yourRole: "requester",
+  yourRole: "outcome_owner",
 });
 const sent = (items: unknown[], truncated = false) => ({
   format: "puddleworks.dev/capture-request-list/v1",
@@ -58,7 +45,7 @@ const sent = (items: unknown[], truncated = false) => ({
 });
 
 async function send(
-  c: ReturnType<typeof hub>,
+  c: Hub,
   by: string,
   machine: string,
   items: unknown[],
@@ -71,15 +58,16 @@ async function send(
     list: JSON.stringify(sent(items)),
     ...extra,
   });
-  await model.methods.receive.execute(a, c, now);
-  return c.results.at(-1) as Loose;
+  const out = await model.methods.receive.execute(a, c, now);
+  c.swamp.checkHandles(out.dataHandles);
+  return c.swamp.data("result-receive") as Loose;
 }
-async function listAll(c: ReturnType<typeof hub>, args = {}) {
+async function listAll(c: Hub, args = {}) {
   await model.methods.list.execute(
     ListArgsSchema.parse({ by: "user:olive", ...args }),
     c,
   );
-  return (c.results.at(-1) as Loose).items as Loose[];
+  return (c.swamp.data("result-list") as Loose).items as Loose[];
 }
 
 describe("@puddleworks/capture/hub", () => {
@@ -220,5 +208,60 @@ describe("@puddleworks/capture/hub", () => {
       roles: ["requester"],
     }]);
     expect(row.status).toEqual("building");
+  });
+
+  it("keeps machine and id pairs apart, however their names overlap (CAP-H1)", async () => {
+    const c = hub();
+    // "machine" + "a-r1" and "machine-a" + "r1" once shared one data name.
+    await send(c, "user:machine-a", "machine-a", [
+      item("r1", 1, "Victim's request", "2026-12-24T10:00:00Z"),
+    ]);
+    await send(c, "user:machine", "machine", [
+      item("a-r1", 2, "Other request", "2026-12-24T10:00:00Z"),
+      item("x/y", 3, "Slash", "2026-12-24T10:00:00Z"),
+      item("x_y", 4, "Underscore", "2026-12-24T10:00:00Z"),
+    ]);
+    expect((await listAll(c)).map((r) => r.ref).sort()).toEqual([
+      "machine #2",
+      "machine #3",
+      "machine #4",
+      "machine-a #1",
+    ]);
+    // An empty full send from one machine marks only its own rows gone.
+    const r = await send(c, "user:machine", "machine", [], { full: true });
+    expect(r.counts.gone).toEqual(3);
+    expect((await listAll(c)).map((x) => x.ref)).toEqual(["machine-a #1"]);
+    // Every row has its own data name, and none is "latest".
+    const rows = c.swamp.latest().filter((x) => x.specName === "row");
+    expect(rows.length).toEqual(4);
+    expect(rows.every((x) => /^row-[0-9a-f]{64}$/.test(x.name))).toBe(true);
+  });
+
+  it("takes only Capture's statuses, drops extra fields, and caps a list's size", async () => {
+    const c = hub();
+    for (const status of ["Draft", " draft", "made-up"]) {
+      expect(
+        ReceiveArgsSchema.safeParse({
+          by: "user:m",
+          machine: "m",
+          list: sent([item("a", 1, "x", "2026-12-24T10:00:00Z", status)]),
+        }).success,
+      ).toBe(false);
+    }
+    await send(c, "user:m", "m", [{
+      ...item("a", 1, "x", "2026-12-24T10:00:00Z"),
+      secretExtra: "y".repeat(1000),
+    }]);
+    const [row] = await listAll(c);
+    expect("secretExtra" in row).toBe(false);
+    expect("yourRole" in row).toBe(false);
+    const big = JSON.stringify(sent([{
+      ...item("a", 1, "x", "2026-12-24T10:00:00Z"),
+      pad: "z".repeat(MAX_LIST_CHARS),
+    }]));
+    expect(
+      ReceiveArgsSchema.safeParse({ by: "user:m", machine: "m", list: big })
+        .success,
+    ).toBe(false);
   });
 });
