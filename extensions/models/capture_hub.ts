@@ -394,7 +394,7 @@ async function save(
 /** The `@puddleworks/capture/hub` model. */
 export const model = {
   type: "@puddleworks/capture/hub",
-  version: "2026.12.24.1",
+  version: "2026.12.25.1",
   globalArguments: z.object({}),
   resources: {
     row: {
