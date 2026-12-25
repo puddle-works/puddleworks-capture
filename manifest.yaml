@@ -79,8 +79,10 @@ description: |
     the machine that is the run's own login, and refuses another machine's
     list and drafts; list shows every machine's shared requests with their
     machine and number there ("mac-desk #12") and likely repeats. Each
-    machine's sender (docs/hub/send.sh) reads list_requests scope=shared and
-    runs the hub's receive remotely with its own server token.
+    machine's sender reads list_requests scope=shared and runs the hub's
+    receive remotely with its own server token. The sender script
+    (docs/hub/send.sh) is in the Capture source repository, not in the
+    installed package; the README's hub section says how to copy it.
 
   ## Apps
 
