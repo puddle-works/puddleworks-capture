@@ -153,8 +153,10 @@ account. Nothing else changes: the list's format stays the same.
   characters in its id makes the hub refuse that machine's whole send, each time
   the request is in it, and so every full send. The refusal names the item by
   its place in the list and its request number, such as "Item 2 in the list
-  (request #7)", and shows the id when every character is printable, so the
-  request can be found on its machine.
+  (request #7)", so the request can be found on its machine. When every
+  character of the id is printable ASCII, the refusal also shows the id, or for
+  an id over 100 characters only its first 40 characters and its length.
+  Otherwise it says the id isn't shown.
 - **A request's id is the sender's word.** When two machines hold the same id,
   `list` shows the older copy as moved to the newer one (`movedTo`), as a move
   with `export_snapshot` and `import` does. So a machine that sends another
