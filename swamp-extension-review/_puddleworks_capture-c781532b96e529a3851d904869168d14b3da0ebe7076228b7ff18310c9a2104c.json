@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.25.1",
+  "reviewedAt": "2026-12-25T14:33:52Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Exact build b7cf10102ef206ec64b0f1b28651fc223913d553 (content hash c781532b96e529a3851d904869168d14b3da0ebe7076228b7ff18310c9a2104c). Published git-history-secrets on b7cf101: clean, 338 commits, 0 findings, 0 allowed (on 6599f79: clean, 336 commits). The hub sender passes its token only by --token-file and never prints it (sender test, mutants S3/S4 caught in the 651bc60 review). The post-pass signed-in app builds left 0 copies of the sign-in values in either throwaway (match-only scan). No new finding in the chain."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Delta chain since the reviewed 2026.12.24.1 build: 8de24af, 22b3776, 651bc60 and 6599f79 each passed review; 6599f79..b7cf101 is one commit changing only docs/adr/0040 (+4/-2), confirmed by git diff --stat on a fresh signed-out clone. The hub's id refusal names the item by position and request number, and shows the id only when it is printable ASCII (the first 40 characters plus the length past 100). The 6599f79 leak probe found every message printable and at most 263 characters, with no echo of the input. ADR 0040 now states exactly this (closes that review's note N1)."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "One bad id refuses the whole send at argument parsing with a named item (capture_hub.ts:76-104), and send.sh keeps its checkpoint on a refusal or a truncated list (tests/hub_send_test.ts, mutants S1/S11 caught). ADR 0040:151-159 describes this accurately. Not verified under real swamp: how swamp prints a method-argument refusal on stderr."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Rerun signed out (env -i, throwaway HOME, deno 2.9.7 as in CI, network cut with unshare -rn) on b7cf101: deno task test 157 passed (524 steps), 0 failed, 12 ignored (the built-app test without dist, 5 Factory/Search contract tests, and 6 sender tests that need --allow-run=bash). tests/hub_send_test.ts with --allow-run=bash: 6 passed, 0 failed. tests/app_test.ts --allow-read: 17 passed, 1 ignored without dist; post-pass with the built app, 18 passed, 0 failed. check, lint (103 files) and fmt --check (187 files) exit 0. Lows L2 (manifest parser) and L4 (routine send untested) are fixed, with mutants S8-S10 now caught. Remaining gap, recorded as a note and not a finding: no test pins DEL (0x7f) in the id rule."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "A resend is counted unchanged and an older copy never overwrites a newer one. The routine incremental send carries changedSince from the checkpoint, with overlap, and moves the checkpoint only after success (tests/hub_send_test.ts:180-198). Two signed-in post-pass swamp app builds on b7cf101 gave the same dist tree hash 0da994c5...b076."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "capture-request/v1 and capture-request-list/v1 are unchanged in this chain; the hub accepts the list format as before. ItemSchema.id is a string, and the id rule is a superRefine on the list's items, so the refusal is per item and the format is unchanged. Factory and Search contract tests are ignored in this repository's offline run and were not run."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "The hub list has bounded items (max 5000) and field lengths, and extras are stripped. The 10 M-character cap bounds what is accepted. ADR 0040:167-175 states that the cap is checked only after swamp has parsed the list, so an oversized list is refused late (CAP-L6 fixed). The built app sets connect-src 'none'. No new handles or timers in the chain."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "manifest.yaml:174-184 lists 10 additionalFiles, all .md/.json/.yaml or LICENSE; docs/hub/send.sh no longer ships, and the manifest description says where to get it (L1 fixed). tests/package_files_test.ts guards the list. prose-term-lint on b7cf101: 0 findings in 47 files. A match-only check for the owner's handle in the tracked tree: 0 hits. release-fingerprint did not run (the swamp guard refused its nested dry run, no_credential), so there is no fingerprint result."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Hub item status is z.enum(REQUEST_STATUSES) (CAP-L2 fixed). Ids must match /^[\\x21-\\x7e]{1,100}$/ (capture_hub.ts:70), which closes the lone-surrogate row-name collision (CAP-L5 fixed). The hub has no settings (z.object({})). Stored rows still parse with RowSchema.id as a string."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Hub rows: infinite lifetime, garbageCollection 10; results: infinite, garbageCollection 20 (capture_hub.ts:447-455). git diff 07ba01b..b7cf101 shows no other lifetime or garbageCollection change since the published 2026.12.24.1."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Requesters can be added and removed, as reviewed at 2026.12.24.1. Hub rows get a goneAt flag rather than being deleted, by design (ADR 0040), and a later send revives a gone row."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "The hub checks the sending machine's identity and refuses a truncated full list before any write. Argument parsing refuses a bad id before anything is read. send.sh refuses to start without its settings and calls nothing (sender tests)."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Hub row names are row-<sha256(machine NUL id)> (CAP-H1 fixed). No writeResource name is or can compute to the reserved 'latest'. The tests' stand-in store (FakeSwamp, fake_swamp.ts:47-50) refuses 'latest', and the hub tests use it (CAP-M1 fixed)."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "With hashed row names, one machine can no longer overwrite another's rows. goneAt flags are limited to the sending login's own machine. scope=shared is builder-only and excludes drafts. ADR 0040's section on what the hub's cache trusts records that movedTo trusts the sender's id."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "manifest.yaml and the capture, web, slack and hub models are all 2026.12.25.1, and each model's last upgrades toVersion equals its version. The hub's first bump has an identity entry over z.object({}) settings (the ef2d415 review's L1, fixed in 8de24af). Tests pin the slack and hub versions against the manifest (L2 and L3, fixed)."
+    }
+  ]
+}
