@@ -179,5 +179,4 @@ additionalFiles:
   - docs/contracts/capture-request-list-v1.example.json
   - docs/slack/capture-app-manifest.yaml
   - docs/hub/grants-hub.yaml
-  - docs/hub/send.sh
   - LICENSE

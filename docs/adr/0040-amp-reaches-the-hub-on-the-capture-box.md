@@ -25,8 +25,11 @@ pinned versions, and publishing a release.
 What is built: Capture's hub type (`@puddleworks/capture/hub`) with its
 `capture-hub-receive` and `capture-hub-list` workflows, `list_requests`
 `scope=shared`, and the sender script `docs/hub/send.sh`, all tested only in an
-orb. The Amp-thread heartbeat is built in amp-thread-control's `skills/hub-beat`
-and not yet released.
+orb. The sender script is not part of the installed package, because swamp
+packages no shell scripts: people copy it from the Capture source repository
+into the repository that holds their Capture and make it executable. The
+Amp-thread heartbeat is built in amp-thread-control's `skills/hub-beat` and not
+yet released.
 
 ## Context
 
@@ -122,13 +125,15 @@ account. Nothing else changes: the list's format stays the same.
 
 ### How the sender and the Amp heartbeat work (HUB-D2 (a), HUB-D3 (a))
 
-- **The sender is a short script** (`docs/hub/send.sh` in Capture), run by the
-  operating system's timer as ADR-0034 says. It reads `scope=shared` changed
-  since its last successful send, less a few minutes' overlap, and runs the
-  hub's `capture-hub-receive` remotely with the machine's own server token. Once
-  a day, and on the first send, it sends every shared request with `full`, so
-  the hub marks any that left the list as gone. Its checkpoint moves only after
-  the hub accepts a send.
+- **The sender is a short script** (`docs/hub/send.sh` in the Capture source
+  repository, not in the installed package). People copy it into the repository
+  that holds their Capture, make it executable, and run it from the operating
+  system's timer as ADR-0034 says. It reads `scope=shared` changed since its
+  last successful send, less a few minutes' overlap, and runs the hub's
+  `capture-hub-receive` remotely with the machine's own server token. Once a
+  day, and on the first send, it sends every shared request with `full`, so the
+  hub marks any that left the list as gone. Its checkpoint moves only after the
+  hub accepts a send.
 - **The Amp-thread heartbeat lives in amp-thread-control**, the Amp edge, so the
   queue still knows nothing about Amp. A thread claims with a 60-minute lease
   and its own link as the worker, sends `alive` between steps, and closes the

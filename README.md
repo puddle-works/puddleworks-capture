@@ -1567,8 +1567,20 @@ takes the machine's name from the login itself, so `user:mac-desk` can only send
 mac-desk's requests. People, or Amp's login, run `@puddleworks/capture-hub-list`
 to see every machine's requests.
 
-On each machine, in the repository that holds its Capture, run the sender from
-the operating system's timer every few minutes:
+The sender script is not part of the installed package, because swamp packages
+no shell scripts. On each machine, copy `docs/hub/send.sh` from the Capture
+source repository into the repository that holds its Capture, and make it
+executable. Here `../puddleworks-capture` stands for your checkout of the
+Capture source:
+
+```bash
+mkdir -p docs/hub
+cp ../puddleworks-capture/docs/hub/send.sh docs/hub/send.sh
+chmod +x docs/hub/send.sh
+```
+
+Then, in that repository, run the sender from the operating system's timer every
+few minutes:
 
 ```bash
 CAPTURE_HUB=wss://hub.example CAPTURE_HUB_TOKEN=~/.config/capture-hub/token \
