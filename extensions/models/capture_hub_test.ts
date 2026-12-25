@@ -71,6 +71,22 @@ async function listAll(c: Hub, args = {}) {
 }
 
 describe("@puddleworks/capture/hub", () => {
+  it("declares its type at the version the manifest publishes", async () => {
+    expect(model.type).toBe("@puddleworks/capture/hub");
+    const manifest = await Deno.readTextFile(
+      new URL("../../manifest.yaml", import.meta.url),
+    );
+    expect(model.version).toBe(
+      manifest.match(/^version: "([^"]+)"$/m)?.[1],
+    );
+  });
+
+  it("upgrades existing instances to its version, keeping their settings", () => {
+    const last = model.upgrades.at(-1)!;
+    expect(last.toVersion).toBe(model.version);
+    expect(last.upgradeAttributes({})).toEqual({});
+  });
+
   it("receive keeps the latest copy of each request, from the login's own machine", async () => {
     const c = hub();
     const r1 = await send(c, "user:mac-desk", "mac-desk", [

@@ -38,6 +38,10 @@ describe("@puddleworks/capture/slack", () => {
     );
   });
 
+  it("upgrades existing instances to its version", () => {
+    expect(model.upgrades.at(-1)!.toVersion).toBe(model.version);
+  });
+
   it("needs a channel and both tokens, and marks the tokens sensitive", () => {
     expect(model.globalArguments.safeParse({ channel: "C1" }).success).toBe(
       false,

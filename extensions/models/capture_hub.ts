@@ -396,6 +396,13 @@ export const model = {
   type: "@puddleworks/capture/hub",
   version: "2026.12.25.1",
   globalArguments: z.object({}),
+  upgrades: [
+    {
+      toVersion: "2026.12.25.1",
+      description: "Only the version changed; the hub has no settings.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+  ],
   resources: {
     row: {
       description:
