@@ -1601,6 +1601,7 @@ successful send. The script's header lists its other settings.
 ```bash
 deno task check && deno task lint && deno task test
 # the hub sender's tests run bash with a stub swamp, so they need --allow-run
+# (CI runs this command as its own step, with no secrets and no swamp)
 deno test --allow-read --allow-write --allow-run=bash tests/hub_send_test.ts
 deno task build:web   # after changing web/, rebuild the bundled page
 deno fmt --check
