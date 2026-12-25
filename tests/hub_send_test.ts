@@ -53,8 +53,13 @@ async function run(
   settings: Partial<Record<Name, string>>,
   read = list(false),
   send = '{"status":"succeeded"}',
+  state: Record<string, string> = {},
 ) {
   const dir = await Deno.makeTempDir({ prefix: "capture-hub-send-test-" });
+  await Deno.mkdir(join(dir, "state"));
+  for (const [name, text] of Object.entries(state)) {
+    await Deno.writeTextFile(join(dir, "state", name), text);
+  }
   for (const name of ["swamp", "stub-swamp"]) {
     const path = join(dir, name);
     await Deno.writeTextFile(
@@ -170,4 +175,24 @@ test("send.sh keeps its checkpoint when the hub refuses the send", async () => {
   assertEquals(r.code, 1);
   assertStringIncludes(r.stderr, "the hub's run ended failed; checkpoint kept");
   assertEquals(r.checkpoint, null);
+});
+
+test("send.sh's routine send reads changes since its checkpoint and isn't full", async () => {
+  const since = "2026-12-25T10:00:00Z";
+  const before = Math.floor(Date.now() / 1000);
+  // A full send a minute ago, so the next full one is a day away.
+  const r = await run(SETTINGS, list(false), '{"status":"succeeded"}', {
+    checkpoint: `${since}\n`,
+    "last-full": `${before - 60}\n`,
+  });
+  const after = Math.ceil(Date.now() / 1000);
+  assertEquals(r.code, 0, r.stderr);
+  assertStringIncludes(r.stdout, "sent 1 request(s) as mac-desk (full=false)");
+  const [read] = r.calls!.trim().split("\n");
+  assertStringIncludes(read, `--input changedSince=${since}`);
+  assertEquals(JSON.parse(r.sent!).full, false);
+  assertEquals(r.lastFull?.trim(), `${before - 60}`);
+  // The next checkpoint is when this send started, less the 300 s overlap.
+  const next = Date.parse(r.checkpoint!.trim()) / 1000;
+  assert(next >= before - 300 && next <= after - 300, r.checkpoint!);
 });

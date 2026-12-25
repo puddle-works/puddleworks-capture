@@ -64,7 +64,7 @@ jobs:
       # The hub sender's tests run bash with a stub swamp and no network, so
       # they need --allow-run, which the main test step doesn't grant.
       - name: Test the hub sender
-        run: deno test --allow-read --allow-write --allow-run=bash tests/hub_send_test.ts
+        run: deno test --frozen --allow-read --allow-write --allow-run=bash tests/hub_send_test.ts
 
   # The Capture app and swamp itself (#89): the app's own type check and a
   # real build, so the bundle test reads what ships; every workflow checked

@@ -52,12 +52,8 @@ const PersonSchema = z.object({
 
 /** One request summary in a sent list: capture-request-list/v1's guaranteed fields, plus people. */
 const ItemSchema = z.object({
-  // Printable ASCII only: TextEncoder turns any lone surrogate into U+FFFD,
-  // so two such ids would share one row name (CAP-L5).
-  id: z.string().regex(
-    /^[\x21-\x7e]{1,100}$/,
-    "An id must be 1 to 100 printable ASCII characters, with no spaces.",
-  ),
+  // Checked with the list (SentListSchema), which can say which item it is.
+  id: z.string(),
   number: z.number().int().positive().nullable(),
   title: z.string().max(500),
   status: z.enum(REQUEST_STATUSES),
@@ -67,10 +63,45 @@ const ItemSchema = z.object({
   people: z.array(PersonSchema).max(200).optional(),
 });
 
+/**
+ * Printable ASCII only: TextEncoder turns any lone surrogate into U+FFFD, so
+ * two such ids would share one row name (CAP-L5).
+ */
+const ID = /^[\x21-\x7e]{1,100}$/;
+
+/**
+ * Why an item's id is refused, naming the item by its place in the list and
+ * its request number, and its id only when every character is printable.
+ */
+function idRefusal(index: number, item: { id: string; number: number | null }) {
+  const id = item.id;
+  const shown = !/^[\x20-\x7e]*$/.test(id)
+    ? "its id isn't shown, as it holds characters that aren't printable ASCII"
+    : id.length > 100
+    ? `its id starts ${
+      JSON.stringify(id.slice(0, 40))
+    } and is ${id.length} characters long`
+    : `its id is ${JSON.stringify(id)}`;
+  const request = item.number === null ? "" : ` (request #${item.number})`;
+  return `Item ${
+    index + 1
+  } in the list${request} can't be taken: ${shown}. An id must be 1 to 100 printable ASCII characters, with no spaces.`;
+}
+
 /** What a machine sends: one capture-request-list/v1 document. */
 const SentListSchema = z.object({
   format: z.literal(LIST_FORMAT),
-  items: z.array(ItemSchema).max(5000),
+  items: z.array(ItemSchema).max(5000).superRefine((items, ctx) => {
+    items.forEach((item, i) => {
+      if (!ID.test(item.id)) {
+        ctx.addIssue({
+          code: "custom",
+          path: [i, "id"],
+          message: idRefusal(i, item),
+        });
+      }
+    });
+  }),
   truncated: z.boolean(),
 });
 

@@ -260,16 +260,37 @@ describe("@puddleworks/capture/hub", () => {
       ReceiveArgsSchema.safeParse({
         by: "user:m",
         machine: "m",
-        list: sent([item(id, 1, "x", "2026-12-24T10:00:00Z")]),
+        list: sent([
+          item("ok-1", 1, "x", "2026-12-24T10:00:00Z"),
+          item(id, 7, "y", "2026-12-24T10:00:00Z"),
+        ]),
       });
-    for (
-      const id of ["a\uD800", "a\uDC00", "a b", "é", "a\n", "x".repeat(101)]
-    ) {
+    const rule =
+      "An id must be 1 to 100 printable ASCII characters, with no spaces.";
+    const hidden =
+      "its id isn't shown, as it holds characters that aren't printable ASCII";
+    // The refusal names the item, so its request can be found (review L3),
+    // and never repeats a byte that isn't printable ASCII.
+    const cases: [string, string][] = [
+      ["a\uD800", hidden],
+      ["a\uDC00", hidden],
+      ["é", hidden],
+      ["a\n", hidden],
+      ["a b", 'its id is "a b"'],
+      ["", 'its id is ""'],
+      [
+        "x".repeat(101),
+        `its id starts "${"x".repeat(40)}" and is 101 characters long`,
+      ],
+    ];
+    for (const [id, shown] of cases) {
       const parsed = parse(id);
       expect(parsed.success).toBe(false);
-      expect(parsed.error?.issues[0].message).toEqual(
-        "An id must be 1 to 100 printable ASCII characters, with no spaces.",
-      );
+      const messages = parsed.error?.issues.map((i) => i.message);
+      expect(messages).toEqual([
+        `Item 2 in the list (request #7) can't be taken: ${shown}. ${rule}`,
+      ]);
+      expect(/^[\x20-\x7e]*$/.test(messages![0])).toBe(true);
     }
     for (const id of ["!", "~", "x".repeat(100)]) {
       expect(parse(id).success).toBe(true);

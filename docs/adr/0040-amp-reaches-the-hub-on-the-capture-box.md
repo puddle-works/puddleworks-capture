@@ -148,7 +148,13 @@ account. Nothing else changes: the list's format stays the same.
   the hub refuses a list with any other id. The hash reads the id as UTF-8,
   which turns every lone surrogate into the same replacement character, so ids
   such as `a\uD800` and `a\uDC00` would otherwise share one row (CAP-L5).
-  Capture's own ids are UUIDs, so only a misbehaving sender is refused.
+  Capture makes UUIDs, but `import` takes any id that isn't empty, so one
+  imported request with a space, a non-ASCII character or more than 100
+  characters in its id makes the hub refuse that machine's whole send, each time
+  the request is in it, and so every full send. The refusal names the item by
+  its place in the list and its request number, such as "Item 2 in the list
+  (request #7)", and shows the id when every character is printable, so the
+  request can be found on its machine.
 - **A request's id is the sender's word.** When two machines hold the same id,
   `list` shows the older copy as moved to the newer one (`movedTo`), as a move
   with `export_snapshot` and `import` does. So a machine that sends another
