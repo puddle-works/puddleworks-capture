@@ -52,7 +52,12 @@ const PersonSchema = z.object({
 
 /** One request summary in a sent list: capture-request-list/v1's guaranteed fields, plus people. */
 const ItemSchema = z.object({
-  id: z.string().min(1).max(100),
+  // Printable ASCII only: TextEncoder turns any lone surrogate into U+FFFD,
+  // so two such ids would share one row name (CAP-L5).
+  id: z.string().regex(
+    /^[\x21-\x7e]{1,100}$/,
+    "An id must be 1 to 100 printable ASCII characters, with no spaces.",
+  ),
   number: z.number().int().positive().nullable(),
   title: z.string().max(500),
   status: z.enum(REQUEST_STATUSES),

@@ -143,7 +143,12 @@ account. Nothing else changes: the list's format stays the same.
 
 - **Each machine's rows are its own.** A row is keyed on its machine and request
   id, and stored under a hash of the two, so one machine can't write or mark
-  gone another machine's row, whatever characters the names hold.
+  gone another machine's row, whatever `-`, `/` or other marks the names hold. A
+  request's id must be 1 to 100 printable ASCII characters with no spaces, and
+  the hub refuses a list with any other id. The hash reads the id as UTF-8,
+  which turns every lone surrogate into the same replacement character, so ids
+  such as `a\uD800` and `a\uDC00` would otherwise share one row (CAP-L5).
+  Capture's own ids are UUIDs, so only a misbehaving sender is refused.
 - **A request's id is the sender's word.** When two machines hold the same id,
   `list` shows the older copy as moved to the newer one (`movedTo`), as a move
   with `export_snapshot` and `import` does. So a machine that sends another
@@ -153,7 +158,13 @@ account. Nothing else changes: the list's format stays the same.
   (ADR-0034).
 - **What a machine sends is bounded.** A list holds only Capture's own statuses
   and fields, at most 5,000 requests and 10 million characters of JSON; extra
-  fields are dropped.
+  fields are dropped. The size cap is checked after swamp has parsed the list:
+  `capture-hub-receive` takes `list` as an object, so swamp reads the sender's
+  JSON first, and the hub then measures it written out again. An oversized list
+  is still refused, but late, after swamp has read all of it, not before
+  (CAP-L6). Taking `list` as a string would move the check earlier, but it needs
+  a matching change to `send.sh` and a real swamp run to prove, so the input
+  stays an object for now.
 
 ### What follows
 

@@ -253,6 +253,29 @@ describe("@puddleworks/capture/hub", () => {
     expect(rows.every((x) => /^row-[0-9a-f]{64}$/.test(x.name))).toBe(true);
   });
 
+  it("takes only printable ASCII ids, so no two ids share a data name (CAP-L5)", () => {
+    // TextEncoder turns each lone surrogate into U+FFFD: these two once
+    // shared one row name, and only one was listed.
+    const parse = (id: string) =>
+      ReceiveArgsSchema.safeParse({
+        by: "user:m",
+        machine: "m",
+        list: sent([item(id, 1, "x", "2026-12-24T10:00:00Z")]),
+      });
+    for (
+      const id of ["a\uD800", "a\uDC00", "a b", "é", "a\n", "x".repeat(101)]
+    ) {
+      const parsed = parse(id);
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues[0].message).toEqual(
+        "An id must be 1 to 100 printable ASCII characters, with no spaces.",
+      );
+    }
+    for (const id of ["!", "~", "x".repeat(100)]) {
+      expect(parse(id).success).toBe(true);
+    }
+  });
+
   it("takes only Capture's statuses, drops extra fields, and caps a list's size", async () => {
     const c = hub();
     for (const status of ["Draft", " draft", "made-up"]) {
