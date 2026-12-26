@@ -1,120 +1,137 @@
 # Reservoir hub deployment runbook
 
 **Draft for review. Do not deploy from this document yet.** The combined Box
-release, its exact versions and its production access policy are not prepared
-or tested. The owner must separately approve the deploy, any Box start or
+release, its exact versions and its production access policy are not prepared or
+tested. The owner must separately approve the deploy, any Box start or
 additional cost, credentials, publication and the Desk data move.
 
 ## Approvals in plain language
 
 The owner must separately approve making the server reachable from the public
 internet, deploying the exact release, and starting the Box or allowing a
-deployment to start it automatically. A deployment approval does not cover
-those other actions. The portfolio manager must relay each approval before the
-corresponding action; record the relay link, approved target, scope and time.
-If any approval or its target is unclear, stop and ask the manager.
+deployment to start it automatically. A deployment approval does not cover those
+other actions. The portfolio manager must relay each approval before the
+corresponding action; record the relay link, approved target, scope and time. If
+any approval or its target is unclear, stop and ask the manager.
 
-The intended destination is the owner's existing `capture` Box: one public
-swamp serve holds the Capture requests behavior, Reservoir's read-only cache
-and agent-exchange's separate queue. Amp and Herdr reach it over `wss://`.
-Each Amp thread renews its own 60-minute lease between steps; no Box watcher
-detects blocked threads. Until the hub is live, Building is the interim shared
-signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md).
+The intended destination is the owner's existing `capture` Box: one public swamp
+serve holds the Capture requests behavior, Reservoir's read-only cache and
+agent-exchange's separate queue. Amp and Herdr reach it over `wss://`. Each Amp
+thread renews its own 60-minute lease between steps; no Box watcher detects
+blocked threads. Until the hub is live, Building is the interim shared signal,
+not an atomic lock. See
+[ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md).
 
 ## Words used here
 
 - **Principal:** the login the hub sees for a call, such as `user:amp`.
-- **Grants:** the hub's access rules: which principal may run which workflow
-  or read which data.
+- **Grants:** the hub's access rules: which principal may run which workflow or
+  read which data.
 - **Orb:** an Amp sandbox machine where a thread does its work; releases are
   built and deployed from one.
 
 ## Before asking to deploy
 
 1. Produce and independently review a reproducible Box release that puts all
-   three behaviors and their workflows in the **same** serve repository. Pin
-   the Swamp binary with its checksum and the exact Capture and agent-exchange
+   three behaviors and their workflows in the **same** serve repository. Pin the
+   Swamp binary with its checksum and the exact Capture and agent-exchange
    package versions or reviewed source commits. Record whether each package is
    published; publication needs its own approval. A local test copied source
    commits, so it does not prove a published Capture version includes the hub.
-2. Build and test that release with disposable data. Verify startup, restart
-   and persistence, all required workflow definitions, a successful authorized
-   run and a specific authentication refusal. Exercise cache, queue and
-   Capture together. The previous Box test used a different, throwaway app;
-   it did not test this combined release.
+2. Build and test that release with disposable data. Verify startup, restart and
+   persistence, all required workflow definitions, a successful authorized run
+   and a specific authentication refusal. Exercise cache, queue and Capture
+   together. The previous Box test used a different, throwaway app; it did not
+   test this combined release.
 3. Review the complete authorization policy before the app is public. Combine
    [the cache example](grants-hub.yaml) with agent-exchange's
    `docs/hub/grants-queue.yaml` and the Capture app's own grants; neither
    example alone is a complete policy. Give each principal only its necessary
-   workflows and result data. Do not grant non-admins direct `run` on the
-   cache, queue or Capture behavior: that would let them supply another actor.
-   Verify that `user:amp` cannot agree as the owner.
+   workflows and result data. Do not grant non-admins direct `run` on the cache,
+   queue or Capture behavior: that would let them supply another actor. Verify
+   that `user:amp` cannot agree as the owner.
 4. Specify how the release stores its repository, Swamp home and config in
    `AMP_DEPLOYMENT_DATA_DIRECTORY`, how it backs them up, and how a restore is
-   tested. The Box's persistent directory survives redeploys, not deletion.
-   Record the existing app, data and release before choosing a deployment
-   target. A second app has a separate data directory and cannot simply share
-   the existing app's files; do not assume it runs in the same serve.
+   tested. The Box's persistent directory survives redeploys, not deletion. The
+   owner chose the target (ADR-0041): Reservoir runs as its own app on the
+   `capture` Box, with its own data directory, and stays the one hub. Record the
+   existing app, its data and its release first; inspecting them needs its own
+   approval. If the existing app holds a Capture record or a queue, stop: they
+   move into Reservoir's serve only under their own reviewed cutover plan, with
+   its own backup, writer freeze and approval (Y487 (a)). That plan is not
+   written yet. Two serves never each hold part of the hub.
 5. Check the current Box size, payer, schedule and projected cost with the
    owner. The last report named a `b1.tiny`; the published rate is $0.60 per
    running day, or $18 per 30 days continuously. Adding an app to an already
-   running Box does not itself add a second Box charge. The actual future
-   payer is not settled by the observed included-hour usage; check it rather
-   than assuming. See [Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing).
+   running Box does not itself add a second Box charge. The actual future payer
+   is not settled by the observed included-hour usage; check it rather than
+   assuming. See
+   [Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing).
 6. A Box app's address is public by default. Write a containment step for a
    failed or unverified deployment: make the app private or stop the app (only
    this app, not the whole Box, which would stop every other app on it), who
    does it, and how to check from outside that the address answers only with
    Amp's sign-in page or not at all. Get the owner's approval of that step,
    relayed by the manager, together with the deploy.
-7. If the release changes the Swamp version, plan a quiesced backup of the
-   app's data directory, taken just before the deploy under its own approval,
-   so a failed deploy can be undone without running an older Swamp on data a
-   newer one has changed.
+7. If the release changes the Swamp version, plan a quiesced backup of the app's
+   data directory, taken just before the deploy under its own approval, so a
+   failed deploy can be undone without running an older Swamp on data a newer
+   one has changed.
+8. A thread on the Box runs with sudo and could read or delete the existing
+   app's files. The owner accepted that risk only with these controls (Y488
+   (a)), so check each before any Reservoir deploy, and before any Reservoir
+   thread runs on the Box, and stop if one is missing:
+   - the existing app's data directory is backed up and a restore of it is
+     proven on a scratch copy, each under its own relayed approval;
+   - every Reservoir thread works only inside Reservoir's own data directory, an
+     instruction to the thread, not an enforced limit;
+   - the hub's port is restricted by its own access policy (item 3), not by app
+     separation;
+   - no service without sign-in runs on the shared Box.
 
 ## Only after separate approvals are relayed
 
 1. Record the manager's relay of the owner's separate approvals for the exact
    reviewed release and deployment target, and for public exposure at the
    specified `wss://` address. Confirm the rollback plan. If the Box is stopped
-   or the deployment could start it automatically because of its schedule,
-   stop until the manager relays the owner's separate approval for that start
-   and its cost. Record the relayed approval of the containment step from
-   item 6 above, and of the pre-change backup from item 7 when the Swamp
-   version changes. Do not create another Box, change its schedule, publish
-   packages, create credentials or move data under a deploy approval.
+   or the deployment could start it automatically because of its schedule, stop
+   until the manager relays the owner's separate approval for that start and its
+   cost. Record the relayed approval of the containment step from item 6 above,
+   of the pre-change backup from item 7 when the Swamp version changes, and of
+   the existing app's backup and restore test from item 8. Do not create another
+   Box, change its schedule, publish packages, create credentials or move data
+   under a deploy approval.
 2. Install only separately approved deployment secrets without printing them.
-   Deploy the approved pushed release from a Linux x64 orb to the existing
-   Box using its reviewed Box configuration. If the target differs from any
+   Deploy the approved pushed release from a Linux x64 orb to the existing Box
+   using its reviewed Box configuration. If the target differs from any
    approval, stop and ask rather than proceeding.
 3. Check the deployed commit, readiness and persistent data. Complete a human
    device sign-in if required. With separately approved test identities and
    synthetic data, check authorized and denied remote calls, the cache and
    queue, and the 60-minute heartbeat. Verify that the running hub loaded the
-   approved policy, not just that the policy file was prepared. If the
-   installed policy or its loaded identity cannot be verified, stop and
-   immediately carry out the approved containment step, as for a failure. Do
-   not claim live Desk cutover from these checks.
+   approved policy, not just that the policy file was prepared. If the installed
+   policy or its loaded identity cannot be verified, stop and immediately carry
+   out the approved containment step, as for a failure. Do not claim live Desk
+   cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
-   manager, for a recovery deployment of the identified previous release. If
-   the failed release changed the Swamp version, never start the previous
-   release on the data the newer Swamp has touched: stop the app, set its
-   current data aside, restore the quiesced backup taken before the deploy,
-   then redeploy the previous release. Keep the set-aside data for
-   reconciliation; do not drop writes made after the backup. For a first
-   deployment there is no previous release: immediately carry out the
-   containment step approved with the deploy, check from outside that the
-   address answers only with Amp's sign-in page or not at all, and ask the
-   manager for an approved recovery plan. Never delete the Box or its data as
-   a shortcut.
+   manager, for a recovery deployment of the identified previous release. If the
+   failed release changed the Swamp version, never start the previous release on
+   the data the newer Swamp has touched: stop the app, set its current data
+   aside, restore the quiesced backup taken before the deploy, then redeploy the
+   previous release. Keep the set-aside data for reconciliation; do not drop
+   writes made after the backup. For a first deployment there is no previous
+   release: immediately carry out the containment step approved with the deploy,
+   check from outside that the address answers only with Amp's sign-in page or
+   not at all, and ask the manager for an approved recovery plan. Never delete
+   the Box or its data as a shortcut.
 
 ## What can be undone
 
 - **A deploy:** redeploy the previous release; the Box keeps the live release
-  and the two before it. If the deploy changed the Swamp version, first set
-  the current data aside and restore the pre-change backup, as in step 4. A
-  first deployment is contained instead, as above.
+  and the two before it. If the deploy changed the Swamp version, first set the
+  current data aside and restore the pre-change backup, as in step 4. A first
+  deployment is contained instead, as above.
 - **Public exposure:** make the app private again and check from outside that
   the address answers only with Amp's sign-in page or not at all.
 - **A Box start:** stop the Box; its disk and data are kept, but running time
@@ -127,14 +144,14 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
 ## Non-secret evidence to retain
 
 Record the approval relay links, release commit and artifact checksums, Box and
-app identifiers, public address, start and finish times, observed Box state,
-and the deployed release identity. Identify the installed policy by its source
+app identifiers, public address, start and finish times, observed Box state, and
+the deployed release identity. Identify the installed policy by its source
 revision and full file checksum, record the hub's evidence that it loaded that
 same policy, and retain the approved policy identity for comparison. Record
-readiness, persistence and each authorized and denied synthetic check,
-including failures and the recovery decision. Keep logs in an approved private
-location after checking them for secrets and personal data; never include
-credentials or snapshot contents.
+readiness, persistence and each authorized and denied synthetic check, including
+failures and the recovery decision. Keep logs in an approved private location
+after checking them for secrets and personal data; never include credentials or
+snapshot contents.
 
 The separate [Amp login](amp-login-runbook.md) and
 [Desk cutover](desk-cutover-runbook.md) runbooks are also drafts. The old Desk

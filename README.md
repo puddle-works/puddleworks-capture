@@ -1554,7 +1554,10 @@ deployed or moved yet.
 Draft runbooks cover [hub deployment](docs/hub/deploy-runbook.md), the
 [Amp hub login](docs/hub/amp-login-runbook.md), and the
 [Desk cutover](docs/hub/desk-cutover-runbook.md). They identify missing tests
-and separate approvals; none is permission to make a live change.
+and separate approvals; none is permission to make a live change. As the owner
+chose, the hub deploys as its own app on the `capture` Box, and only after the
+app already there is backed up and its restore proven; any Capture records or
+queue that app holds move into the hub under their own reviewed cutover.
 
 #### Run a hub and send to it
 
