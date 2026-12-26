@@ -1552,9 +1552,10 @@ Building leaves it alone. See
 deployed or moved yet.
 
 The planned shared Amp login cannot prevent one thread from acting on another
-thread's queue claim. A [proposed isolation design](docs/hub/thread-isolation-design.md)
-describes what must be proved before relying on a separate login per thread;
-it is not implemented or approved.
+thread's queue claim. A
+[proposed isolation design](docs/hub/thread-isolation-design.md) describes what
+must be proved before relying on a separate login per thread; it is not
+implemented or approved.
 
 #### Run a hub and send to it
 

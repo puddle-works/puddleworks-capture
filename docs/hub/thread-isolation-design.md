@@ -22,24 +22,24 @@ for it.
 - **Principal:** the login the hub sees for a call, such as `user:amp`.
 - **Provisioner:** the trusted program that creates a login and token for one
   thread and hands it over.
-- **Broker:** a provisioner that runs as a separate service and issues tokens
-  on request.
+- **Broker:** a provisioner that runs as a separate service and issues tokens on
+  request.
 - **Attestation:** proof, supplied by Amp rather than by the thread itself, of
   which thread is asking.
 
 ## What this covers
 
 The isolation proposed here covers **queue claims only**: claim, heartbeat and
-close on the agent-exchange queue. It does not cover Capture's own steps, and
-it does not make reads private.
+close on the agent-exchange queue. It does not cover Capture's own steps, and it
+does not make reads private.
 
 **Capture steps stay a separate open question for the owner.** An Amp thread
-also marks a request Building and records a build result through the Capture
-app ([ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md), lines
+also marks a request Building and records a build result through the Capture app
+([ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md), lines
 64-71). Capture maps the signed-in principal to one person in its people list
-(`extensions/models/_lib/capture/services.ts:523-527`; the person's
-`principal` field at `extensions/models/_lib/domain/model.ts:54`; README lines
-280-283). Two choices are open, and this proposal does not pick one:
+(`extensions/models/_lib/capture/services.ts:523-527`; the person's `principal`
+field at `extensions/models/_lib/domain/model.ts:54`; README lines 280-283). Two
+choices are open, and this proposal does not pick one:
 
 1. The shared `user:amp` login stays for Capture steps, so one thread can still
    take Capture steps on a request another thread is building.
@@ -66,20 +66,21 @@ Each claim below cites the code it rests on. Citations name the repository and
 commit read on 26 December 2026.
 
 - The five queue workflows pass the server-recorded `run.initiatedBy` to the
-  queue as `by` (agent-exchange@0bb6072: `workflows/workflow-queue-claim.yaml:44`,
-  `workflow-queue-heartbeat.yaml:42`, `workflow-queue-close.yaml:39`,
-  `workflow-queue-open.yaml:43`, `workflow-queue-list.yaml:41`).
+  queue as `by` (agent-exchange@0bb6072:
+  `workflows/workflow-queue-claim.yaml:44`, `workflow-queue-heartbeat.yaml:42`,
+  `workflow-queue-close.yaml:39`, `workflow-queue-open.yaml:43`,
+  `workflow-queue-list.yaml:41`).
 - A heartbeat or a holder's close needs both the current claim ID and the same
   principal that claimed (agent-exchange@0bb6072:
   `extensions/models/queue.ts:232-247`). ADR-0038's summary of `close` does not
   mention the principal check; the code does.
-- The opener can cancel its own job without a claim ID
-  (agent-exchange@0bb6072: `extensions/models/queue.ts:403-412`), so a worker
-  must not be given the opener's login.
-- The queue methods take `by` as an ordinary argument
-  (agent-exchange@0bb6072: `extensions/models/queue.ts:54`, `73`, `91`, `107`,
-  `120`). Anyone allowed to run the behavior directly could therefore name
-  another principal; only the workflows bind it to the real login.
+- The opener can cancel its own job without a claim ID (agent-exchange@0bb6072:
+  `extensions/models/queue.ts:403-412`), so a worker must not be given the
+  opener's login.
+- The queue methods take `by` as an ordinary argument (agent-exchange@0bb6072:
+  `extensions/models/queue.ts:54`, `73`, `91`, `107`, `120`). Anyone allowed to
+  run the behavior directly could therefore name another principal; only the
+  workflows bind it to the real login.
 - The Amp adapter `hub-beat.sh` reads one `user:amp` token from
   `HUB_TOKEN_FILE`, takes the thread link from `AMP_THREAD_URL`, and keeps a
   claim file per thread (amp-thread-control@62cfd33:
@@ -95,24 +96,24 @@ thread link or `claimKey` does not identify the caller.
 
 Use a different server principal for each active Amp thread. The queue stays
 tool-neutral: it checks the principal it already receives, not an Amp-specific
-field. A trusted provisioner would authenticate the actual thread through an
-Amp attestation and deliver only that principal's short-lived server token to
-that thread's own runtime. `hub-beat` would read that token from its private
-`HUB_TOKEN_FILE`, as it does now. Thread links remain labels and retry keys,
-not credentials.
+field. A trusted provisioner would authenticate the actual thread through an Amp
+attestation and deliver only that principal's short-lived server token to that
+thread's own runtime. `hub-beat` would read that token from its private
+`HUB_TOKEN_FILE`, as it does now. Thread links remain labels and retry keys, not
+credentials.
 
 This depends on proving both the attestation and the delivery. Neither is
-established by the current code or by the documented workspace secret scopes.
-A workspace secret visible to every worker cannot itself be a per-thread token
-or a shared key for minting one. A broker holding a workspace secret must run
+established by the current code or by the documented workspace secret scopes. A
+workspace secret visible to every worker cannot itself be a per-thread token or
+a shared key for minting one. A broker holding a workspace secret must run
 outside worker access, authenticate each thread without trusting the link it
 supplies, and refuse to issue another thread's token. Keep the broker's
 administrative credential out of every worker's environment, prompt, logs and
 shared files. No such broker or Amp attestation has been shown to exist; do not
 build or deploy this proposal on that assumption.
 
-On a shared Mac, different threads may run as the same operating-system user.
-An owner-only file is then not private between those threads. The Mac needs a
+On a shared Mac, different threads may run as the same operating-system user. An
+owner-only file is then not private between those threads. The Mac needs a
 proven isolation and delivery mechanism too; separate orbs do not prove the Mac
 case. If the runtime cannot protect one thread's token from another, this
 proposal does not meet the requirement on that runtime.
@@ -126,24 +127,23 @@ proposal does not meet the requirement on that runtime.
   Verify how tokens expire and are revoked on the chosen Swamp version; never
   assume that changing a file revokes a token already issued.
 - Make each token last at least the 60-minute lease plus a margin for a slow
-  step, so a working thread is not cut off mid-lease. Renewal must not depend
-  on the hub and the provisioner both being up at the same moment.
+  step, so a working thread is not cut off mid-lease. Renewal must not depend on
+  the hub and the provisioner both being up at the same moment.
 - Plan for downtime. If the hub is down, the thread stops work that needs the
   claim and retries later; its lease may run out and the job pass to another
   thread. If the provisioner is down, no new or renewed token is issued and the
   thread stops at its next claim step. Neither case may fall back to the shared
   login.
-- Before recording a result, the thread confirms its claim is still current;
-  if another claim holds the job, it stops and records nothing.
+- Before recording a result, the thread confirms its claim is still current; if
+  another claim holds the job, it stops and records nothing.
 - A resumed thread may recover its own claim only after it is attested again. A
   replacement token must map to the same principal while the claim is valid;
   another thread must get a different principal. Record how stranded claims
-  expire and how an operator handles a lost or compromised token without
-  quietly taking another thread's job.
+  expire and how an operator handles a lost or compromised token without quietly
+  taking another thread's job.
 - Keep server tokens out of shared workspace secrets, command arguments, state
-  files, output and logs. Clean up only the temporary files the session
-  created. Decide renewal, revocation and delivery separately for an orb and
-  for the Mac.
+  files, output and logs. Clean up only the temporary files the session created.
+  Decide renewal, revocation and delivery separately for an orb and for the Mac.
 
 ## Evidence required before choosing this route
 
@@ -151,31 +151,30 @@ proposal does not meet the requirement on that runtime.
 login or token, or the owner's Mac.
 
 1. Identify the Amp interface that attests a thread's identity, the
-   provisioner's trust boundary, and how the token reaches only that runtime.
-   If no such interface exists, stop: a caller-supplied ID is not enough.
+   provisioner's trust boundary, and how the token reaches only that runtime. If
+   no such interface exists, stop: a caller-supplied ID is not enough.
 2. **Before this step, record the owner's separate approval, relayed by the
    portfolio manager, for the disposable hub, every test login and token it
-   needs, and any test on the Mac.** Then, on that disposable hub with
-   synthetic data, let thread A claim and renew a job. Give thread B the job
-   ID, claim ID and A's thread link: B's heartbeat, close and recovery must be
-   refused while A still succeeds. B must also be unable to mint or obtain A's
-   token or run the behavior directly. Test the opener's cancellation
-   separately.
-3. Repeat for two orbs and, under the same approval, for the real Mac
-   boundary, including two threads sharing an operating-system user. Test a
-   copied token, an expired and a revoked token, a resumed thread, hub and
-   provisioner downtime, lease expiry and a replacement claim. A copied A token
-   acting as A shows a delivery failure, not success.
-4. Independently review the provisioner, grants, token lifecycle and tests.
-   Get the owner's separate approval through the portfolio manager before
-   creating any live principal, token, secret or permission.
+   needs, and any test on the Mac.** Then, on that disposable hub with synthetic
+   data, let thread A claim and renew a job. Give thread B the job ID, claim ID
+   and A's thread link: B's heartbeat, close and recovery must be refused while
+   A still succeeds. B must also be unable to mint or obtain A's token or run
+   the behavior directly. Test the opener's cancellation separately.
+3. Repeat for two orbs and, under the same approval, for the real Mac boundary,
+   including two threads sharing an operating-system user. Test a copied token,
+   an expired and a revoked token, a resumed thread, hub and provisioner
+   downtime, lease expiry and a replacement claim. A copied A token acting as A
+   shows a delivery failure, not success.
+4. Independently review the provisioner, grants, token lifecycle and tests. Get
+   the owner's separate approval through the portfolio manager before creating
+   any live principal, token, secret or permission.
 
 ## Status of the requirement
 
 The requirement that one thread must not act on another thread's claim is
 **proposed here, not decided by the owner**. The owner's recorded decision,
-AMPAUTH (a) in [ADR-0038](../adr/0038-reservoir-hub-cache-and-queue.md)
-(lines 196-200), gives all Amp threads the one shared `user:amp` login, and
+AMPAUTH (a) in [ADR-0038](../adr/0038-reservoir-hub-cache-and-queue.md) (lines
+196-200), gives all Amp threads the one shared `user:amp` login, and
 [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md) still
 describes that unbuilt deployment. This proposal does not change either. Until
 the owner decides and the evidence exists, do not claim cross-thread isolation
