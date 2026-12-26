@@ -276,6 +276,9 @@ describe("@puddleworks/capture/hub", () => {
       ["a\uDC00", hidden],
       ["é", hidden],
       ["a\n", hidden],
+      // DEL, just past "~", is a control character, not printable.
+      ["a\x7f", hidden],
+      ["\x7f", hidden],
       ["a b", 'its id is "a b"'],
       ["", 'its id is ""'],
       [
