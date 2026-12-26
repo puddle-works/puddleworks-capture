@@ -175,8 +175,8 @@ account. Nothing else changes: the list's format stays the same.
 - The main Capture record now lives on a public address on the internet, kept
   safe only by swamp serve's sign-in and grants. It needs a backup before the
   cutover.
-- The Box has to run all the time once the Desk lives there, which costs
-  workspace credits (ADR-0034, RT3).
+- The Box has to run all the time once the Desk lives there, so its runtime has
+  an ongoing cost. See ADR-0034 for pricing and the uncertainty about its payer.
 - Every Amp thread shares one login, so the hub tells threads apart only by
   their `worker` label.
 - A thread that is stuck on a question keeps its lease while it sends nothing,

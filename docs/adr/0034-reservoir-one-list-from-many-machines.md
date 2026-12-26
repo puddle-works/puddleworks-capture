@@ -188,8 +188,8 @@ ran in OAuth mode with swamp-club sign-in, a puddleworks collective key with
   send with a token, so this only misleads someone setting up: a 502 with
   serve's `/ready` answering 200 means check the token.
 
-The test Box stopped by itself after two hours, at about $0.05 of workspace
-credits.
+The test Box stopped by itself after two hours, at about $0.05 at the published
+rate. Which balance paid for that test has not been verified.
 
 ## Consequences
 
@@ -209,7 +209,7 @@ credits.
   machine to act on it.
 - The hub is a public address on the internet, kept safe only by swamp serve's
   sign-in and grants. A Box costs $18 (`b1.tiny`) or $30 (`b1.small`) per 30
-  days, from the owner's included orb hours first.
+  days of continuous running, at the published rates.
 - Every machine needs a server token kept safe, and a timer set up outside swamp
   where it has no serve.
 - The hub trusts each machine's account of who did what, because `as` is a claim
@@ -219,3 +219,19 @@ credits.
   aren't.
 - The read contract (CX6) has to be built first, and kept compatible with every
   machine's Capture release.
+
+### Who pays for a Box
+
+[Amp's Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing) says a
+workspace Box is paid by workspace credits, never a member's tier or personal
+credits. A personal Box is paid by the workspace if its owner belonged to one
+when it was created, or by personal credits otherwise. The same page says a
+Box paid for by a person on a paid tier draws included orb usage first, then
+included agent usage and credits.
+
+The owner's usage report for 26 Dec 2026, 11:50–12:51 UTC, showed both the
+personal `capture` and `portfolio-manager` Boxes drawing from the owner's
+included orb hours. That observation does not establish which balance will pay
+for future runtime after those hours run out, or reconcile every case in the
+pricing rules. Check the Box's current payer and usage before committing to
+ongoing cost.
