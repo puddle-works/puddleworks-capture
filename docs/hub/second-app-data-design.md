@@ -108,10 +108,13 @@ or replaces a repository to make startup succeed.
 approval relayed by the portfolio manager. It refuses a non-empty directory,
 takes a lock so two setups cannot both run, and records the new repository's
 identity (its `repoId` in `.swamp.yaml`) outside the data directory, in the
-reviewed release's configuration. From then on the start script checks that
-the repository it opens has that identity and stops if it does not. If no
-identity has been recorded, the start script refuses to run: the first start
-after setup is checked like every later one.
+reviewed release's configuration. The identity exists only after setup, so it
+reaches the start script through a new release that carries it, reviewed and
+approved like any other; the app is not started until that release is
+deployed. From then on the start script checks that the repository it opens
+has that identity and stops if it does not. If no identity has been recorded,
+the start script refuses to run: the first start after setup is checked like
+every later one.
 
 Use the Box-provided port and the reviewed server binding and access policy.
 The combined release is proposed but not yet built or tested.
@@ -133,17 +136,18 @@ portfolio manager, and its undo must be ready before it runs.
 - **Deploy the app.** Undo: redeploy the previous release; the Box keeps the
   live release and the two before it. If the deploy changed the Swamp version,
   the newer Swamp may already have changed the stored data, so never start the
-  previous release on that data: stop the app, restore the quiesced backup
-  taken before the change (see "Backups and version changes"), then redeploy
-  the previous release. Writes made after that backup are kept aside for
-  reconciliation, not dropped. A first deployment has no previous release, so
-  its undo is to make it private or stop it, approved with the deploy.
+  previous release on that data: stop the app, set its current data aside,
+  restore the quiesced backup taken before the change (see "Backups and
+  version changes"), then redeploy the previous release. The set-aside data,
+  with any writes made after that backup, is kept for reconciliation, not
+  dropped. A first deployment has no previous release, so its undo is to make
+  it private or stop it, approved with the deploy.
 - **Start the Box.** Undo: stop the Box. Its disk and data are kept; running
   time is charged until it stops. Stopping the Box also stops the first app
   and anything else on it, so that undo needs its own approval and a plan for
   the first app.
 - **Make the app public.** Undo: make it private again and check from outside
-  that it no longer answers.
+  that its address answers only with Amp's sign-in page or not at all.
 - **Create a credential** (login, token or secret). Undo: revoke it, check the
   hub refuses it, and remove any stored copy.
 
