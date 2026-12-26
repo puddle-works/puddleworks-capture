@@ -21,6 +21,12 @@ that this route has been installed or tried against the real server. See
 [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md) and the
 Desk's historical `box/docs/cutover.md` at commit `1e7d70a`.
 
+The main record is the copy that accepts changes; the mirror is a read-only
+copy for the Mac. A write freeze means stopping every process and person that
+can change either copy. Rollback means returning authority to the Mac after a
+failure; it cannot safely discard changes already accepted by the Box. A
+backup is not a proven recovery until its restore has been tested.
+
 ## Before asking to move the data
 
 1. Prepare and independently review a combined hub release, policy and
@@ -54,13 +60,24 @@ Desk's historical `box/docs/cutover.md` at commit `1e7d70a`.
    live changes until those actions are separately approved. The approved
    trial must confirm the sender principal, grants and returned run status.
    Do not claim those checks have already passed.
-7. Confirm the manager has relayed the owner's approval of the queue
-   specification required for this cutover, and record the agreed version and
-   evidence. A draft or proposed version does not meet this checkpoint.
+7. Confirm the queue specification for request
+   `44e19b0f-c032-454e-818b-b9902c14860e`, version `2`, is agreed on the
+   Capture Desk. The candidate draft's expected specification SHA-256 is
+   `3c2f000e5585b824912c253904b772faa406201f4a7cbe9bbc259fec5c694ff8`.
+   This hashes the draft's specification content using Capture's canonical
+   JSON, excluding the exported version and agreement. Read the stored Desk
+   agreement back and match its request ID, agreed version and full `specHash`
+   to those values. Record the agreement time, evidence and the manager's relay
+   of the owner's agreement. Version 2 is drafted, not yet proposed or agreed;
+   the draft's inherited version-one agreement is not evidence for version 2.
+   Stop if the stored agreement is missing or differs, even if a package is
+   already published. A changed specification needs its own review and
+   agreement before the expected hash can change.
 8. Complete the separately approved deployment and its readiness, persistence,
    authorized and denied synthetic checks in the deployment runbook. Record
-   their evidence and verify that the running hub is the exact approved,
-   tested release and target. A proposed deployment is not sufficient.
+   their evidence, including the installed policy identity and proof the hub
+   loaded it, and verify that the running hub is the exact approved, tested
+   release and target. A proposed deployment is not sufficient.
 
 ## Only after the owner approves the live cutover
 

@@ -70,8 +70,10 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
 3. Check the deployed commit, readiness and persistent data. Complete a human
    device sign-in if required. With separately approved test identities and
    synthetic data, check authorized and denied remote calls, the cache and
-   queue, and the 60-minute heartbeat. Do not claim live Desk cutover from
-   these checks.
+   queue, and the 60-minute heartbeat. Verify that the running hub loaded the
+   approved policy, not just that the policy file was prepared. Stop if the
+   installed policy or its loaded identity cannot be verified. Do not claim
+   live Desk cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
    manager, for a recovery deployment of the identified previous release.
@@ -83,10 +85,13 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
 
 Record the approval relay links, release commit and artifact checksums, Box and
 app identifiers, public address, start and finish times, observed Box state,
-and the deployed release identity. Record readiness, persistence and each
-authorized and denied synthetic check, including failures and the recovery
-decision. Keep logs in an approved private location after checking them for
-secrets and personal data; never include credentials or snapshot contents.
+and the deployed release identity. Identify the installed policy by its source
+revision and full file checksum, record the hub's evidence that it loaded that
+same policy, and retain the approved policy identity for comparison. Record
+readiness, persistence and each authorized and denied synthetic check,
+including failures and the recovery decision. Keep logs in an approved private
+location after checking them for secrets and personal data; never include
+credentials or snapshot contents.
 
 The separate [Amp login](amp-login-runbook.md) and
 [Desk cutover](desk-cutover-runbook.md) runbooks are also drafts. The old Desk

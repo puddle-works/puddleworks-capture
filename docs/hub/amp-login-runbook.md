@@ -45,50 +45,78 @@ and agent-exchange's `docs/hub/grants-queue.yaml`.
    file is removed, and how rotation reaches existing threads. An Amp workspace
    secret alone is not evidence that this file exists. Do not print the token,
    pass it in an argument, put it in a prompt, or commit it.
+6. Write and review an emergency-containment plan for this exact hub, login,
+   token and secret before creating any of them. Name the administrator who
+   can promptly revoke the token, how to verify revocation, who can disable the
+   login and grants, who can remove the workspace secret and delivered token
+   files, and who will perform each step if the first person is unavailable.
+   Include how to identify and revoke a token when minting's outcome is
+   uncertain, and an approved way to disable access if it cannot be identified
+   or revoked. Cover an uncertain transfer, failed identity or access check,
+   and a failure after only some resources exist. Record how to stop dependent
+   threads and how to escalate if revocation or a removal cannot be confirmed.
+   Obtain the owner's approval of this specific plan through the manager
+   before creating the login; record the relay, target, scope and time. A
+   generic approval to create a login does not approve containment.
 
 ## Only after the separate approvals are relayed
 
 1. Record the manager's relay of the owner's approvals for the exact hub,
-   Capture person, grants, token and workspace-secret scope. Stop if the
-   approved scope or target is unclear or has changed. Check that the approved
-   hub and exact principal are in use. Create the
-   Capture person and link its login using the reviewed procedure. Apply the
-   reviewed least-privilege grants; do not use a broader temporary grant.
+   Capture person, grants, token, workspace-secret scope and emergency plan.
+   Stop if the approved scope or target is unclear or has changed, or if the
+   named responders cannot perform the approved containment promptly. Check
+   that the approved hub and exact principal are in use. Create the Capture
+   person and link its login using the reviewed procedure. Apply the reviewed
+   least-privilege grants; do not use a broader temporary grant.
 2. An authorized hub administrator mints a server access token for
    `user:amp`. This is a server token, not a Swamp collective API key or the
    owner's personal login. Reveal it only into an owner-only temporary file,
    with shell tracing off, no terminal output and no trailing newline. If the
    transfer or identity is uncertain, stop rather than retrying blindly and
-   follow the separately approved recovery procedure below.
+   immediately carry out the preapproved containment plan below.
 3. In the orb, use Amp's secret management with scope `current-workspace` and
    `value_file` pointing to that file. Amp uploads its contents without putting
    them in the thread. Confirm the secret name and scope, never its value.
    Remove only the temporary file created for this action once storage is
    confirmed. A credential supplied by a person goes through Amp's masked
-   dialog instead, never through a thread message.
+   dialog instead, never through a thread message. On a failed or uncertain
+   transfer, immediately carry out the preapproved containment plan below.
 4. Deliver the token file to a test thread using the reviewed mechanism.
    Verify the run identifies `user:amp`, the allowed operations work and the
    disallowed ones are refused. Do not use an owner's real request for a test.
-   Stop and follow the separately approved recovery procedure if checks fail.
+   Stop and immediately carry out the preapproved containment plan if checks
+   fail or their result is uncertain.
 
 ## If login creation stops partway
 
-Stop using the incomplete login and record which person, grant, token and
-secret were actually created, without recording secret values. Do not retry
-until their states are known. Ask the manager for the owner's approval of the
-specific recovery actions, including revoking a token or removing a grant or
-secret, unless those actions are already explicitly covered by the relayed
-approval. Confirm and record each completed recovery action; leave uncertain
-state for an authorized administrator rather than guessing.
+Stop the dependent threads and use of the incomplete login. Immediately run
+the preapproved containment plan: an authorized administrator revokes any
+minted token, verifies that it is refused, and disables the login and grants
+where the plan requires. The named owners remove any workspace secret and
+delivered temporary token files covered by the plan. Do not wait for another
+approval for actions already explicitly approved in that plan. If a token may
+have been minted or delivered, treat it as exposed until revocation is
+confirmed. If any step cannot be performed or verified, immediately escalate
+to the named administrator and the manager, keep the login and threads out of
+use, and record the unresolved exposure. Containment cannot recall a token
+already copied elsewhere; revocation is what stops its use on this hub.
+
+Record which person, grant, token and secret were actually created and which
+containment steps succeeded, failed or remain uncertain, without recording
+secret values. Do not retry until an authorized administrator has established
+the state. Ask the manager for the owner's approval of any additional action
+outside the preapproved plan before taking it.
 
 ## Non-secret evidence to retain
 
 Record the approval relay links, hub and principal identifiers, granted
 workflow and data scopes, token name and expiry (not its value), secret name
 and workspace scope, and time and result of each allowed and denied synthetic
-check. Record the rotation and revocation owner and any incomplete action or
-recovery decision in an approved private location. Do not retain credentials,
-token contents or personal test data in the record.
+check. Record the installed policy's identity and evidence that the running hub
+loaded it, as specified in the deployment runbook. Record the rotation and
+revocation owner and any incomplete action or recovery decision in an approved
+private location. Do not retain credentials, token contents or personal test
+data in the record.
 
 No new Box is needed for this login. If the existing `b1.tiny` Box must run,
 its published rate is $0.60 per running day, or $18 per 30 days continuously;
