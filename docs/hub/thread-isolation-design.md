@@ -44,7 +44,13 @@ app ([ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md), lines
 1. The shared `user:amp` login stays for Capture steps, so one thread can still
    take Capture steps on a request another thread is building.
 2. Each thread also gets its own Capture person, created behind the same
-   approval gate as its queue login.
+   approval gate as its queue login. Each is a live entry in Capture's people
+   list that must be removed when its thread ends, and it rests on the same
+   unproven thread identity as the queue login.
+
+Under either choice, `user:amp` loses its queue claim, heartbeat and close
+grants (agent-exchange `docs/hub/grants-queue.yaml:46-57`), because claims move
+to the per-thread logins.
 
 **Reads stay shared.** The example grants let `user:amp` read the whole queue
 and the whole request cache (agent-exchange `docs/hub/grants-queue.yaml`, the
