@@ -109,7 +109,9 @@ approval relayed by the portfolio manager. It refuses a non-empty directory,
 takes a lock so two setups cannot both run, and records the new repository's
 identity (its `repoId` in `.swamp.yaml`) outside the data directory, in the
 reviewed release's configuration. From then on the start script checks that
-the repository it opens has that identity and stops if it does not.
+the repository it opens has that identity and stops if it does not. If no
+identity has been recorded, the start script refuses to run: the first start
+after setup is checked like every later one.
 
 Use the Box-provided port and the reviewed server binding and access policy.
 The combined release is proposed but not yet built or tested.
@@ -129,11 +131,17 @@ Each step below needs its own approval from the owner, relayed by the
 portfolio manager, and its undo must be ready before it runs.
 
 - **Deploy the app.** Undo: redeploy the previous release; the Box keeps the
-  live release and the two before it. A first deployment has no previous
-  release, so its undo is to make it private or stop it, approved with the
-  deploy.
+  live release and the two before it. If the deploy changed the Swamp version,
+  the newer Swamp may already have changed the stored data, so never start the
+  previous release on that data: stop the app, restore the quiesced backup
+  taken before the change (see "Backups and version changes"), then redeploy
+  the previous release. Writes made after that backup are kept aside for
+  reconciliation, not dropped. A first deployment has no previous release, so
+  its undo is to make it private or stop it, approved with the deploy.
 - **Start the Box.** Undo: stop the Box. Its disk and data are kept; running
-  time is charged until it stops.
+  time is charged until it stops. Stopping the Box also stops the first app
+  and anything else on it, so that undo needs its own approval and a plan for
+  the first app.
 - **Make the app public.** Undo: make it private again and check from outside
   that it no longer answers.
 - **Create a credential** (login, token or secret). Undo: revoke it, check the
@@ -176,8 +184,18 @@ preserve and reconcile them before any rollback.
    (a) move them into Reservoir's serve under a reviewed cutover, keeping
    ADR-0040's single hub; (b) keep two serves and amend ADR-0040 with a new
    ADR; (c) don't use a second app.
+   What each costs: (a) no new Box, but a reviewed cutover with its own backup,
+   writer freeze and approval; (b) no new Box, but a new decision and ADR, and
+   claims and Building can then disagree about which Capture they mean; (c) no
+   cost now, but the hub has no Box home until another route is chosen. Both
+   apps on the existing Box share its running cost, about $0.60 per running
+   day, or $18 per 30 days, for the `b1.tiny` size last reported.
 2. **The Box-thread risk:** (a) accept it with the controls above; (b) run
    Reservoir on its own Box, at about $18 per 30 days for the smallest size;
    (c) don't run Reservoir on a Box yet.
+   What each costs: (a) no new Box, with the remaining risk described above;
+   (b) about $18 per 30 days more, and it departs from ADR-0040, which puts
+   the hub on the `capture` Box, so it needs an ADR amending ADR-0040; (c) no
+   cost now, but Amp threads in orbs have no hub to reach until it runs.
 
 If the owner approves this route, record it as an ADR.
