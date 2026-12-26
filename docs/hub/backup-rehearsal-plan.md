@@ -25,6 +25,14 @@ scratch folder. It must never be pointed at live data.
 - **Archive:** one file holding a copy of the data root.
 - **Lease:** how long a claimed queue job stays reserved for its holder.
 - **Scratch folder:** a private, throwaway folder deleted at the end.
+- **Serve:** `swamp serve`, the Swamp program that runs the hub as a server.
+- **`export_snapshot`:** Capture's own export of its people and requests.
+- **Leak check:** a scan that counts how often a credential appears in files,
+  without printing what it finds.
+- **Revoke / rotate:** make a credential stop working / replace it with a new
+  one, so any leaked copy stops working.
+- **Baseline:** the records taken in step 2, which every restore is compared
+  with.
 
 ## Gates
 
@@ -35,26 +43,47 @@ own:
 2. The Swamp sign-in it needs (see "The sign-in"), and which credential it
    uses.
 3. Any retry after a failure.
+4. Any package install or other download while signed in. Approval to run the
+   rehearsal does not cover it.
 
 Downloads and bundling follow the owner's Y473 rule: none while a Swamp
 credential is in the environment; they run only under `env -i` without one.
 
 ## The sign-in
 
-The pinned Swamp version will not set up a repository or install packages
-without a signed-in account, and serve may need a key too. So the rehearsal
-cannot run with no credential at all. Which credential it uses is the owner's
-choice:
+The pinned Swamp version will not set up a repository without a signed-in
+account, and serve may need a key too. So the rehearsal cannot run with no
+credential at all. Which credential it uses is the owner's choice:
 
 - (a) a dedicated, short-lived Swamp credential made for this rehearsal and
   revoked at the end;
 - (b) one of the existing kept keys, signed out at the end but not revoked.
 
-Wherever the pinned Swamp version allows, keep the sign-in state in its own
-scratch folder outside the data root, so it is not in the archive. Either way,
-after the backup, scan the plain archive and all evidence for the credential's
-value with a match-only check that counts matches without printing anything.
-Any match fails the rehearsal; never edit the archive to hide one.
+What each risks: under (a) a credential must be made and revoked, but any
+copy that leaked stops working once it is revoked. Under (b) nothing new is
+made, but a leaked copy of a kept key keeps working until the owner rotates
+it, which this plan does not do.
+
+**Installing.** Install every package before signing in, under `env -i` with
+no Swamp credential in the environment. If the pinned Swamp version refuses to
+install without a sign-in, stop: installing while signed in needs the owner's
+own separate approval (gate 4).
+
+**Keeping the sign-in out of the backup.** Keep the sign-in state in its own
+scratch folder outside the data root. If the pinned Swamp version can only keep
+it inside the data root, stop before signing in and report it.
+
+**The leak check fails safely.** After the backup, unpack the plain archive into
+a separate scratch folder and run the leak check on every unpacked file and
+every evidence file, never on the compressed archive. It looks for the
+credential's value, its base64, URL-encoded and JSON-escaped forms, and any
+16-character run of it, and prints only counts. The rehearsal fails unless the
+check exits successfully, reports how many files it read, and that number
+equals the number of files listed in step 2 plus the evidence files. An error,
+a timeout, a short count or zero files read counts as a match. Any match fails
+the rehearsal; never edit the archive to hide one. Under (b), a match or an
+incomplete check is reported to the portfolio manager at once as a possible
+leak of a kept key; rotating it is the owner's decision.
 
 ## Before running
 
@@ -74,10 +103,13 @@ Any match fails the rehearsal; never edit the archive to hide one.
    port other than Swamp's default, on loopback (`127.0.0.1`) only.
 4. **Precheck.** Before the first Swamp command, check that each of those
    paths resolves inside the scratch folder, that the port is free and not the
-   default, and that the machine is the named orb. Stop if any check fails.
+   default, that the machine is the named orb, and that the run is not running
+   as root, which ignores file permissions. Stop if any check fails.
 5. Arrange cleanup on failure as well as success: if any step fails, the run
-   still stops serve, signs out (and revokes under choice (a)), saves the
-   evidence and deletes the scratch folder.
+   still stops serve, signs out (and revokes under choice (a)), runs the leak
+   check on the evidence, keeps only evidence that passed it, and deletes the
+   scratch folder. Evidence that fails or misses the check is deleted with the
+   scratch folder, and only the failure is reported.
 6. Use only made-up data: people with `example.com` addresses, requests
    written for the test, and synthetic machine names.
 
@@ -112,7 +144,8 @@ Any match fails the rehearsal; never edit the archive to hide one.
    backups later choose a different tool, rehearse that tool instead.
 5. **Lose the original.** Move the data root aside within the scratch folder
    and remove all its permissions (`chmod 000`), so nothing can read it by
-   mistake. Do not delete it yet.
+   mistake. Do not delete it yet; cleanup gives the owner its permissions back
+   (`chmod -R u+rwx`) before deleting it.
 6. **Restore.** Check the encrypted file's SHA-256, decrypt, check the plain
    archive's SHA-256, then unpack into a new, empty data root. Compare the file
    list, hashes and permissions with step 2; every difference must be on the
@@ -124,7 +157,9 @@ Any match fails the rehearsal; never edit the archive to hide one.
    snapshot and compare people and requests with the first. Compare the hub
    list, including gone and `movedTo` rows, and the queue list job by job on
    their stored fields: state, holder, claim ID, lease end, liveness and
-   outcome.
+   outcome. Compare each restore with the step 2 baseline, not with an
+   earlier restore, and start each from a fresh unpack, so one restore's own
+   writes never reach the next comparison.
 8. **Check it still works.** With the restored claim ID, renew and then close
    the 1-day-lease job. The same claim ID used by another made-up login must
    be refused, and a call with no token must be refused. The 1-minute job must
@@ -138,8 +173,8 @@ Any match fails the rehearsal; never edit the archive to hide one.
    without the vault key, if Swamp keeps one, must fail clearly, and the plan
    must then say how that key is backed up.
 10. **Clean up.** Stop serve, sign out (and revoke under choice (a)), confirm
-    the match-only scan found nothing, then delete only the scratch folder
-    this run created.
+    the leak check passed as described above, give the moved original its
+    permissions back, then delete only the scratch folder this run created.
 
 ### Differences expected after a restore
 
@@ -156,7 +191,8 @@ Keep it in the orb's `.amp/in/orb-backup/backup-rehearsal-<date>/` folder, and
 report a summary to the portfolio manager. Keep the versions used, the state
 locations found, the precheck results, the file lists and hashes before and
 after, all three restores' comparisons, each refusal in steps 8 and 9, the
-match-only scan counts, and how long stopping, backing up and restoring took.
+leak check's file and match counts, and how long stopping, backing up and
+restoring took. Only evidence that passed the leak check is kept.
 Keep no archive, key, passphrase or credential.
 
 ## What it does not cover
