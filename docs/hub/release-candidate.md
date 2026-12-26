@@ -57,8 +57,9 @@ Three Swamp versions appear in this repository, and they mean different things:
   test passed setup, workflow validation, readiness and the no-token refusal;
   its server-down check was not proven because of a script fault. It was
   reported to the portfolio manager and is not recorded in this repository.
-  The revised local test is drafted as `docs/hub/localtest.sh` on the
-  `puck/reservoir-localtest` branch and has not run.
+  The revised local test is drafted as `docs/hub/localtest.sh` at commit
+  `5551d39` on the `puck/reservoir-localtest` branch, which is held and not
+  pushed. It has not run.
 - `.swamp.yaml` names `20261124.144210.0`, which CI installs. It stays as it
   is; changing it, or aligning it with this candidate, needs its own reviewed
   change.
@@ -100,9 +101,14 @@ are not a combined production policy.
    dependency destinations are not fully listed, and the approval request must
    say so. Any retry, and any further signed-in step, including the backup
    rehearsal in step 4, needs a fresh approval relayed the same way.
-2. **Build.** In a new private scratch directory, initialize a Swamp repository
-   with the binary above after checking its SHA-256. Pull the two exact
-   packages above into the **same** repository with `@name@version`, and keep
+2. **Build.** Create a new private scratch directory and set `HOME`,
+   `SWAMP_HOME` and every other folder the run writes inside it, so step 5's
+   deletion removes them all. Initialize a Swamp repository there with the
+   binary above after checking its SHA-256. Package pulls follow the owner's
+   Y473 rule: nothing is downloaded while a Swamp credential is in the
+   environment, and a pull that needs a signed-in account is its own gate for
+   the owner. Pull the two exact packages above into the **same** repository
+   with `@name@version`, and keep
    the extension lock and integrity evidence. Compare each installed content
    hash with the value above. Copy `send.sh` from commit `b7cf101` and check
    its SHA-256. Create the three named behaviors, validate the required
@@ -111,7 +117,8 @@ are not a combined production policy.
 3. **Test together.** Exercise the app's workflow, cache and queue together
    with authorized and unauthorized synthetic principals. Check persistence
    after restart and the no-token refusal. The server health check while up
-   and down waits for a reviewed, pinned health tool (LT-01); until one
+   and down waits for a reviewed, pinned health tool (LT-01, the open finding
+   that no reviewed, dependency-pinned health check exists yet); until one
    exists, record that check as not done rather than using an unpinned tool.
 4. **Record and review.** Record the exact built artifacts, package and binary
    checksums, build inputs, policy and test results. Independently review
@@ -120,12 +127,13 @@ are not a combined production policy.
    scratch data first, under its own approval.
 5. **End of run, whether it passed or failed.** Stop at the first failure.
    Save the evidence without secrets, revoke every stand-in token the run
-   minted, sign Swamp out, delete the scratch directory the run created, and
+   minted, sign Swamp out, delete the scratch directory the run created
+   (including the `HOME` and `SWAMP_HOME` inside it), and
    report the result and any unfinished cleanup to the portfolio manager.
 
 This candidate does not approve publication, a Box start or deploy, a login,
 secret storage, a Desk pin change or a live data move. The deployment, Amp
 login and Desk cutover runbooks (`docs/hub/deploy-runbook.md`,
-`docs/hub/amp-login-runbook.md` and `docs/hub/desk-cutover-runbook.md`, under
-review on the `puck/reservoir-runbooks` branch) remain drafts until their
-prerequisites pass.
+`docs/hub/amp-login-runbook.md` and `docs/hub/desk-cutover-runbook.md`, at
+commit `dc42415` on the `puck/reservoir-runbooks` branch, held and not pushed)
+remain drafts until their prerequisites pass.
