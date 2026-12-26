@@ -1,16 +1,17 @@
 # Second app data directory
 
-**Proposal for review, not a deployment or a data-move plan.** If Reservoir
-runs as a second app on the existing Box, it needs its own persistent data
-directory. The existing Box deployment and where its data actually lives have
-not been inspected for this proposal.
+**Design for review, not a deployment or a data-move plan.** The owner chose
+this route ([ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md)), but
+nothing is built, deployed or moved. Running Reservoir as a second app on the
+existing Box needs its own persistent data directory. The existing Box
+deployment and where its data actually lives have not been inspected.
 
 ## In short
 
-Reservoir would run as its own app on the `capture` Box, keeping all its data
-in its own folder. That works only under the conditions below, and it leaves
-two questions for the owner (see "Open questions for the owner"). Every live
-step needs the owner's approval relayed by the portfolio manager.
+Reservoir runs as its own app on the `capture` Box, keeping all its data in its
+own folder, under the conditions below. The owner answered the route's two
+questions (see "Owner decisions"). Every live step needs the owner's approval
+relayed by the portfolio manager.
 
 ## Words used here
 
@@ -18,8 +19,8 @@ step needs the owner's approval relayed by the portfolio manager.
   other machines and threads can call.
 - **`SWAMP_HOME`:** the folder where Swamp keeps its own runtime files for one
   installation.
-- **Grants:** the hub's access rules: which login may run which workflow or
-  read which data.
+- **Grants:** the hub's access rules: which login may run which workflow or read
+  which data.
 - **Quiesced:** with every process and person that could write stopped.
 - **Serialize:** make two starts take turns, so only one can set up the
   repository.
@@ -32,19 +33,20 @@ step needs the owner's approval relayed by the portfolio manager.
 
 [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md) decided one
 swamp serve on the `capture` Box holding Capture, the request cache and the
-queue (lines 47, 58-59 and 191-192). A second app keeps that decision **only
-if the first app on the Box holds no Capture record and no queue.** Then the
-second app's serve is the one hub, and the first app holds nothing that must
-agree with it.
+queue (lines 47, 58-59 and 191-192). A second app keeps that decision **only if
+the first app on the Box holds no Capture record and no queue.** Then the second
+app's serve is the one hub, and the first app holds nothing that must agree with
+it.
 
 If the first app already holds a Capture record or a queue, two serves would
-each hold part of what ADR-0040 puts in one. That is a new decision for the
-owner and would need an ADR amending ADR-0040; this proposal does not make it.
+each hold part of what ADR-0040 puts in one. The owner decided against that
+(Y487 (a)): those records move into Reservoir's serve under a reviewed cutover,
+with its own backup, writer freeze and approval, so there is still one hub.
 
 ## One app owns one hub repository
 
-The proposed Reservoir app runs one swamp serve containing Capture requests,
-the read-only request cache and the agent-exchange queue. A second Box app is a
+The proposed Reservoir app runs one swamp serve containing Capture requests, the
+read-only request cache and the agent-exchange queue. A second Box app is a
 separate deployment, not a second process that shares the first app's
 repository. Two independent repositories cannot provide one atomic queue just
 because they start with the same data.
@@ -52,37 +54,37 @@ because they start with the same data.
 ## Box apps share trust
 
 Amp supplies each deployment its own `AMP_DEPLOYMENT_DATA_DIRECTORY`. Amp's
-[Box documentation](https://ampcode.com/docs/boxes) says each app's services
-run as that app's own Linux user and cannot read other apps' files, secrets or
+[Box documentation](https://ampcode.com/docs/boxes) says each app's services run
+as that app's own Linux user and cannot read other apps' files, secrets or
 processes. The same page says this separates files but is **not a security
 boundary**: apps share the Box's resources, can connect to each other's ports
 and to services on the Box, and Box threads run as a user with sudo.
 
-A Box thread could therefore read or delete the first app's Capture records,
-by mistake or otherwise. Nothing in this design can prevent that while sudo is
+A Box thread could therefore read or delete the first app's Capture records, by
+mistake or otherwise. Nothing in this design can prevent that while sudo is
 available. These controls reduce the risk and make a loss recoverable:
 
-- Before any second-app deploy, and before any Reservoir thread runs on the
-  Box, back up the first app's data directory and prove a restore of it on a
-  scratch copy. Both the backup and that restore test need the owner's
-  approval relayed by the portfolio manager.
-- A Reservoir thread on the Box works only inside Reservoir's own data
-  directory and never reads or changes another app's files. This is an
-  instruction to the thread, not an enforced limit.
+- Before any second-app deploy, and before any Reservoir thread runs on the Box,
+  back up the first app's data directory and prove a restore of it on a scratch
+  copy. Both the backup and that restore test need the owner's approval relayed
+  by the portfolio manager.
+- A Reservoir thread on the Box works only inside Reservoir's own data directory
+  and never reads or changes another app's files. This is an instruction to the
+  thread, not an enforced limit.
 - Restrict the hub's port through its own access policy rather than relying on
   app separation.
-- Run no service without sign-in on a Box shared by two apps, such as
-  Capture's local viewer, because any app on the Box could reach it.
+- Run no service without sign-in on a Box shared by two apps, such as Capture's
+  local viewer, because any app on the Box could reach it.
 
-Whether this remaining risk is acceptable is the owner's decision (see "Open
-questions for the owner").
+The owner accepted this remaining risk with these controls (Y488 (a); see "Owner
+decisions"). They are prerequisites, not options.
 
 ## Proposed layout and startup contract
 
-Inside the second app's own data directory, keep separate subdirectories for
-the swamp repository and Swamp's runtime home. If the chosen Swamp version
-needs a separate config directory, keep that there too and record exactly what
-it contains. These are proposed names, not paths observed on a Box:
+Inside the second app's own data directory, keep separate subdirectories for the
+swamp repository and Swamp's runtime home. If the chosen Swamp version needs a
+separate config directory, keep that there too and record exactly what it
+contains. These are proposed names, not paths observed on a Box:
 
 ```text
 <second app data>/
@@ -110,14 +112,14 @@ takes a lock so two setups cannot both run, and records the new repository's
 identity (its `repoId` in `.swamp.yaml`) outside the data directory, in the
 reviewed release's configuration. The identity exists only after setup, so it
 reaches the start script through a new release that carries it, reviewed and
-approved like any other; the app is not started until that release is
-deployed. From then on the start script checks that the repository it opens
-has that identity and stops if it does not. If no identity has been recorded,
-the start script refuses to run: the first start after setup is checked like
-every later one.
+approved like any other; the app is not started until that release is deployed.
+From then on the start script checks that the repository it opens has that
+identity and stops if it does not. If no identity has been recorded, the start
+script refuses to run: the first start after setup is checked like every later
+one.
 
-Use the Box-provided port and the reviewed server binding and access policy.
-The combined release is proposed but not yet built or tested.
+Use the Box-provided port and the reviewed server binding and access policy. The
+combined release is proposed but not yet built or tested.
 
 ## Backups and version changes
 
@@ -130,22 +132,22 @@ The combined release is proposed but not yet built or tested.
 
 ## Live steps and how to undo them
 
-Each step below needs its own approval from the owner, relayed by the
-portfolio manager, and its undo must be ready before it runs.
+Each step below needs its own approval from the owner, relayed by the portfolio
+manager, and its undo must be ready before it runs.
 
 - **Deploy the app.** Undo: redeploy the previous release; the Box keeps the
   live release and the two before it. If the deploy changed the Swamp version,
   the newer Swamp may already have changed the stored data, so never start the
   previous release on that data: stop the app, set its current data aside,
-  restore the quiesced backup taken before the change (see "Backups and
-  version changes"), then redeploy the previous release. The set-aside data,
-  with any writes made after that backup, is kept for reconciliation, not
-  dropped. A first deployment has no previous release, so its undo is to make
-  it private or stop it, approved with the deploy.
+  restore the quiesced backup taken before the change (see "Backups and version
+  changes"), then redeploy the previous release. The set-aside data, with any
+  writes made after that backup, is kept for reconciliation, not dropped. A
+  first deployment has no previous release, so its undo is to make it private or
+  stop it, approved with the deploy.
 - **Start the Box.** Undo: stop the Box. Its disk and data are kept; running
-  time is charged until it stops. Stopping the Box also stops the first app
-  and anything else on it, so that undo needs its own approval and a plan for
-  the first app.
+  time is charged until it stops. Stopping the Box also stops the first app and
+  anything else on it, so that undo needs its own approval and a plan for the
+  first app.
 - **Make the app public.** Undo: make it private again and check from outside
   that its address answers only with Amp's sign-in page or not at all.
 - **Create a credential** (login, token or secret). Undo: revoke it, check the
@@ -155,51 +157,49 @@ Never delete the Box, an app or its data as an undo.
 
 ## Evidence before any live use
 
-All three checks below use disposable data only. Any rehearsal on live data,
-and any inspection of a live Box, needs the owner's approval relayed by the
+All three checks below use disposable data only. Any rehearsal on live data, and
+any inspection of a live Box, needs the owner's approval relayed by the
 portfolio manager.
 
-1. With disposable data, set up the second app's own directory with the
-   one-time command, then start the pinned combined release. Verify Capture,
-   cache and queue are in the same serve and the grants permit and refuse the
-   right calls.
+1. With disposable data, set up the second app's own directory with the one-time
+   command, then start the pinned combined release. Verify Capture, cache and
+   queue are in the same serve and the grants permit and refuse the right calls.
 2. With disposable data, write different synthetic records to two apps'
    directories, restart and redeploy the second app, and check both sets are
    unchanged. This proves the second app's own service keeps to its directory
    and survives restarts; it does not prove a Box thread with sudo is
    restricted. Also test a missing data root, an empty directory, a partial
-   setup, a wrong repository identity and an incompatible repository: each
-   must stop without changing either app's data. Stop the server in the middle
-   of a write and check it restarts cleanly or refuses clearly, with nothing
-   silently lost.
+   setup, a wrong repository identity and an incompatible repository: each must
+   stop without changing either app's data. Stop the server in the middle of a
+   write and check it restarts cleanly or refuses clearly, with nothing silently
+   lost.
 3. Rehearse backup and restore of the second app's directory to a fresh scratch
-   directory with all writers stopped. Verify whole records and permissions,
-   not only counts. List any data outside the directory and how it is
-   restored without exposing secrets.
+   directory with all writers stopped. Verify whole records and permissions, not
+   only counts. List any data outside the directory and how it is restored
+   without exposing secrets.
 
 Then independently review the release, startup, policy, evidence and recovery
-procedure. A later live move needs its own reviewed cutover plan, backup,
-writer freeze and owner approval. If the destination has accepted writes,
-preserve and reconcile them before any rollback.
+procedure. A later live move needs its own reviewed cutover plan, backup, writer
+freeze and owner approval. If the destination has accepted writes, preserve and
+reconcile them before any rollback.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **If the first app already holds a Capture record or a queue:**
-   (a) move them into Reservoir's serve under a reviewed cutover, keeping
-   ADR-0040's single hub; (b) keep two serves and amend ADR-0040 with a new
-   ADR; (c) don't use a second app.
-   What each costs: (a) no new Box, but a reviewed cutover with its own backup,
-   writer freeze and approval; (b) no new Box, but a new decision and ADR, and
-   claims and Building can then disagree about which Capture they mean; (c) no
-   cost now, but the hub has no Box home until another route is chosen. Both
-   apps on the existing Box share its running cost, about $0.60 per running
-   day, or $18 per 30 days, for the `b1.tiny` size last reported.
-2. **The Box-thread risk:** (a) accept it with the controls above; (b) run
-   Reservoir on its own Box, at about $18 per 30 days for the smallest size;
-   (c) don't run Reservoir on a Box yet.
-   What each costs: (a) no new Box, with the remaining risk described above;
-   (b) about $18 per 30 days more, and it departs from ADR-0040, which puts
-   the hub on the `capture` Box, so it needs an ADR amending ADR-0040; (c) no
-   cost now, but Amp threads in orbs have no hub to reach until it runs.
+The owner answered both questions on 26 Dec 2026, confirmed as Y543 (a) and
+recorded in [ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md):
 
-If the owner approves this route, record it as an ADR.
+1. **If the first app already holds a Capture record or a queue** (Y487): (a)
+   move them into Reservoir's serve under a reviewed cutover, keeping ADR-0040's
+   single hub. This needs no new Box, but a reviewed cutover with its own
+   backup, writer freeze and approval. Both apps on the existing Box share its
+   running cost, about $0.60 per running day, or $18 per 30 days, for the
+   `b1.tiny` size last reported. Not chosen: (b) two serves with an ADR amending
+   ADR-0040, or (c) no second app.
+2. **The Box-thread risk** (Y488): (a) accept it with the controls under "Box
+   apps share trust". This needs no new Box and leaves the remaining risk
+   described there. Not chosen: (b) Reservoir on its own Box, at about $18 per
+   30 days more, or (c) no Reservoir on a Box yet.
+
+Neither answer approves a live step. Inspecting the existing app, backing it up,
+deploying, starting or paying for the Box, creating a credential and any cutover
+each still need the owner's own approval.

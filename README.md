@@ -1540,9 +1540,14 @@ smallest Box size. See
 [ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
 decisions and what has been tested.
 
-A [second-app data proposal](docs/hub/second-app-data-design.md) describes how
-a separate deployment would keep its own hub data. It is not implemented or
-approved, and it does not move or share another app's files.
+The hub is to run as its own app on that Box, beside the app already there, and
+stay the one hub: if that app already holds Capture records or a queue, they
+move into the hub under a reviewed cutover. The owner accepted that a thread on
+the Box could still reach the other app's files, provided that app is backed up
+and its restore proven first. See
+[ADR-0041](docs/adr/0041-reservoir-is-a-second-box-app.md) and the
+[second-app data design](docs/hub/second-app-data-design.md), which describes
+how the hub keeps its own data. None of this is built, deployed or moved yet.
 
 The main Capture Desk is planned to move into the same swamp serve on that Box,
 so Amp threads in orbs can reach it at one `wss://` address, signed in as

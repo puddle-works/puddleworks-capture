@@ -55,6 +55,7 @@ owner's portfolio registry. Their dates are when each change was merged.
 | [ADR-0038](0038-reservoir-hub-cache-and-queue.md)                | The Reservoir hub runs Capture's request cache and a separate work queue    | Accepted (2026-12-23), partly built, amended by ADR-0040           |
 | [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                              |
 | [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)       | Amp reaches the hub on the capture Box, and Building is the stop-gap lock   | Accepted (2026-12-24), partly built                                |
+| [ADR-0041](0041-reservoir-is-a-second-box-app.md)                | Reservoir runs as its own app on the capture Box, keeping one hub           | Accepted (2026-12-26), not built                                   |
 
 ## Not recorded here, because the owner hasn't decided
 

@@ -1,0 +1,83 @@
+# ADR-0041: Reservoir runs as its own app on the capture Box, keeping one hub
+
+## Status
+
+Accepted (2026-12-26), not built. The owner answered two questions put to him by
+the portfolio manager (T-01a22126-5787-7209-8df9-4424707d4738), confirmed as
+registry decision Y543 (a):
+
+- DD-Q1 (a), Y487: if the Box's first app already holds a Capture record or a
+  queue, they move into Reservoir's serve under a reviewed cutover, keeping
+  ADR-0040's single hub.
+- DD-Q2 (a), Y488: the risk that a Box thread with sudo could read or delete the
+  first app's Capture records is accepted, with the controls below.
+
+This ADR builds on [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)
+and does not change its decisions. It deploys nothing, starts or pays for no
+Box, creates no credential and moves no data. Each of those still waits for the
+owner's own yes, asked as its own question.
+
+## Context
+
+ADR-0040 puts one swamp serve on the owner's `capture` Box, holding Capture, the
+request cache and the work queue. The
+[second-app data design](../hub/second-app-data-design.md) proposes running
+Reservoir as its own app on that Box, with its own data folder, beside the app
+already there. Nobody has inspected the existing app or its data.
+
+That route left two questions. First, if the existing app already holds a
+Capture record or a queue, two serves would each hold part of what ADR-0040 puts
+in one, and a claim and Building could then disagree about which Capture they
+mean. Second, Amp's Box documentation says each app runs as its own Linux user,
+but that this is not a security boundary: a thread on the Box runs with sudo and
+could read or delete any app's files.
+
+The other choices were to keep two serves and amend ADR-0040, to give Reservoir
+its own Box at about $18 per 30 days more, or not to run Reservoir on a Box yet,
+which leaves Amp threads in orbs with no hub to reach.
+
+## Decision
+
+**Reservoir runs as its own app on the `capture` Box, with its own data folder,
+and stays the one hub.**
+
+- **One hub, even if the first app holds records (Y487 (a)).** If the existing
+  app already holds a Capture record or a queue, they move into Reservoir's
+  serve under a reviewed cutover, with its own backup, writer freeze and the
+  owner's approval. Two serves never each hold part of the hub.
+- **The Box-thread risk is accepted with controls (Y488 (a)).** Before any
+  Reservoir deploy, and before any Reservoir thread runs on the Box, the first
+  app's data folder is backed up and a restore of it is proven on a scratch
+  copy. A Reservoir thread works only inside Reservoir's own folder. The hub's
+  port is restricted by its own access policy, not by app separation. No service
+  without sign-in runs on the shared Box.
+
+## Consequences
+
+**Good:**
+
+- No new Box: both apps share the existing Box's running cost, about $0.60 per
+  running day, or $18 per 30 days, at the `b1.tiny` size last reported.
+- ADR-0040's single hub stands, so a claim and Building always mean the same
+  Capture.
+- A Box thread's mistake is recoverable from a proven backup.
+
+**Trade-offs:**
+
+- The controls reduce the risk but can't prevent it: a Box thread with sudo can
+  still read or delete the first app's records. Staying in Reservoir's folder is
+  an instruction to the thread, not an enforced limit.
+- If the first app holds records, the hub can't go live until a reviewed cutover
+  moves them, which needs its own plan and approval.
+- The backup and restore proof comes before any deploy, so it delays the first
+  deploy.
+
+## Not decided yet
+
+These go to the owner, each as its own question:
+
+- Inspecting the existing Box app and its data.
+- Backing up the first app's data and testing its restore.
+- Deploying Reservoir, and starting or paying for the Box.
+- Creating any credential.
+- Running a cutover that moves live records.
