@@ -6,6 +6,14 @@ existing Desk procedure was rehearsed with synthetic data for an empty private
 app; it has not been proved for the public shared Reservoir hub. Do not import
 or delete live data, change a pin or schedule, or start a Box from this draft.
 
+## Approvals in plain language
+
+A live backup copies the owner's real data; a server trial contacts a live
+service; a cutover changes where the Desk writes. Each needs the owner's own
+separate approval, relayed by the portfolio manager, before that action. A
+deploy or rehearsal approval does not cover any of them. Record each relay's
+link, target, scope and time; stop and ask the manager if one is missing.
+
 After the move, the main Capture record is on the Box with the hub; the Mac
 keeps a mirror. Dredge discovery and scoring remain on the Mac, while the
 published route sends candidates to Box-side intake. There is no evidence
@@ -24,10 +32,13 @@ Desk's historical `box/docs/cutover.md` at commit `1e7d70a`.
    and verify the restored people, request IDs, numbers, history, roles,
    logins and agreed specifications. Record how to compare the Box re-export
    with the frozen source; matching counts alone does not prove equality.
-3. Establish an encrypted, access-controlled backup of the live Desk and a
-   second safe copy, their retention period, the restore owner and a tested
-   restore method. Snapshot files contain people's details. The old runbook
-   assumes a Mac backup but does not show that it was verified or restored.
+3. Plan an encrypted, access-controlled backup of the live Desk and a second
+   safe copy, their retention period, the restore owner and a tested restore
+   method. Before creating, copying or restoring any live-data backup, obtain
+   and record the manager's relay of the owner's separate approval for the
+   exact action, source, destinations and scope. Snapshot files contain
+   people's details. The old runbook assumes a Mac backup but does not show
+   that it was verified or restored.
 4. Inventory every writer and schedule, including the Desk serve, direct human
    and CLI writes, agents, reviews, stand-ins, the Mac-wide router and Dredge
    intake. Record the current versions, trigger schedules and recovery steps.
@@ -37,16 +48,31 @@ Desk's historical `box/docs/cutover.md` at commit `1e7d70a`.
    for a shared hub. Do not proceed until the owner accepts the write freeze,
    consistency checks, rollback point and treatment of later Box writes.
 6. Agree how the mirror and Dredge route are enabled and how their failures
-   are detected. Stop Mac intake before enabling Box intake; a real-server
+   are detected. Before any real-server trial, obtain and record the manager's
+   relay of the owner's separate approval for its exact server, test data and
+   actions. Plan to stop Mac intake before enabling Box intake, but make no
+   live changes until those actions are separately approved. The approved
    trial must confirm the sender principal, grants and returned run status.
    Do not claim those checks have already passed.
+7. Confirm the manager has relayed the owner's approval of the queue
+   specification required for this cutover, and record the agreed version and
+   evidence. A draft or proposed version does not meet this checkpoint.
+8. Complete the separately approved deployment and its readiness, persistence,
+   authorized and denied synthetic checks in the deployment runbook. Record
+   their evidence and verify that the running hub is the exact approved,
+   tested release and target. A proposed deployment is not sufficient.
 
 ## Only after the owner approves the live cutover
 
-1. With the owner at the Mac, reconfirm the precise reviewed versions, Box,
-   access policy, current cost and recovery owner. Stop if anything changed
-   since the rehearsal or if the owner is unavailable. Confirm the separate
-   backup is current and recoverable before freezing writers.
+1. Record the manager's relay of the owner's separate approval for the exact
+   live cutover and scope. With the owner at the Mac, reconfirm the precise
+   reviewed versions, Box, access policy, current cost and recovery owner.
+   Stop if anything changed since the rehearsal or if the owner is unavailable.
+   Confirm the separate approved backup is current and recoverable, the
+   approved queue specification remains agreed, and the approved hub is
+   deployed and ready before freezing writers. Stop if a deployment could
+   start a stopped Box automatically until the owner separately approves that
+   start through the manager.
 2. Pause **all** identified writers on the Mac and hub, wait for in-flight
    operations to finish, and record the freeze time. A viewer may remain open
    only if confirmed read-only. Do not rely on stopping Desk serve alone: the

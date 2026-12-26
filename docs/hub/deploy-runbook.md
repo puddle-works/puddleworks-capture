@@ -5,6 +5,15 @@ release, its exact versions and its production access policy are not prepared
 or tested. The owner must separately approve the deploy, any Box start or
 additional cost, credentials, publication and the Desk data move.
 
+## Approvals in plain language
+
+The owner must separately approve making the server reachable from the public
+internet, deploying the exact release, and starting the Box or allowing a
+deployment to start it automatically. A deployment approval does not cover
+those other actions. The portfolio manager must relay each approval before the
+corresponding action; record the relay link, approved target, scope and time.
+If any approval or its target is unclear, stop and ask the manager.
+
 The intended destination is the owner's existing `capture` Box: one public
 swamp serve holds the Capture requests behavior, Reservoir's read-only cache
 and agent-exchange's separate queue. Amp and Herdr reach it over `wss://`.
@@ -45,24 +54,39 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
    payer is not settled by the observed included-hour usage; check it rather
    than assuming. See [Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing).
 
-## Only after the owner's separate deploy approval
+## Only after separate approvals are relayed
 
-1. Confirm the exact reviewed release, deployment target, `wss://` address,
-   public exposure and rollback plan. Do not create another Box, change its
-   schedule, publish packages, create credentials or move data under a deploy
-   approval. Each remains a separate approval.
+1. Record the manager's relay of the owner's separate approvals for the exact
+   reviewed release and deployment target, and for public exposure at the
+   specified `wss://` address. Confirm the rollback plan. If the Box is stopped
+   or the deployment could start it automatically because of its schedule,
+   stop until the manager relays the owner's separate approval for that start
+   and its cost. Do not create another Box, change its schedule, publish
+   packages, create credentials or move data under a deploy approval.
 2. Install only separately approved deployment secrets without printing them.
    Deploy the approved pushed release from a Linux x64 orb to the existing
-   Box using its reviewed Box configuration. If the Box is stopped or the
-   target differs from the approval, stop and ask rather than starting it.
+   Box using its reviewed Box configuration. If the target differs from any
+   approval, stop and ask rather than proceeding.
 3. Check the deployed commit, readiness and persistent data. Complete a human
    device sign-in if required. With separately approved test identities and
    synthetic data, check authorized and denied remote calls, the cache and
    queue, and the 60-minute heartbeat. Do not claim live Desk cutover from
    these checks.
-4. On failure, stop further rollout and preserve logs without secrets. Restore
-   the previously reviewed app release only after checking what it would
-   change; never delete the Box or its data as a recovery shortcut.
+4. On failure, stop further rollout and preserve logs without secrets. For an
+   existing app, first obtain the owner's separate approval, relayed by the
+   manager, for a recovery deployment of the identified previous release.
+   For a first deployment there is no previous release: leave the app in place,
+   restrict further access if separately approved, and ask the manager for an
+   approved recovery plan. Never delete the Box or its data as a shortcut.
+
+## Non-secret evidence to retain
+
+Record the approval relay links, release commit and artifact checksums, Box and
+app identifiers, public address, start and finish times, observed Box state,
+and the deployed release identity. Record readiness, persistence and each
+authorized and denied synthetic check, including failures and the recovery
+decision. Keep logs in an approved private location after checking them for
+secrets and personal data; never include credentials or snapshot contents.
 
 The separate [Amp login](amp-login-runbook.md) and
 [Desk cutover](desk-cutover-runbook.md) runbooks are also drafts. The old Desk

@@ -5,6 +5,14 @@ secret from this document yet.** Each is a live access change and needs the
 owner's separate approval. The hub's production policy and a safe way to give
 the secret to Amp threads as a token file have not been demonstrated.
 
+## Approval in plain language
+
+Creating an Amp login gives software access to the hub. The owner must approve
+the exact person, permissions, token and secret storage separately from a
+deployment or data move. Wait for the portfolio manager to relay each approval
+and record its link, scope, target and time before making that change. A shared
+login does not keep one Amp thread from acting on another thread's claim.
+
 The chosen design gives Amp its own `user:amp` principal and a separate Capture
 builder, not the owner's identity. Amp threads share that principal; their
 thread links distinguish workers, but a thread with the shared token can read
@@ -38,17 +46,20 @@ and agent-exchange's `docs/hub/grants-queue.yaml`.
    secret alone is not evidence that this file exists. Do not print the token,
    pass it in an argument, put it in a prompt, or commit it.
 
-## Only after the owner's separate approval
+## Only after the separate approvals are relayed
 
-1. Check that the approved hub and exact principal are in use. Create the
+1. Record the manager's relay of the owner's approvals for the exact hub,
+   Capture person, grants, token and workspace-secret scope. Stop if the
+   approved scope or target is unclear or has changed. Check that the approved
+   hub and exact principal are in use. Create the
    Capture person and link its login using the reviewed procedure. Apply the
    reviewed least-privilege grants; do not use a broader temporary grant.
 2. An authorized hub administrator mints a server access token for
    `user:amp`. This is a server token, not a Swamp collective API key or the
    owner's personal login. Reveal it only into an owner-only temporary file,
    with shell tracing off, no terminal output and no trailing newline. If the
-   transfer or identity is uncertain, stop and revoke through the approved
-   recovery procedure rather than retrying blindly.
+   transfer or identity is uncertain, stop rather than retrying blindly and
+   follow the separately approved recovery procedure below.
 3. In the orb, use Amp's secret management with scope `current-workspace` and
    `value_file` pointing to that file. Amp uploads its contents without putting
    them in the thread. Confirm the secret name and scope, never its value.
@@ -58,7 +69,26 @@ and agent-exchange's `docs/hub/grants-queue.yaml`.
 4. Deliver the token file to a test thread using the reviewed mechanism.
    Verify the run identifies `user:amp`, the allowed operations work and the
    disallowed ones are refused. Do not use an owner's real request for a test.
-   Revoke the token and remove access if the checks fail.
+   Stop and follow the separately approved recovery procedure if checks fail.
+
+## If login creation stops partway
+
+Stop using the incomplete login and record which person, grant, token and
+secret were actually created, without recording secret values. Do not retry
+until their states are known. Ask the manager for the owner's approval of the
+specific recovery actions, including revoking a token or removing a grant or
+secret, unless those actions are already explicitly covered by the relayed
+approval. Confirm and record each completed recovery action; leave uncertain
+state for an authorized administrator rather than guessing.
+
+## Non-secret evidence to retain
+
+Record the approval relay links, hub and principal identifiers, granted
+workflow and data scopes, token name and expiry (not its value), secret name
+and workspace scope, and time and result of each allowed and denied synthetic
+check. Record the rotation and revocation owner and any incomplete action or
+recovery decision in an approved private location. Do not retain credentials,
+token contents or personal test data in the record.
 
 No new Box is needed for this login. If the existing `b1.tiny` Box must run,
 its published rate is $0.60 per running day, or $18 per 30 days continuously;
