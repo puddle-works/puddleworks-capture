@@ -1540,6 +1540,10 @@ smallest Box size. See
 [ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
 decisions and what has been tested.
 
+A [second-app data proposal](docs/hub/second-app-data-design.md) describes how
+a separate deployment would keep its own hub data. It is not implemented or
+approved, and it does not move or share another app's files.
+
 The main Capture Desk is planned to move into the same swamp serve on that Box,
 so Amp threads in orbs can reach it at one `wss://` address, signed in as
 `user:amp`. That login can claim work, start building and record results, but
