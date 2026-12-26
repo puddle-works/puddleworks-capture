@@ -49,8 +49,8 @@ app ([ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md), lines
    unproven thread identity as the queue login.
 
 Under either choice, `user:amp` loses its queue claim, heartbeat and close
-grants (agent-exchange `docs/hub/grants-queue.yaml:46-57`), because claims move
-to the per-thread logins.
+grants (agent-exchange@0bb6072 `docs/hub/grants-queue.yaml:46-57`), because
+claims move to the per-thread logins.
 
 **Reads stay shared.** The example grants let `user:amp` read the whole queue
 and the whole request cache (agent-exchange `docs/hub/grants-queue.yaml`, the
