@@ -62,9 +62,15 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
    payer is not settled by the observed included-hour usage; check it rather
    than assuming. See [Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing).
 6. A Box app's address is public by default. Write a containment step for a
-   failed first deployment: make the app private or stop it, who does it, and
-   how to check from outside that it no longer answers. Get the owner's
-   approval of that step, relayed by the manager, together with the deploy.
+   failed or unverified deployment: make the app private or stop the app (only
+   this app, not the whole Box, which would stop every other app on it), who
+   does it, and how to check from outside that the address answers only with
+   Amp's sign-in page or not at all. Get the owner's approval of that step,
+   relayed by the manager, together with the deploy.
+7. If the release changes the Swamp version, plan a quiesced backup of the
+   app's data directory, taken just before the deploy under its own approval,
+   so a failed deploy can be undone without running an older Swamp on data a
+   newer one has changed.
 
 ## Only after separate approvals are relayed
 
@@ -73,7 +79,9 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
    specified `wss://` address. Confirm the rollback plan. If the Box is stopped
    or the deployment could start it automatically because of its schedule,
    stop until the manager relays the owner's separate approval for that start
-   and its cost. Do not create another Box, change its schedule, publish
+   and its cost. Record the relayed approval of the containment step from
+   item 6 above, and of the pre-change backup from item 7 when the Swamp
+   version changes. Do not create another Box, change its schedule, publish
    packages, create credentials or move data under a deploy approval.
 2. Install only separately approved deployment secrets without printing them.
    Deploy the approved pushed release from a Linux x64 orb to the existing
@@ -83,29 +91,38 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
    device sign-in if required. With separately approved test identities and
    synthetic data, check authorized and denied remote calls, the cache and
    queue, and the 60-minute heartbeat. Verify that the running hub loaded the
-   approved policy, not just that the policy file was prepared. Stop if the
-   installed policy or its loaded identity cannot be verified. Do not claim
-   live Desk cutover from these checks.
+   approved policy, not just that the policy file was prepared. If the
+   installed policy or its loaded identity cannot be verified, stop and
+   immediately carry out the approved containment step, as for a failure. Do
+   not claim live Desk cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
-   manager, for a recovery deployment of the identified previous release.
-   For a first deployment there is no previous release: immediately carry out
-   the containment step approved with the deploy, check from outside that the
-   app no longer answers, and ask the manager for an approved recovery plan.
-   Never delete the Box or its data as a shortcut.
+   manager, for a recovery deployment of the identified previous release. If
+   the failed release changed the Swamp version, never start the previous
+   release on the data the newer Swamp has touched: stop the app, set its
+   current data aside, restore the quiesced backup taken before the deploy,
+   then redeploy the previous release. Keep the set-aside data for
+   reconciliation; do not drop writes made after the backup. For a first
+   deployment there is no previous release: immediately carry out the
+   containment step approved with the deploy, check from outside that the
+   address answers only with Amp's sign-in page or not at all, and ask the
+   manager for an approved recovery plan. Never delete the Box or its data as
+   a shortcut.
 
 ## What can be undone
 
 - **A deploy:** redeploy the previous release; the Box keeps the live release
-  and the two before it. A first deployment is contained instead, as above.
-- **Public exposure:** make the app private again and check from outside.
+  and the two before it. If the deploy changed the Swamp version, first set
+  the current data aside and restore the pre-change backup, as in step 4. A
+  first deployment is contained instead, as above.
+- **Public exposure:** make the app private again and check from outside that
+  the address answers only with Amp's sign-in page or not at all.
 - **A Box start:** stop the Box; its disk and data are kept, but running time
   already used is charged.
 - **A deployment secret:** remove or replace it; a secret already read by the
   app may have been used and must be rotated.
 - **Not undoable:** deleting the Box or an app, which deletes its data, and
   changes made to live data after the deploy. Never use either as an undo.
-
 
 ## Non-secret evidence to retain
 

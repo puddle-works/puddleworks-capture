@@ -83,8 +83,9 @@ backup is not a proven recovery until its restore has been tested.
    without the exported version and agreement. Also check that the agreement
    was made as the outcome owner and that version 2 is the latest agreed
    version. Record the request ID, version, full hash, who agreed, the
-   agreement time and the read-back evidence. Whether that agreement stands is
-   still with the owner; record the manager's relay of the owner's answer.
+   agreement time and the read-back evidence. The owner has confirmed that
+   this agreement stands (Y458, "keep"); record the manager's relay of that
+   answer.
    Stop if the agreement is missing or differs, was not made as the owner, or
    a later version exists, even if a package is already published. A changed
    specification needs its own review and agreement before the expected hash
