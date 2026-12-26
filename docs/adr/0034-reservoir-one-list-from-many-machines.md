@@ -225,8 +225,8 @@ rate. Which balance paid for that test has not been verified.
 [Amp's Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing) says a
 workspace Box is paid by workspace credits, never a member's tier or personal
 credits. A personal Box is paid by the workspace if its owner belonged to one
-when it was created, or by personal credits otherwise. If the owner leaves or
-is removed from that workspace, personal credits pay from then on. The same page
+when it was created, or by personal credits otherwise. If the owner leaves or is
+removed from that workspace, personal credits pay from then on. The same page
 says a Box paid for by a person on a paid tier draws included orb usage first,
 then included agent usage and credits.
 
