@@ -20,6 +20,15 @@ claim IDs and act on another Amp thread's claim. Queue jobs must not contain
 secrets. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md)
 and agent-exchange's `docs/hub/grants-queue.yaml`.
 
+## Words used here
+
+- **Principal:** the login the hub sees for a call, such as `user:amp`.
+- **Grants:** the hub's access rules: which principal may run which workflow
+  or read which data.
+- **Orb:** an Amp sandbox machine where a thread does its work.
+- **Token:** the server access credential for a principal; anyone holding it
+  acts as that principal until it is revoked.
+
 ## Before asking for the login
 
 1. Review the combined hub deployment and its grant policy. Confirm the exact

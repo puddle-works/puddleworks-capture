@@ -27,6 +27,20 @@ can change either copy. Rollback means returning authority to the Mac after a
 failure; it cannot safely discard changes already accepted by the Box. A
 backup is not a proven recovery until its restore has been tested.
 
+## Words used here
+
+- **Principal:** the login the hub sees for a call, such as `user:amp`.
+- **Grants:** the hub's access rules: which principal may run which workflow
+  or read which data.
+- **Re-export:** a second `export_snapshot` taken from the Box after the
+  import, compared with the frozen export from the Mac.
+- **Bridge sync:** `capture-bridge sync`, the Desk's Mac-side bridge
+  (`box/mac/capture-bridge` in puddleworks-desk). It refreshes the Mac's Desk
+  mirror from the Box and forwards drafts and spec exports to the Box, so it
+  writes to the Mac's Desk.
+- **Rollback limit:** once the Box has accepted a change, returning to the Mac
+  cannot simply drop it; it must be copied back or reconciled.
+
 ## Before asking to move the data
 
 1. Prepare and independently review a combined hub release, policy and
@@ -60,19 +74,21 @@ backup is not a proven recovery until its restore has been tested.
    live changes until those actions are separately approved. The approved
    trial must confirm the sender principal, grants and returned run status.
    Do not claim those checks have already passed.
-7. Confirm the queue specification for request
-   `44e19b0f-c032-454e-818b-b9902c14860e`, version `2`, is agreed on the
-   Capture Desk. The candidate draft's expected specification SHA-256 is
-   `3c2f000e5585b824912c253904b772faa406201f4a7cbe9bbc259fec5c694ff8`.
-   This hashes the draft's specification content using Capture's canonical
-   JSON, excluding the exported version and agreement. Read the stored Desk
-   agreement back and match its request ID, agreed version and full `specHash`
-   to those values. Record the agreement time, evidence and the manager's relay
-   of the owner's agreement. Version 2 is drafted, not yet proposed or agreed;
-   the draft's inherited version-one agreement is not evidence for version 2.
-   Stop if the stored agreement is missing or differs, even if a package is
-   already published. A changed specification needs its own review and
-   agreement before the expected hash can change.
+7. On the Mac's Capture Desk, before any cutover, read back the existing
+   agreement of the queue specification: request
+   `44e19b0f-c032-454e-818b-b9902c14860e`, version `2`, which the Desk
+   records as agreed on 26 December 2026 at 12:31:35Z. Its stored `specHash`
+   must be `3c2f000e5585b824912c253904b772faa406201f4a7cbe9bbc259fec5c694ff8`,
+   the SHA-256 of the specification content in Capture's canonical JSON,
+   without the exported version and agreement. Also check that the agreement
+   was made as the outcome owner and that version 2 is the latest agreed
+   version. Record the request ID, version, full hash, who agreed, the
+   agreement time and the read-back evidence. Whether that agreement stands is
+   still with the owner; record the manager's relay of the owner's answer.
+   Stop if the agreement is missing or differs, was not made as the owner, or
+   a later version exists, even if a package is already published. A changed
+   specification needs its own review and agreement before the expected hash
+   can change.
 8. Complete the separately approved deployment and its readiness, persistence,
    authorized and denied synthetic checks in the deployment runbook. Record
    their evidence, including the installed policy identity and proof the hub

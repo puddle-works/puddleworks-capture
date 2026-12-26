@@ -21,6 +21,14 @@ Each Amp thread renews its own 60-minute lease between steps; no Box watcher
 detects blocked threads. Until the hub is live, Building is the interim shared
 signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md).
 
+## Words used here
+
+- **Principal:** the login the hub sees for a call, such as `user:amp`.
+- **Grants:** the hub's access rules: which principal may run which workflow
+  or read which data.
+- **Orb:** an Amp sandbox machine where a thread does its work; releases are
+  built and deployed from one.
+
 ## Before asking to deploy
 
 1. Produce and independently review a reproducible Box release that puts all
@@ -53,6 +61,10 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
    running Box does not itself add a second Box charge. The actual future
    payer is not settled by the observed included-hour usage; check it rather
    than assuming. See [Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing).
+6. A Box app's address is public by default. Write a containment step for a
+   failed first deployment: make the app private or stop it, who does it, and
+   how to check from outside that it no longer answers. Get the owner's
+   approval of that step, relayed by the manager, together with the deploy.
 
 ## Only after separate approvals are relayed
 
@@ -77,9 +89,23 @@ signal, not an atomic lock. See [ADR-0040](../adr/0040-amp-reaches-the-hub-on-th
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
    manager, for a recovery deployment of the identified previous release.
-   For a first deployment there is no previous release: leave the app in place,
-   restrict further access if separately approved, and ask the manager for an
-   approved recovery plan. Never delete the Box or its data as a shortcut.
+   For a first deployment there is no previous release: immediately carry out
+   the containment step approved with the deploy, check from outside that the
+   app no longer answers, and ask the manager for an approved recovery plan.
+   Never delete the Box or its data as a shortcut.
+
+## What can be undone
+
+- **A deploy:** redeploy the previous release; the Box keeps the live release
+  and the two before it. A first deployment is contained instead, as above.
+- **Public exposure:** make the app private again and check from outside.
+- **A Box start:** stop the Box; its disk and data are kept, but running time
+  already used is charged.
+- **A deployment secret:** remove or replace it; a secret already read by the
+  app may have been used and must be rotated.
+- **Not undoable:** deleting the Box or an app, which deletes its data, and
+  changes made to live data after the deploy. Never use either as an undo.
+
 
 ## Non-secret evidence to retain
 
