@@ -1553,9 +1553,11 @@ deployed or moved yet.
 
 A [backup rehearsal plan](docs/hub/backup-rehearsal-plan.md) describes how to
 prove, with made-up data in a scratch folder, that a copy of the whole hub
-(Capture, the request cache and the queue) can be restored. It has not been
-run. It is written for one Amp orb with made-up data only, and running it, and
-the Swamp sign-in it needs, each wait for the owner's approval.
+(Capture, the request cache and the queue) can be restored. It has not been run.
+It is written for one Amp orb with made-up data only. It signs in with a
+short-lived Swamp credential made for it and revoked at the end, as the owner
+chose. Running it, and creating that credential, each wait for the owner's
+approval.
 
 #### Run a hub and send to it
 
