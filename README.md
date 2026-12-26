@@ -1551,6 +1551,10 @@ Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
+The [combined release candidate](docs/hub/release-candidate.md) pins the
+proposed inputs and names the build and review gates. It has not been built or
+approved for deployment.
+
 #### Run a hub and send to it
 
 On the hub, a swamp repository with this extension installed:
