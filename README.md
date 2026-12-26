@@ -1551,6 +1551,11 @@ Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
+A [backup rehearsal plan](docs/hub/backup-rehearsal-plan.md) describes how to
+prove, with made-up data in a scratch folder, that a copy of the whole hub
+(Capture, the request cache and the queue) can be restored. It has not been
+run, and it never touches live data.
+
 #### Run a hub and send to it
 
 On the hub, a swamp repository with this extension installed:
