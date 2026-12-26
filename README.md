@@ -1551,6 +1551,11 @@ Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
+Draft runbooks cover [hub deployment](docs/hub/deploy-runbook.md), the
+[Amp hub login](docs/hub/amp-login-runbook.md), and the
+[Desk cutover](docs/hub/desk-cutover-runbook.md). They identify missing tests
+and separate approvals; none is permission to make a live change.
+
 #### Run a hub and send to it
 
 On the hub, a swamp repository with this extension installed:

@@ -1,0 +1,81 @@
+# Capture Desk cutover runbook
+
+**Draft for review, not a go-live procedure.** Moving the live Desk to the
+shared Box needs the owner's separate approval and the owner at the Mac. The
+existing Desk procedure was rehearsed with synthetic data for an empty private
+app; it has not been proved for the public shared Reservoir hub. Do not import
+or delete live data, change a pin or schedule, or start a Box from this draft.
+
+After the move, the main Capture record is on the Box with the hub; the Mac
+keeps a mirror. Dredge discovery and scoring remain on the Mac, while the
+published route sends candidates to Box-side intake. There is no evidence
+that this route has been installed or tried against the real server. See
+[ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md) and the
+Desk's historical `box/docs/cutover.md` at commit `1e7d70a`.
+
+## Before asking to move the data
+
+1. Prepare and independently review a combined hub release, policy and
+   deployment plan. Resolve compatible Swamp and Capture versions and data
+   formats without changing the Mac's pinned versions. Publication, deploy,
+   the Amp login, any pin changes and this cutover all need separate approval.
+2. Rehearse the whole migration and recovery on disposable data using the same
+   versions and topology. Test an actual backup restore, not just an export,
+   and verify the restored people, request IDs, numbers, history, roles,
+   logins and agreed specifications. Record how to compare the Box re-export
+   with the frozen source; matching counts alone does not prove equality.
+3. Establish an encrypted, access-controlled backup of the live Desk and a
+   second safe copy, their retention period, the restore owner and a tested
+   restore method. Snapshot files contain people's details. The old runbook
+   assumes a Mac backup but does not show that it was verified or restored.
+4. Inventory every writer and schedule, including the Desk serve, direct human
+   and CLI writes, agents, reviews, stand-ins, the Mac-wide router and Dredge
+   intake. Record the current versions, trigger schedules and recovery steps.
+   Check the current destination and its data; never assume it is empty.
+5. Review a rollback that preserves changes on **both** sides after any Box
+   write. The old runbook's suggestion to empty the destination is not safe
+   for a shared hub. Do not proceed until the owner accepts the write freeze,
+   consistency checks, rollback point and treatment of later Box writes.
+6. Agree how the mirror and Dredge route are enabled and how their failures
+   are detected. Stop Mac intake before enabling Box intake; a real-server
+   trial must confirm the sender principal, grants and returned run status.
+   Do not claim those checks have already passed.
+
+## Only after the owner approves the live cutover
+
+1. With the owner at the Mac, reconfirm the precise reviewed versions, Box,
+   access policy, current cost and recovery owner. Stop if anything changed
+   since the rehearsal or if the owner is unavailable. Confirm the separate
+   backup is current and recoverable before freezing writers.
+2. Pause **all** identified writers on the Mac and hub, wait for in-flight
+   operations to finish, and record the freeze time. A viewer may remain open
+   only if confirmed read-only. Do not rely on stopping Desk serve alone: the
+   router and other processes may still write.
+3. Export the frozen Desk using Capture's `export_snapshot` method to a
+   protected file. Record its actual counts and verification data; historical
+   counts are not a target. Copy it through the approved protected path to the
+   intended deployment and import using the rehearsed, version-matched method.
+   Do not print, commit or expose the snapshot.
+4. Before switching authority, compare the import report with the frozen
+   export: people and requests added match, skipped and renumbered counts and
+   dropped logins are zero. Re-export from the Box and compare the full
+   records using the reviewed comparison; verify roles and agreement history.
+   A bridge sync can write to the Desk, so run it only as an approved cutover
+   step and stop on a mismatch.
+5. Switch the approved mirror and schedules in the rehearsed order. Keep the
+   old intake stopped before enabling Box intake. Perform the approved
+   synthetic or owner-directed acceptance check, confirm the expected mirror
+   and intake results, then resume the agreed writers. Do not assume a real
+   test reply or a pin change is covered by a different approval.
+6. Record the authority switch and retain the agreed backup. Remove temporary
+   transfer copies only under the approved retention plan after verification;
+   never delete the source or empty the shared hub to make a retry easier.
+   If any step fails, keep writers frozen and follow the rehearsed rollback.
+   Once the Box has accepted writes, preserve them for reconciliation before
+   switching back; do not silently discard them.
+
+The last report described the existing Box as `b1.tiny`. Its published rate is
+$0.60 per running day or $18 per 30 days continuously; the Box must stay on
+while the Desk depends on it. Check the current payer and schedule against
+[Amp Box pricing](https://ampcode.com/docs/boxes#sizes-and-pricing), and get
+separate approval before starting it or changing that schedule.
