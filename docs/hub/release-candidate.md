@@ -2,8 +2,9 @@
 
 **Preparation only. This is not a built or deployable release.** Do not sign
 in, create credentials, deploy or touch Box data under this document, except
-for the single approved run in step 1 below. The combined build and its exact
-package archives have not yet been tested.
+for the single approved run in step 1 below. Within that run, a package pull
+that needs a signed-in account is a further, separate approval (step 2). The
+combined build and its exact package archives have not yet been tested.
 
 ## Words used here
 
@@ -57,9 +58,10 @@ Three Swamp versions appear in this repository, and they mean different things:
   test passed setup, workflow validation, readiness and the no-token refusal;
   its server-down check was not proven because of a script fault. It was
   reported to the portfolio manager and is not recorded in this repository.
-  The revised local test is drafted as `docs/hub/localtest.sh` at commit
-  `5551d39` on the `puck/reservoir-localtest` branch, which is held and not
-  pushed. It has not run.
+  The revised local test, `docs/hub/localtest.sh`, was last reviewed at
+  commit `efc1f1b`. Commit `5551d39` holds its partial fixes and has not been
+  reviewed. Both are on the `puck/reservoir-localtest` branch, which is held
+  and not pushed. The test has not run.
 - `.swamp.yaml` names `20261124.144210.0`, which CI installs. It stays as it
   is; changing it, or aligning it with this candidate, needs its own reviewed
   change.
