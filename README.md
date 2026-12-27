@@ -1544,10 +1544,11 @@ The main Capture Desk is planned to move into the same swamp serve on that Box,
 so Amp threads in orbs can reach it at one `wss://` address, signed in as
 `user:amp`. That login can claim work, start building and record results, but
 can't agree a request. Each Amp thread sends an "alive" heartbeat between its
-steps, on a 60-minute lease. Herdr on the Mac runs the hub's workflows remotely,
-and the Mac's Desk keeps a read-only copy for its recipes. **Until the hub is
-live, a request marked Building is the lock:** a tool that finds a request
-Building leaves it alone. See
+steps, on a 60-minute lease. Herdr on the Mac runs the hub's workflows remotely
+using its own proposed login; the Mac's request sender uses a separate login
+that can only send. The Mac's Desk keeps a read-only copy for its recipes.
+**Until the hub is live, a request marked Building is the lock:** a tool that
+finds a request Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
@@ -1564,12 +1565,15 @@ swamp access token mint mac-desk --principal user:mac-desk --duration 30d
 swamp serve --auth-mode token --admins user:you
 ```
 
-In this example, each machine's login may run only
+In this example, each machine's sender login may run only
 `@puddleworks/capture-hub-receive`, which takes the machine's name from the
 login itself, so `user:mac-desk` can only send mac-desk's requests. People, or
 Amp's login, run `@puddleworks/capture-hub-list` to see every machine's
-requests. A hub that also runs the work queue gives some logins more: the
-[port access policy](docs/hub/port-access-policy.md) lists what each may run.
+requests. A hub that also runs the work queue gives Herdr a separate login for
+the queue and Capture steps; it does not add those permissions to the sender.
+The proposed [port access policy](docs/hub/port-access-policy.md) lists what
+each may run. Creating the logins and deploying the policy each need the owner's
+approval.
 
 The sender script is not part of the installed package, because swamp packages
 no shell scripts. On each machine, copy `docs/hub/send.sh` from the Capture

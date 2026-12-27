@@ -12,7 +12,9 @@ took the recommended option of two questions:
   lease.
 
 The same day the owner answered AXSYNC-3 (a): until the hub's heartbeats take
-over, Capture's Building status is the shared signal between Herdr and Amp.
+over, Capture's Building status is the shared signal between Herdr and Amp. On
+27 Dec the owner chose Y631 (a): Herdr has its own login for Capture steps,
+separate from the Mac's request sender.
 
 This ADR amends [ADR-0034](0034-reservoir-one-list-from-many-machines.md) and
 [ADR-0038](0038-reservoir-hub-cache-and-queue.md). It records a route and a
@@ -69,6 +71,13 @@ record results. It can't agree a request, and it can't act as the owner: an
 outcome owner's steps stay the owner's (ADR-0018, ADR-0019). This is the same
 login ADR-0038's AMPAUTH (a) gave every Amp thread, with each thread's link as
 its claim's `worker` label.
+
+**Herdr and the Mac's sender use separate logins.** Herdr's login can take
+Capture steps as its own builder person, and use the work queue. The sender's
+login can only send requests to the cache and read the cache data it needs for
+its answer. The proposed [port access policy](../hub/port-access-policy.md)
+names the grants and checks. Creating Herdr's login or deploying those grants
+needs the owner's separate approval.
 
 This changes ADR-0034 in one place. ADR-0034 kept each machine's record at home,
 with the hub holding only a copy. With this route the main record moves onto the
@@ -193,6 +202,8 @@ account. Nothing else changes: the list's format stays the same.
 - A dead thread frees its job within an hour with no watcher to run.
 - `user:amp` can't agree anything, so an agent still can't take the owner's
   decisions.
+- A sender token alone cannot take Herdr's Capture steps or queue jobs, if the
+  reviewed grants and group memberships keep the two logins separate.
 
 **Trade-offs:**
 
@@ -215,6 +226,7 @@ These go to the owner, each as its own question:
 - Deploying the hub app to the `capture` Box.
 - Running the cutover that moves the main Desk onto it.
 - Creating and storing the `user:amp` login.
+- Creating and storing Herdr's separate login and deploying its grants.
 - Changing the Mac Desk's pinned versions to a release with this work.
 - Publishing a Capture or amp-thread-control release with this work.
 - How a blocked Amp thread is spotted.

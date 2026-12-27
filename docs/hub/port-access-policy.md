@@ -56,7 +56,8 @@ ones when the owner approves them.
 | --------------- | ---------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------- |
 | owner (admin)   | The owner                                | Everything                                                                     | Everything                        |
 | `user:amp`      | Every Amp thread (ADR-0040)              | `capture-app-step`, `capture-hub-list`, queue claim, heartbeat, close and list | `data:capture`, cache, queue      |
-| `user:mac-desk` | The Mac: its sender and Herdr            | `capture-hub-receive`, queue claim, heartbeat, close and list                  | cache, queue                      |
+| `user:herdr`    | Herdr on the Mac                         | `capture-app-step`, queue claim, heartbeat, close and list                     | `data:capture`, queue             |
+| `user:mac-desk` | The Mac's request sender                 | `capture-hub-receive`                                                          | cache                             |
 | `user:studio`   | Another machine's sender                 | `capture-hub-receive`                                                          | cache                             |
 | `user:capture`  | The queue opener (loop-exchange)         | queue open, close and list                                                     | queue                             |
 | A person        | Someone using the Capture app on the hub | `capture-app-step`                                                             | `data:capture` and the app itself |
@@ -66,18 +67,24 @@ builder, so it can start building and record results but can't agree a request
 (ADR-0040). If each Amp thread gets its own login for queue claims (the thread
 isolation design), those logins replace `user:amp` in the queue rows only.
 
-Whether Herdr also takes Capture steps on the hub, such as marking a request
-Building, is not settled. If it does, `user:mac-desk` also needs
-`capture-app-step`, `data:capture` and a person in the people list. Review
-decides this before the policy is approved.
+The owner chose a separate login for Herdr (Y631 (a)), so a sender token cannot
+also take Herdr's Capture steps or queue jobs. Give `user:herdr` its own builder
+person in Capture's people list, mapped to that login, before it takes a step.
+The `capture-app-step` grant lets Herdr request any app step; Capture's person
+and request roles decide which steps it may actually take. The `data:capture`
+grant lets it read that behavior's data, not only its own requests. Neither
+login may inherit broader grants through a group or wildcard, or the separation
+would not hold. The sender's `data:capture-hub` read grant also permits reading
+the cache data, not just the result of its own send.
 
 ## The grants
 
-This combines the cache example (`docs/hub/grants-hub.yaml`) and
-agent-exchange's queue example (`docs/hub/grants-queue.yaml`) with the Capture
-app's own grants, in the same file format. The resource names are the ones those
-examples and the README use. Confirm each against the pinned Swamp version
-before review.
+This adapts the cache example (`docs/hub/grants-hub.yaml`) and agent-exchange's
+queue example (`docs/hub/grants-queue.yaml`) with the Capture app's own grants,
+in the same file format. The queue example still names `user:mac-desk` as the
+worker: do not install it unchanged alongside this policy, or it would give the
+sender queue access again. The resource names are the ones those examples and
+the README use. Confirm each against the pinned Swamp version before review.
 
 ```yaml
 grants:
@@ -118,7 +125,7 @@ grants:
     effect: allow
     actions: [read]
     resource: data:agent-exchange-queue
-  # The Mac: its sender and Herdr.
+  # The Mac's sender, separate from Herdr.
   - subject: user:mac-desk
     effect: allow
     actions: [run]
@@ -127,23 +134,32 @@ grants:
     effect: allow
     actions: [read]
     resource: data:capture-hub
-  - subject: user:mac-desk
+  # Herdr: Capture steps and the work queue, but not the sender.
+  - subject: user:herdr
+    effect: allow
+    actions: [run]
+    resource: workflow:@puddleworks/capture-app-step
+  - subject: user:herdr
+    effect: allow
+    actions: [read]
+    resource: data:capture
+  - subject: user:herdr
     effect: allow
     actions: [run]
     resource: workflow:@puddleworks/agent-exchange-queue-claim
-  - subject: user:mac-desk
+  - subject: user:herdr
     effect: allow
     actions: [run]
     resource: workflow:@puddleworks/agent-exchange-queue-heartbeat
-  - subject: user:mac-desk
+  - subject: user:herdr
     effect: allow
     actions: [run]
     resource: workflow:@puddleworks/agent-exchange-queue-close
-  - subject: user:mac-desk
+  - subject: user:herdr
     effect: allow
     actions: [run]
     resource: workflow:@puddleworks/agent-exchange-queue-list
-  - subject: user:mac-desk
+  - subject: user:herdr
     effect: allow
     actions: [read]
     resource: data:agent-exchange-queue
@@ -200,9 +216,13 @@ checked to refuse it. Machine tokens are not shared between machines.
 With disposable data, the pinned combined release and made-up logins:
 
 1. A call with no token, a wrong token and an expired token is refused.
-2. Each login can do what its row allows, and is refused one workflow outside
-   it: for example, `user:studio` running a queue claim, `user:amp` running
-   `capture-hub-receive`, and `user:capture` claiming a job.
+2. Each login can do what its row allows, including Herdr taking a permitted
+   Capture step and claiming, heartbeating, listing and closing a job. The Mac
+   sender is refused `capture-app-step`, `data:capture`, every queue workflow
+   and queue data, including through group or wildcard grants. Herdr is refused
+   `capture-hub-receive` and queue open. Also check `user:studio` is refused a
+   queue claim, `user:amp` is refused `capture-hub-receive`, and `user:capture`
+   is refused a claim.
 3. No login but the admin can run a method on `model:capture`,
    `model:capture-hub` or the queue's behavior directly.
 4. `user:amp` can start building but is refused when it tries to agree a
