@@ -2,10 +2,14 @@
 
 ## Status
 
-**The Desk move, shared queue and heartbeat route were superseded by
-[ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec
-2026.** The Desk stays on the Mac, Amp has its own Capture, and Reservoir holds
-read-only copies. This record preserves the earlier decision.
+**The Desk move (AMPROUTE (a) / Y194), heartbeat route (AMPBEAT (a)), and shared
+queue were superseded by
+[ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec 2026.**
+The Desk stays on the Mac, Amp has its own Capture, and Reservoir holds
+read-only copies. The proposed interpretation of AXSYNC-3 is that Building is
+now a signal local to each Capture (Y662 (b)); whether its cross-tool lock is
+superseded awaits the owner's decision Y670. The remaining parts still stand.
+This record preserves the earlier decision.
 
 Accepted (2026-12-24), partly built. The owner answered "Rec" in the portfolio
 manager's chat (T-01a22126-5787-7209-8df9-4424707d4738) on 24 Dec 2026, which

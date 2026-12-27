@@ -8,9 +8,18 @@ Captures. He chose Y663 (a): Reservoir is a second app on the existing `capture`
 Box, beside Amp's Capture. The portfolio manager relayed both answers.
 
 This decision supersedes the queue and writable-hub parts of
-[ADR-0038](0038-reservoir-hub-cache-and-queue.md), the Desk move and heartbeat
-route in [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md), and the
-planned Herdr hub-write login in Y631. It keeps ADR-0034's AG1 (a), AG6 (a) and
+[ADR-0038](0038-reservoir-hub-cache-and-queue.md), and the Desk move (AMPROUTE
+(a) / Y194), heartbeat route (AMPBEAT (a)), and shared queue in
+[ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md). It also supersedes
+the unmerged ADR-0041's Y487 rule that an existing Capture moves into
+Reservoir's serve and that two serves never each hold part of the hub. Y488's
+controls and Y643's test-storage safeguards remain in force. The planned Herdr
+hub-write login in Y631 is superseded; its commit `71cb2aa` stays on its `puck/`
+branch, superseded and not reverted.
+
+The proposed interpretation of AXSYNC-3 is that Building is now a signal local
+to each Capture (Y662 (b)); whether that supersedes its cross-tool lock awaits
+the owner's decision Y670. This decision keeps ADR-0034's AG1 (a), AG6 (a) and
 AG7 (a): each Capture keeps its own record, Reservoir is read only for people,
 and each request is identified by its source and its number there. It does not
 authorize a later write-through phase.
@@ -29,8 +38,8 @@ working when the other source or the hub is unavailable.
 
 The request-cache type and sender have been built and tested in an orb. The
 two-source setup in this decision is not yet verified end to end or deployed.
-The published agent-exchange queue remains available for other uses, but is not
-part of Reservoir.
+agent-exchange `2026.12.23.1` stays published, is marked unused and is not
+unpublished.
 
 ## Decision
 
@@ -55,6 +64,9 @@ the owners resolve them in the relevant source Capture.
 
 ### Building is local to each source
 
+This interpretation is proposed pending the owner's Y670 decision on the earlier
+cross-tool rule.
+
 Within a Capture, Building is the signal that work has started on a request. An
 agent checks and marks Building in the authoritative Capture for its work. This
 is not a global lock across both Captures: the same need can be recorded twice,
@@ -62,8 +74,8 @@ the duplicate signal is advisory, and Reservoir may be stale.
 
 Reservoir does not run the agent-exchange queue or claim jobs. The
 `loop-exchange` and `herdr-agent` hub roles and Amp's `hub-beat` heartbeats are
-unused for this design. Herdr needs no hub-write login. A separate Mac-local
-exchange is outside this decision. The released queue is not withdrawn.
+retired. Herdr needs no hub-write login. A separate Mac-local exchange is
+outside this decision.
 
 Each source needs its own send-only Reservoir login, subject to approval.
 `user:amp` is planned for Amp's Capture, not as a Reservoir write login. Reader

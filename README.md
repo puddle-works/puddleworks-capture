@@ -176,7 +176,7 @@ needed for the others.
 | Stand-in agents and agent review | An agent plays the other side when one person asks and builds, or reviews a spec   | [Stand-in agents](#stand-in-agents), [Have an agent review the spec](#have-an-agent-review-the-spec)                                        |
 | Requests from other tools        | A program logs requests on someone's behalf, once each                             | [Log requests from a program](#log-requests-from-a-program)                                                                                 |
 | Model tokens per request         | What agents spent on each request, on its page                                     | [Model tokens spent on a request](#model-tokens-spent-on-a-request)                                                                         |
-| Several machines, one list       | Planned, not built: every machine's shared requests in one list on a hub           | [Several machines, one list](#several-machines-one-list-reservoir-planned)                                                                  |
+| Several machines, one list       | Partly built: copies of each Capture's shared requests in one read-only list       | [Several machines, one list](#several-machines-one-list-reservoir-partly-built)                                                             |
 
 Capture is one of three separate Puddleworks applications: Capture, Factory and
 Distribution. Each runs alone and can be swapped out. They share no code, only
@@ -1530,13 +1530,15 @@ lose the source requests.
 Reservoir is planned as a second app on the existing `capture` Box, beside Amp's
 Capture. The Mac Desk stays on the Mac. Senders refresh the copies on a timer,
 so the list may lag, especially while the Mac is off. Building signals work
-within each source Capture; it is **not a lock across both Captures**. Similar
-requests can be built twice, and duplicate flags are only hints.
+within each source Capture; the copies cannot enforce a lock across both
+Captures. Whether to replace the earlier cross-tool rule is pending the owner's
+Y670 decision. Similar requests can be built twice, and duplicate flags are only
+hints.
 
-Reservoir will not run the agent-exchange work queue or use hub heartbeats.
-The two-source design, including the existing hub's handling of matching ids,
-still needs an orb test. Deploying, running Box tests, creating logins and
-changing the Desk each require the owner's separate approval. See
+Reservoir will not run the agent-exchange work queue or use hub heartbeats. The
+two-source design, including the existing hub's handling of matching ids, still
+needs an orb test. Deploying, running Box tests, creating logins and changing
+the Desk each require the owner's separate approval. See
 [ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md).
 
 #### Run a hub and send to it
