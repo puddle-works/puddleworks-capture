@@ -1546,11 +1546,11 @@ so Amp threads in orbs can reach it at one `wss://` address, signed in as
 can't agree a request. Each Amp thread sends an "alive" heartbeat between its
 steps, on a 60-minute lease. Herdr on the Mac runs the hub's workflows remotely
 using its own proposed login; the Mac's request sender uses a separate login
-that can only send. The Mac's Desk keeps a read-only copy for its recipes.
-**Until the hub is live, a request marked Building is the lock:** a tool that
-finds a request Building leaves it alone. See
-[ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
-deployed or moved yet.
+that can only send requests and read the hub's cache. The Mac's Desk keeps a
+read-only copy for its recipes. **Until the hub is live, a request marked
+Building is the lock:** a tool that finds a request Building leaves it alone.
+See [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing
+is deployed or moved yet.
 
 The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
 
@@ -1567,7 +1567,7 @@ swamp serve --auth-mode token --admins user:you
 
 In this example, each machine's sender login may run only
 `@puddleworks/capture-hub-receive`, which takes the machine's name from the
-login itself, so `user:mac-desk` can only send mac-desk's requests. People, or
+login itself, so `user:mac-desk` can send only mac-desk's requests. People, or
 Amp's login, run `@puddleworks/capture-hub-list` to see every machine's
 requests. A hub that also runs the work queue gives Herdr a separate login for
 the queue and Capture steps; it does not add those permissions to the sender.

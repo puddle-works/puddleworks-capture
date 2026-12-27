@@ -68,23 +68,25 @@ builder, so it can start building and record results but can't agree a request
 isolation design), those logins replace `user:amp` in the queue rows only.
 
 The owner chose a separate login for Herdr (Y631 (a)), so a sender token cannot
-also take Herdr's Capture steps or queue jobs. Give `user:herdr` its own builder
-person in Capture's people list, mapped to that login, before it takes a step.
-The `capture-app-step` grant lets Herdr request any app step; Capture's person
-and request roles decide which steps it may actually take. The `data:capture`
-grant lets it read that behavior's data, not only its own requests. Neither
-login may inherit broader grants through a group or wildcard, or the separation
-would not hold. The sender's `data:capture-hub` read grant also permits reading
-the cache data, not just the result of its own send.
+also take Herdr's Capture steps or queue jobs. Herdr needs its own builder
+person in Capture's people list, mapped to its login, before it takes a step.
+Adding that person to the live hub's Capture data needs the owner's separate
+approval. The `capture-app-step` grant lets Herdr request any app step;
+Capture's person and request roles decide which steps it may actually take. The
+`data:capture` grant lets it read that behavior's data, not only its own
+requests. Neither login may receive broader grants through a group or resource
+pattern, or the separation would not hold. The sender's `data:capture-hub` read
+grant also permits reading the cache data, not just the result of its own send.
 
 ## The grants
 
-This adapts the cache example (`docs/hub/grants-hub.yaml`) and agent-exchange's
-queue example (`docs/hub/grants-queue.yaml`) with the Capture app's own grants,
-in the same file format. The queue example still names `user:mac-desk` as the
-worker: do not install it unchanged alongside this policy, or it would give the
-sender queue access again. The resource names are the ones those examples and
-the README use. Confirm each against the pinned Swamp version before review.
+This adapts the cache example (`docs/hub/grants-hub.yaml`) and
+[agent-exchange's queue example](https://github.com/puddle-works/agent-exchange/blob/0bb6072bef55b66296a8b7424b3f5894ca9620b5/docs/hub/grants-queue.yaml#L25-L45)
+with the Capture app's own grants, in the same file format. The linked example
+names `user:mac-desk` as the worker: do not install it unchanged alongside this
+policy, or it would give the sender queue access again. The resource names are
+the ones those examples and the README use. Confirm each against the pinned
+Swamp version before review.
 
 ```yaml
 grants:
@@ -213,28 +215,35 @@ checked to refuse it. Machine tokens are not shared between machines.
 
 ## Evidence before any live use
 
-With disposable data, the pinned combined release and made-up logins:
+With disposable data, the pinned combined release and made-up logins, set up the
+same grant rules and group memberships planned for the live hub, mapped to those
+logins:
 
 1. A call with no token, a wrong token and an expired token is refused.
 2. Each login can do what its row allows, including Herdr taking a permitted
    Capture step and claiming, heartbeating, listing and closing a job. The Mac
    sender is refused `capture-app-step`, `data:capture`, every queue workflow
-   and queue data, including through group or wildcard grants. Herdr is refused
-   `capture-hub-receive` and queue open. Also check `user:studio` is refused a
-   queue claim, `user:amp` is refused `capture-hub-receive`, and `user:capture`
-   is refused a claim.
+   and queue data. Herdr is refused `capture-hub-receive`, `capture-hub-list`,
+   cache data and queue open. Also check `user:studio` is refused a queue claim,
+   `user:amp` is refused `capture-hub-receive`, and `user:capture` is refused a
+   claim.
 3. No login but the admin can run a method on `model:capture`,
    `model:capture-hub` or the queue's behavior directly.
-4. `user:amp` can start building but is refused when it tries to agree a
-   request.
+4. `user:amp` and `user:herdr` can each start building but are refused when they
+   try to agree a request. Use separate agreed requests for building and
+   separate requests ready for agreement, all owned by another person. After
+   each refused agreement, confirm that the owner can agree that same version.
 5. From another app on the same Box, or a process on the Box that isn't signed
    in, the hub refuses every call, and no other port on the Reservoir app
    answers.
+6. Inspect the planned live grants and group memberships to confirm neither
+   sender nor Herdr gets broader rights through a group or resource pattern. If
+   either changes, repeat the checks with the revised setup before use.
 
 Record each result. A missing or failed check blocks the policy from review.
 
 ## Not covered
 
-Creating or storing any login or token, deploying the policy, making the app
-private, and per-thread logins for Amp threads. Each needs the owner's own
-approval.
+Creating or storing any login or token, adding Herdr's builder person to the
+live hub's Capture data, deploying the policy, making the app private, and
+per-thread logins for Amp threads. Each needs the owner's own approval.

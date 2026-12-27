@@ -19,10 +19,11 @@ separate from the Mac's request sender.
 This ADR amends [ADR-0034](0034-reservoir-one-list-from-many-machines.md) and
 [ADR-0038](0038-reservoir-hub-cache-and-queue.md). It records a route and a
 rule. It deploys nothing, moves no data, creates no login, changes no Desk pin
-and publishes nothing. Each of these five waits for the owner's own yes, asked
-as its own question: deploying the hub app, running the cutover that moves the
-Desk's data, creating or storing the `user:amp` login, changing the Mac Desk's
-pinned versions, and publishing a release.
+and publishes nothing. The owner's own yes is needed separately for deploying
+the hub app, running the cutover that moves the Desk's data, creating or storing
+the `user:amp` or Herdr login, adding Herdr's builder person to the hub's
+Capture data, deploying its grants, changing the Mac Desk's pinned versions, and
+publishing a release.
 
 What is built: Capture's hub type (`@puddleworks/capture/hub`) with its
 `capture-hub-receive` and `capture-hub-list` workflows, `list_requests`
@@ -76,8 +77,9 @@ its claim's `worker` label.
 Capture steps as its own builder person, and use the work queue. The sender's
 login can only send requests to the cache and read the cache data it needs for
 its answer. The proposed [port access policy](../hub/port-access-policy.md)
-names the grants and checks. Creating Herdr's login or deploying those grants
-needs the owner's separate approval.
+names the grants and checks. Creating Herdr's login, adding its builder person
+to the hub's Capture data and deploying those grants each need the owner's
+separate approval.
 
 This changes ADR-0034 in one place. ADR-0034 kept each machine's record at home,
 with the hub holding only a copy. With this route the main record moves onto the
@@ -226,7 +228,8 @@ These go to the owner, each as its own question:
 - Deploying the hub app to the `capture` Box.
 - Running the cutover that moves the main Desk onto it.
 - Creating and storing the `user:amp` login.
-- Creating and storing Herdr's separate login and deploying its grants.
+- Creating and storing Herdr's separate login, adding its builder person to the
+  hub's Capture data, and deploying its grants.
 - Changing the Mac Desk's pinned versions to a release with this work.
 - Publishing a Capture or amp-thread-control release with this work.
 - How a blocked Amp thread is spotted.
