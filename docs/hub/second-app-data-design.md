@@ -104,10 +104,12 @@ own approval and must never be committed or logged.
 
 **Starting never sets anything up.** The start script opens the active `repo/`
 and runtime folders, never a set-aside copy. It refuses to run if the data
-directory is missing, empty, unwritable, outside the deployment's own storage,
-or holds a partial, incompatible or unexpected active repository. It never
-creates, resets, reinitializes or replaces a repository to make startup succeed.
-A retained test folder alone is not an active repository.
+directory is missing, empty, outside the deployment's own storage, or holds a
+partial, incompatible or unexpected active repository. It also refuses if an
+active `repo/`, `swamp-home/` or required `swamp-config/` is unwritable by the
+app; the data root itself need not be app-writable. It never creates, resets,
+reinitializes or replaces a repository to make startup succeed. A retained test
+folder alone is not an active repository.
 
 **Setup is a separate command,** run only with the owner's approval relayed by
 the portfolio manager. Before first setup the data root may contain only the
@@ -115,10 +117,11 @@ setup lock `.setup.lock`. Before the one fresh setup after Box tests it may
 contain only that lock and the single verified `set-aside-<date>/` archive; all
 active paths must be absent. The lock prevents concurrent setups. After setup,
 the only allowed root entries are that lock, that archive, `repo/`,
-`swamp-home/` and, only if the reviewed release needs it, `swamp-config/`. There
-is no identity file at the data root. Any other entry blocks setup and requires
-an approved recovery; in particular, a `rollback-<date>/` folder is not a test
-archive and blocks fresh setup.
+`swamp-home/`, `swamp-config/` only if the reviewed release needs it, and
+`rollback-<date>/` only after an approved rollback. A rollback folder sits at
+the data root, is not a test archive and blocks fresh setup. There is no
+identity file at the data root. Any other entry blocks setup and requires an
+approved recovery.
 
 Setup records the new repository's identity (its `repoId` in `.swamp.yaml`)
 outside the data directory, in the reviewed release's configuration. The
@@ -167,10 +170,14 @@ owned by that identity with mode `0700`. A reviewed administrative setup process
 creates the active directories so the app can use them without being able to
 rename or remove the archive. The new folder's owner and mode, and any reviewed
 data-root metadata change, are expected and recorded; the moved contents keep
-their own permissions, ownership and links. This mechanism is not built or
-proven on the Box. Rehearse it first, and stop if the reviewed implementation
-cannot enforce both archive protection and active-directory access. A Box thread
-with sudo can still bypass it, as described under "Box apps share trust".
+their own permissions, ownership and links. Creating the administrative OS
+identity and changing the data-root owner with sudo are privileged Box changes
+that need their own owner approval, relayed by the manager, and a recorded undo.
+This mechanism is not built or proven on the Box. Before those changes or fresh
+setup, a separately approved rehearsal on a disposable Box app must prove that
+the layout and protection survive deploys and restarts. Stop if it cannot
+enforce both archive protection and active-directory access. A Box thread with
+sudo can still bypass it, as described under "Box apps share trust".
 
 Check the saved inventory after setup and start; a missing or changed archive
 stops the rollout. The fresh identity must differ from the test identity and be
@@ -184,17 +191,19 @@ runtime logs.
 
 ## Check the fresh destination
 
-With every other writer stopped and the separately approved Box access in place,
-use the pinned Swamp's `data query` to inspect the metadata for the reviewed
-Capture, cache and queue behavior instances. Query all `person` and `request`
-resources in Capture, all `row` resources in the cache, and all `job` resources
-in the queue. For each reviewed instance and spec, query metadata using
-`model("<instance>") && specName == "<spec>"` with JSON output. Count every
-status, including drafts, gone rows and closed jobs; do not use a filtered list
-as evidence of emptiness. Each complete query must return zero, with no
-truncated page, permission failure, unknown behavior or unreadable data. Stop if
-its completeness or the repository identity cannot be established. Use no
-personal content in the retained evidence.
+**Proposed, not yet proven:** with every other writer stopped and the separately
+approved Box access in place, use the pinned Swamp's `data query` to inspect the
+metadata for the reviewed Capture, cache and queue behavior instances. Query all
+`person` and `request` resources in Capture, all `row` resources in the cache,
+and all `job` resources in the queue. For each reviewed type, instance and spec,
+query metadata using
+`modelType == "<type>" && modelName == "<instance>" && specName == "<spec>"`
+with JSON output. The rehearsal must prove this syntax and its completeness on
+the pinned release. Count every status, including drafts, gone rows and closed
+jobs; do not use a filtered list as evidence of emptiness. Each complete query
+must return zero, with no truncated page, permission failure, unknown behavior
+or unreadable data. Stop if its completeness or the repository identity cannot
+be established. Use no personal content in the retained evidence.
 
 The list methods are not write-free: Capture saves its list, and the cache and
 queue each save `result-list`. These derived results and reviewed run or audit
@@ -227,7 +236,7 @@ manager, and its undo must be ready before it runs.
   so never start the previous release on that data: stop the app, set its
   current data aside in a distinct `rollback-<date>/` folder, restore the
   quiesced backup taken before the change (see "Backups and version changes"),
-  then redeploy the previous release. The set-aside data, with any writes made
+  then redeploy the previous release. The rollback data, with any writes made
   after that backup, is kept for reconciliation, not dropped. A first deployment
   has no previous release, so its undo is to make it private or stop it,
   approved with the deploy.
@@ -235,6 +244,14 @@ manager, and its undo must be ready before it runs.
   the inventoried paths back without replacement, with writers stopped; keep the
   archive folder and do not restart either copy without separate approval. After
   fresh setup, keep both states and ask the owner for a recovery decision.
+- **Change Box ownership.** Creating an administrative OS identity and using
+  sudo to change the data-root owner need their own relayed approval. Record the
+  original owner and mode and a reviewed undo before changing anything. With
+  writers stopped and separate recovery approval, restore that owner and mode
+  only when doing so cannot expose or change retained data. Keep the archive
+  protected; if it contains state, stop and ask for an approved recovery. Any
+  later removal of the administrative identity needs its own approval after
+  confirming nothing depends on it.
 - **Set up fresh storage.** A redeploy does not undo setup. Keep both the fresh
   state and archive, stop writers and ask the owner for an approved recovery.
 - **Start the Box.** Undo: stop the Box. Its disk and data are kept; running
@@ -271,17 +288,21 @@ manager.
    only counts. List any data outside the directory and how it is restored
    without exposing secrets.
 4. On a scratch copy of the pinned release, rehearse the dated set-aside and
-   fresh setup. Verify test contents, permissions, ownership and links in the
-   archive, accounting for the new paths and expected rename metadata changes;
-   confirm the active identity is new and pinned. Startup must refuse an old
-   identity, a partial move, an existing active path, an unknown entry and an
-   escaping link. Check that the active app cannot read the archive's secrets or
-   change the archive, and that the archive still matches its inventory after
-   startup. Interrupt the move and verify it stops without overwriting, deleting
-   or starting either copy. Verify the proposed emptiness checks detect a
-   person, a draft request, a gone row and a closed job as well as an empty
-   store. Record their derived outputs and runtime logs, and verify that no
-   person, request, row or job changes. Record failures as well as successes.
+   fresh setup. Separately obtain the owner's approval, relayed by the manager,
+   for a disposable Box app rehearsal of the privileged ownership change and
+   archive protection. Prove the data-root ownership and protection persist
+   across deploys and restarts, and stop before live use if they do not. Verify
+   test contents, permissions, ownership and links in the archive, accounting
+   for the new paths and expected rename metadata changes; confirm the active
+   identity is new and pinned. Startup must refuse an old identity, a partial
+   move, an existing active path, an unknown entry and an escaping link. Check
+   that the active app cannot read the archive's secrets or change the archive,
+   and that the archive still matches its inventory after startup. Interrupt the
+   move and verify it stops without overwriting, deleting or starting either
+   copy. Verify the proposed emptiness checks detect a person, a draft request,
+   a gone row and a closed job as well as an empty store. Record their derived
+   outputs and runtime logs, and verify that no person, request, row or job
+   changes. Record failures as well as successes.
 
 Then independently review the release, startup, policy, evidence and recovery
 procedure. A later live move needs its own reviewed cutover plan, backup, writer

@@ -63,10 +63,10 @@ so the order and the merge need the owner's decision before either move.
    thread, Herdr or machine sends to it. After the full Box tests, the
    separately approved dated set-aside and fresh setup in the deployment runbook
    have completed under Y643 (a). The fresh identity-bound release is reviewed
-   and deployed, and no writing test has run on the fresh hub. Retain evidence
-   that its active Capture, cache and queue are empty and that the archive is
-   unchanged. Each Box run, data move, fresh setup and deploy needs its own
-   approval.
+   and deployed, and no test has created or changed a person, request, cache row
+   or job on the fresh hub. Retain evidence that its active Capture, cache and
+   queue are empty and that the archive is unchanged. Each Box run, data move,
+   fresh setup and deploy needs its own approval.
 3. Write the freeze list: every program, schedule, sender, Box thread and person
    that can write to the source, and how each is stopped and restarted. Include
    the Mac Desk's bridge sync if it writes to the first app, and each grant on
@@ -125,16 +125,18 @@ so the order and the merge need the owner's decision before either move.
 6. **Capture:** take a final quiesced backup of the source's data directory,
    then run `export_snapshot` on the source to a new file in a private scratch
    folder. Record its SHA-256. Confirm the destination's Capture still holds no
-   person or request, then import the snapshot into it.
+   person or request with the same metadata queries as step 2, then import the
+   snapshot into it.
 7. Re-export from the destination and compare the people and every request with
    the frozen export: numbers, status, specification hash, agreement and
    history. Every difference must be explained before going on.
 8. Switch authority: make the source read-only or stop its writers for good,
-   point every sender, Herdr and Amp at Reservoir's `wss://` address, and record
-   the time. Restart only the destination writers the freeze list records as
-   restarting; the deploy's test identities stay stopped, so they never write
-   made-up records into the live hub. Keep the source's data and backup
-   unchanged.
+   point the approved senders and Herdr at Reservoir's `wss://` address, and
+   record the time. Point Amp there only after every planned import and its
+   separately approved operational login. Restart only the destination writers
+   the freeze list records as restarting; the deploy's test identities stay
+   stopped, so they never write made-up records into the live hub. Keep the
+   source's data and backup unchanged.
 9. Delete the snapshot file once the comparison is recorded; it holds everyone's
    email and every request (ADR-0008).
 

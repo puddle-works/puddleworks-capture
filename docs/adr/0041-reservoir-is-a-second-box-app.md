@@ -108,5 +108,8 @@ These go to the owner, each as its own question:
 - Deploying Reservoir, and starting or paying for the Box.
 - Running Box tests, setting up fresh storage and deploying its identity-bound
   release.
+- Rehearsing the proposed protection on a disposable Box app, and separately
+  creating its administrative OS identity and changing the data-root owner with
+  sudo, with a reviewed undo.
 - Creating any credential.
 - Running a cutover that moves live records.
