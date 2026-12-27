@@ -22,3 +22,8 @@ is backed up and its restore proven first. See
 [ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md) and the
 [second-app data design](second-app-data-design.md), which describes how the hub
 keeps its own data. Nobody has checked yet whether the Box already has an app.
+
+## Moving any first app's records into the hub
+
+A conditional [first-app cutover plan](first-app-cutover-plan.md) says how that
+app's records would move into the hub, if an approved inspection finds any.
