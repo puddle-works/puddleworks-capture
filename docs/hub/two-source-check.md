@@ -1,18 +1,19 @@
 # Reservoir two-source check
 
-**Static review only; AG7 is not verified.** The source code is consistent with
-preserving a request's source and number in the hub, but neither the sender nor
-the hub has been exercised together with two independent Captures in this check.
-Matching request IDs are incorrectly labeled as a move between sources. The
-version of [ADR-0042](../adr/0042-reservoir-copies-two-independent-captures.md)
-last changed in `f83d695` describes the earlier plan. A later revision on the
+**The existing component tests pass; the combined two-source check remains
+unverified.** The source code is consistent with preserving a request's source
+and number in the hub, but neither the sender nor the hub has been exercised
+together with two independent Captures in this check. Matching request IDs are
+incorrectly labeled as a move between sources. The version of
+[ADR-0042](../adr/0042-reservoir-copies-two-independent-captures.md) last
+changed in `f83d695` describes the earlier plan. A later revision on the
 Reservoir claim branches records the claim route below.
 
 This report reviews Capture at `f83d695`, before any change for this check. A
-later offline test attempt used the same implementation at report head
-`d859178214f55232a706b9b71b61ba32e3fc9313`. It does not approve a Box action,
-sign-in, deployment, Desk change, download, or publication. It changes no
-implementation.
+later offline test run used the same implementation at report head
+`d96b685b7c01b7f502c61569355cd2b484ece61e`. It does not approve a Box action,
+sign-in, deployment, Desk change, download, or publication. This report changes
+no implementation.
 
 ## What the source shows
 
@@ -28,9 +29,8 @@ implementation.
 
 The hub's list groups live rows by request ID alone, picks the newest, and sets
 `movedTo` on rows from other machines. It also excludes a same-ID row from
-`likelyRepeats`. These are source-code observations, not a test result in this
-round. Independent sources can have the same ID, so a matching ID does not
-establish a move.
+`likelyRepeats`. Independent sources can have the same ID, so a matching ID does
+not establish a move.
 
 The earlier Y662 (b) no-handover rule was replaced by Y685 (a). Builders claim
 on Reservoir, and the source's sender picks up each claim on its next send. The
@@ -50,9 +50,8 @@ and its regression test need their own authorized work item.
 
 ## Existing tests and the missing combined check
 
-**Could not run offline:** the hub, sender, and read-contract test attempts at
-`d859178` stopped during dependency loading, before any test ran. The coverage
-below describes assertions in source, not passing results.
+The hub, sender, and read-contract tests passed offline at `d96b685`. They test
+individual parts with fakes or stand-ins, not a combined two-source system:
 
 - [Capture read-contract tests](../../tests/request_read_contract_test.ts) cover
   a source list's numbers, the shared scope, and the `changedSince` boundary
@@ -74,51 +73,32 @@ and a full refresh, and both similar and dissimilar titles. It should also
 exercise matching IDs without claiming that a request moved. That check needs an
 approved safe execution route; this report does not authorize one.
 
-## Execution is blocked
+## Offline component checks passed
 
-Earlier isolated attempts without signing in stopped on missing `@std/testing`
-and `@std/path` cache entries. The later attempt used a fresh private Deno cache
-populated from the supplied pinned archive. Its digital fingerprint (SHA-256)
-was `8cfc24cd3076d8aecd4ebc6669d6dcbb497e7542e568052b759b3bd3ed9ba35b`. A second
-fingerprint, of the sorted list of 99 file paths and their contents'
-fingerprints, was
-`cf87fa899c5ae19b17bb8de77554e2b9b2e743d314d565aadfee49e602fade03`. Both matched
-the supplied values. With no network access, each of the hub, sender, and
-read-contract test commands stopped because the cache lacks `@std/assert`
-1.0.19's directly imported `mod.ts`. None ran a test; further missing packages
-or files may remain. Nothing was downloaded during these attempts.
+At report head `d96b685b7c01b7f502c61569355cd2b484ece61e`, Deno's check passed
+for all three files: the hub, sender, and read-contract tests. The subsequent
+test run reported **13 passed, 14 steps, 0 failed**. The run used a private
+temporary directory and a network-isolated, signed-out environment. Nothing was
+downloaded during the run.
 
-The lock file, `deno.lock`, records pinned package versions and expected hashes.
-An additional check without signing in found that the existing local
-standard-library cache's `@std/assert` 1.0.19 `mod.ts` matches the package
-manifest pinned in the lock file. The local npm cache lacked six packages needed
-by the read-contract test: `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal`
-3.1.3, `fast-uri` 3.1.9, `json-schema-traverse` 1.0.0, and `require-from-string`
-2.0.2. That check stopped without rerunning the tests or fetching dependencies.
-The same local npm cache held `zod` 4.6.7's package description and entry files,
-but their integrity was not verified. The combined run of all three test files
-needs zod because `capture_hub.ts` and `capture.ts` import it. The sender test's
-direct imports and stand-in for Swamp do not establish that it needs zod on its
-own. The rest of the packages and files needed by the tests were not verified,
-so this list may not be exhaustive.
+Earlier offline attempts stopped before tests while loading dependencies. An
+initial handover included zod 4.6.7 and 33 standard-library files outside the
+six-package approval; Y742 (a) later allowed them to be kept and used. The
+original zod archive was not retained for a separate archive-hash check. Y747
+(a) authorized a new credential-free fetch of the other six npm packages; each
+archive's SHA-512 matched the lock file. Y803 (a) authorized the preact
+handover.
 
-Y735 (a) approved one pinned, credential-free fetch of the six named npm
-packages. The actual fetch brought seven packages, including zod 4.6.7, and the
-coordinator supplied their unpacked files. Only the six named packages are
-cleared for use. They arrived without their original package archives, so the
-hub cannot yet independently verify them against the lock file. A new pinned
-fetch that keeps the six package archives awaits the owner's decision (Y747);
-nothing has been fetched for it.
+Y827 (a) accepted offline provenance for that handover: the archive SHA-256 and
+both packages' lockfile SHA-512 integrity strings matched, as did these locally
+computed package-tree SHA-256 values:
 
-The zod files and 33 `@std/assert` and `@std/internal` files were outside Y735's
-approval and remain quarantined and unused while the owner decides whether to
-keep or delete them (Y742). The 33 standard-library files arrived under Y741, a
-handover approval later withdrawn. Approving Y747 alone would not make the tests
-runnable: zod and the missing standard-library files still need a cleared,
-verified source. No test has run with these fetched files.
+- preact 10.27.3:
+  `868832b7637fa99a1f25bb066a5120ce892ee126e80e214452f3c4a4b45efef1`.
+- preact-render-to-string 6.8.2:
+  `26c9dd832fa9728e98fc05f3731f1d17b5332663fb618c8c8c013eecd7b7a586`.
 
-The earlier local Swamp setup required sign-in, which remains on hold. A
-complete verified offline cache or another separately authorized route is needed
-before the tests can run. Passing these tests alone, which check individual
-parts or use stand-ins, would not prove the two-source sender-to-hub integration
-or its authentication path.
+The fake hub and stand-in sender do not prove two-source sender-to-hub
+integration end to end or authentication at runtime. The same-ID hub test still
+expects the known false move label. The earlier local Swamp setup required
+sign-in, which remains on hold.
