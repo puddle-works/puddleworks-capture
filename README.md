@@ -1544,7 +1544,7 @@ The two-source design, including the existing hub's handling of matching ids,
 still needs an orb test. Deploying, running Box tests, creating logins and
 changing the Desk each require the owner's separate approval. See
 [ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md) and the
-[proposed claim-list design](docs/hub/claim-list-design.md).
+[Reservoir plans](docs/hub/README.md), including the proposed claim-list design.
 
 #### Run a hub and send to it
 

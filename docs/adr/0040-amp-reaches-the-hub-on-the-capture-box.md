@@ -56,7 +56,8 @@ where both can see the same Capture.
 The owner's `capture` Box is already running and empty. ADR-0034's 18 Dec test
 showed a public swamp serve app on a Box takes remote runs over `wss://`, checks
 each login and stays small. The 18 Dec cutover runbook (`box/docs/cutover.md` in
-puddleworks-desk) already describes moving the Desk onto a Box.
+puddleworks-desk) described moving the Desk onto a Box. That runbook is
+superseded by ADR-0042; do not use it.
 
 ## Decision
 
