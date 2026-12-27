@@ -113,6 +113,16 @@ not an atomic lock. See
 
 ## Only after separate approvals are relayed
 
+For the disposable Box app rehearsal in the data design's live-steps list, use
+these steps for its exact reviewed release and target, with its own approved
+containment and Y488 controls. In step 1, record approval for a private app
+instead of public exposure; the rehearsal must remain private from creation, or
+it does not deploy. Verify privacy from outside and contain it if privacy or
+policy cannot be verified. In step 3, perform only the separately approved
+checks on disposable data and do not enter the test-storage sequence below for
+this disposable app. Its reviewed, separately approved cleanup is described in
+the data design; deletion is never an undo for a failed deploy.
+
 1. Record the manager's relay of the owner's separate approvals for the exact
    reviewed release and deployment target, and for public exposure at the
    specified `wss://` address. Confirm the rollback plan. If the Box is stopped
@@ -151,13 +161,14 @@ not an atomic lock. See
    the Swamp version, never start the previous release on the data the newer
    Swamp has touched: stop the app, set its current data aside in a distinct
    `rollback-<date>/` at the data root, restore the quiesced backup taken before
-   the deploy, then redeploy the previous release. Keep the rollback data for
-   reconciliation; do not drop writes made after the backup. For a first
-   deployment there is no previous release: immediately carry out the
-   containment step approved with the deploy, check from outside that the
-   address answers only with Amp's sign-in page or not at all, and ask the
-   manager for an approved recovery plan. Never delete the Box or its data as a
-   shortcut.
+   the deploy, then redeploy the previous release. Create the rollback folder
+   and restore as the administrative identity named in the separate recovery
+   approval. Keep the rollback data for reconciliation; do not drop writes made
+   after the backup. For a first deployment there is no previous release:
+   immediately carry out the containment step approved with the deploy, check
+   from outside that the address answers only with Amp's sign-in page or not at
+   all, and ask the manager for an approved recovery plan. Never delete the Box
+   or its data as a shortcut.
 
 ## Set aside tests and set up fresh storage
 
@@ -193,8 +204,9 @@ design must pass review first. All steps stop on an unexpected result.
    the explicitly approved checks below.
 4. Before the privileged Box change or the move, confirm the separately approved
    disposable Box app rehearsal has proved the data-root ownership and archive
-   protection survive deploys and restarts. Stop if it has not. Obtain the
-   owner's separate approval, relayed by the manager, to create the
+   protection survive deploys and restarts, as specified under "Rehearse on a
+   disposable Box app" in the data design's live steps. Stop if it has not.
+   Obtain the owner's separate approval, relayed by the manager, to create the
    administrative OS identity and use sudo to change the data-root owner; record
    the original owner and mode and the reviewed undo as specified in the data
    design. Under that approval, make those changes. After the separate approval
@@ -243,7 +255,8 @@ design must pass review first. All steps stop on an unexpected result.
   Otherwise, redeploy the previous release under its own approval; the Box keeps
   the live release and the two before it. If the deploy changed the Swamp
   version, first set the current data aside in `rollback-<date>/` and restore
-  the pre-change backup, as in step 4 above. A first deployment is contained
+  the pre-change backup using the administrative identity named in the separate
+  recovery approval, as in step 4 above. A first deployment is contained
   instead, as above.
 - **The test set-aside and fresh setup:** a redeploy does not undo either.
   Before fresh setup, an approved recovery may rename the inventoried paths back
