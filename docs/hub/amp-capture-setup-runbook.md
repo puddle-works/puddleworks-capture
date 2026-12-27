@@ -12,6 +12,19 @@ mechanisms have not been verified. Stop when a prerequisite is missing or a
 result is uncertain. Do not use this draft to start or inspect the Box, create a
 login, move data or change the Desk.
 
+## Words used here
+
+- **Quiescent** means all writers have been identified and stopped, and all
+  in-flight writes have finished.
+- **Identity-bound redeploy** means deploying a release configured to open the
+  specific reviewed repository, and refusing to start if its identity differs.
+- **Same-filesystem, no-replace move** means moving within one filesystem only
+  if the destination does not exist; stop instead of overwriting it.
+- **Set-aside** means the protected dated archive of the test state.
+- **Principal** means an identity used to sign in and receive permissions.
+- **Permitted derived outputs** are approved summaries of a check, such as a
+  count, rather than the raw records or secrets it examined.
+
 ## Approvals and scope
 
 The owner must separately approve each live action, including inspecting the Box
