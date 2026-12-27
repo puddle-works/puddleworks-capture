@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.27.1",
+  "reviewedAt": "2026-12-27T23:50:45Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. The delta adds no setting, credential or outside call. git-history-secrets was clean over 427 commits. The build log records 0 copies of either sign-in value."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. No log line changed. A refusal names the version label and never quotes the build result. Low C2: one history line can name the wrong version."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. Every change other than added examples under a used label is still refused with the #138 message. I tried a changed builtAt, a changed example, an empty list, a v1 result and a later rebuild."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. 159 tests passed, 0 failed, 12 ignored offline; the 6 sender tests among those pass when run with bash allowed. Not run: the built-app test (no dist here) and the Factory and Search contract tests (their repositories are not here). Of 13 mutants of the delta, 11 were caught and 2 cannot change behaviour. No test covers C1, C2 or C3."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. Recording the same result again changes nothing, and the original result under a label with examples is also a no-op by the unchanged check before the new rule. Both records are kept."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. The build result format is unchanged and stored records gain one optional field, addsExamples. The request schema is loose, so the field is kept when stored. The request read contract files are unchanged and their tests pass."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. No new handle, timer or outside call."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. I recomputed the content hash with my own script from this commit plus the three listed dist files, and got exactly bfb86fab. No app source file changed between the built commit 32ff971 and this one. I could not rebuild the app offline. No warnings are left beyond the review report itself. ADR-0041 and the README describe the rule; the README links to ADRs that do not ship, as before."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. addsExamples is typed as true or absent and is set only by the domain rule, never taken from the caller."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. No lifetime or garbage collection setting changed."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. Unchanged by this delta. Examples can be added but never changed or removed, by design (ADR-0041)."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. Permission, status, spec version and spec hash are all checked before the new rule is reached."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. No stored name changed."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. No new read or write path. The outcome owner or a builder may add examples, the same people who may record a build result. Low C1 covers records made before the label rule."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Head b05c4c5132083d0d28e09e3edc332bff9749b8ef, content hash bfb86fabd5e7f9b1cec894e1cc93f47bc8d4eda2b5613c0853fb61674a781f14. Scope: the delta from published 2026.12.25.1 (cc88e59), on top of the c781532b report. Offline, signed out. The manifest and the capture, web, slack and hub models are all 2026.12.27.1, each with a new entry that returns the settings unchanged, which is right because no setting changed."
+    }
+  ]
+}
