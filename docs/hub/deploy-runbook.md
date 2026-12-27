@@ -5,6 +5,10 @@ release, its exact versions and its production access policy are not prepared or
 tested. The owner must separately approve the deploy, any Box start or
 additional cost, credentials, publication and the Desk data move.
 
+The Y643 revisions to these runbooks and the separately drafted data design and
+first-app plan must be reviewed and landed together; neither draft is complete
+alone.
+
 ## Approvals in plain language
 
 The owner must separately approve making the server reachable from the public
@@ -29,6 +33,13 @@ not an atomic lock. See
   read which data.
 - **Orb:** an Amp sandbox machine where a thread does its work; releases are
   built and deployed from one.
+- **Repository identity:** the repository's `repoId` in `.swamp.yaml`. An
+  identity-bound release starts only the repository with its recorded identity.
+- **Set-aside:** the dated folder holding the retained test storage.
+- **No-replace rename:** a move on the same filesystem that fails rather than
+  replacing an existing file or folder.
+- **Writer history:** the recorded test actions and processes that could have
+  changed the hub's data.
 
 ## Before asking to deploy
 
@@ -93,10 +104,12 @@ not an atomic lock. See
    - no service without sign-in runs on the shared Box.
 9. Implement and review the dated test-storage and fresh-setup contract in the
    separately drafted data design. Rehearse its move, interruption, archive
-   protection, identity and recovery checks with disposable data. Prove which
-   post-setup checks do not write on the pinned release. The owner chose Y643
-   (a), but each Box run, archive move, fresh setup and deploy still needs its
-   own relayed approval; a review or rehearsal approves none of them.
+   protection, identity and recovery checks with disposable data. Prove the
+   pinned release's metadata queries find every person, request, cache row and
+   job without changing those records, and record any derived check outputs and
+   logs. The owner chose Y643 (a), but each Box run, archive move, fresh setup
+   and deploy still needs its own relayed approval; a review or rehearsal
+   approves none of them.
 
 ## Only after separate approvals are relayed
 
@@ -120,26 +133,30 @@ not an atomic lock. See
    calls, the cache, queue and 60-minute heartbeat. Complete a human device
    sign-in if required, with separate approval for any credential. Keep every
    real record and live job out. On the later fresh-identity deployment, run
-   only the checks proven not to write, as specified below. Verify that the
-   running hub loaded the approved policy, not just that the policy file was
-   prepared. If the installed policy or its loaded identity cannot be verified,
-   stop and immediately carry out the approved containment step, as for a
-   failure. After the test deployment, follow the separately approved
-   test-storage steps below before any real import; do not repeat the set-aside
-   after the fresh-identity deployment. Do not claim live Desk cutover from
-   these checks.
-4. On failure, stop further rollout and preserve logs without secrets. For an
-   existing app, first obtain the owner's separate approval, relayed by the
-   manager, for a recovery deployment of the identified previous release. If the
-   failed release changed the Swamp version, never start the previous release on
-   the data the newer Swamp has touched: stop the app, set its current data
-   aside, restore the quiesced backup taken before the deploy, then redeploy the
-   previous release. Keep the set-aside data for reconciliation; do not drop
-   writes made after the backup. For a first deployment there is no previous
-   release: immediately carry out the containment step approved with the deploy,
-   check from outside that the address answers only with Amp's sign-in page or
-   not at all, and ask the manager for an approved recovery plan. Never delete
-   the Box or its data as a shortcut.
+   only the rehearsed checks specified below: they may save their recorded
+   derived outputs and logs, but must not create or change a person, request,
+   cache row or job. Verify that the running hub loaded the approved policy, not
+   just that the policy file was prepared. If the installed policy or its loaded
+   identity cannot be verified, stop and immediately carry out the approved
+   containment step, as for a failure. After the test deployment, follow the
+   separately approved test-storage steps below before any real import; do not
+   repeat the set-aside after the fresh-identity deployment. Do not claim live
+   Desk cutover from these checks.
+4. On failure, stop further rollout and preserve logs without secrets. For the
+   fresh-identity deployment, never redeploy the test release: immediately carry
+   out the approved containment step for this app, keep writers stopped, and ask
+   the manager for an approved recovery. For another existing app, first obtain
+   the owner's separate approval, relayed by the manager, for a recovery
+   deployment of the identified previous release. If the failed release changed
+   the Swamp version, never start the previous release on the data the newer
+   Swamp has touched: stop the app, set its current data aside in a distinct
+   `rollback-<date>/`, restore the quiesced backup taken before the deploy, then
+   redeploy the previous release. Keep the rollback data for reconciliation; do
+   not drop writes made after the backup. For a first deployment there is no
+   previous release: immediately carry out the containment step approved with
+   the deploy, check from outside that the address answers only with Amp's
+   sign-in page or not at all, and ask the manager for an approved recovery
+   plan. Never delete the Box or its data as a shortcut.
 
 ## Set aside tests and set up fresh storage
 
@@ -149,20 +166,31 @@ owner approval, relayed by the manager, with its exact target and scope before
 the corresponding action. The implementation and scratch rehearsal in the data
 design must pass review first. All steps stop on an unexpected result.
 
-1. Record the full Box test results and the test release and identity. Prove
-   from the controlled test setup and writer history that no real record or live
-   job has entered this hub; if that cannot be established, stop and ask the
-   manager. Inventory every active repository, runtime home, config, vault and
-   other state path, including hidden files and metadata. Record the approved
-   same-filesystem move and recovery procedure, and protect the inventory and
-   any backup without exposing secrets. Stop if a path or link escapes the app's
-   data directory or any required state is unaccounted for.
-2. After approval for the relevant Box actions, freeze and stop every Reservoir
-   process and other writer on the recorded list; confirm there are no in-flight
-   writes. Keep writers stopped throughout the move, fresh setup and
-   identity-bound deployment. Never stop another app or the Box under this
-   approval.
-3. After the separate approval to move the test state, create a new dated
+1. Without accessing the Box, record the full test results, test release and
+   repository identity from existing records. List every known writer, including
+   processes, schedules, threads, identities and senders, and how each is
+   stopped. Prove from the controlled test setup and writer history that no real
+   record or live job entered this hub; if this or the writer list cannot be
+   established, stop and ask the manager. Record the reviewed same-filesystem
+   move and recovery procedure.
+2. Obtain separate relayed approvals for the exact Box run, read-only
+   inspection, stopping this app and other writers, and revocation and refusal
+   checks for each test credential and identity. Freeze the listed external
+   writers and wait for in-flight writes to finish. Under the approved scope,
+   keep only the tightly controlled test server running long enough to revoke
+   the test credentials and identities and verify each is refused by that
+   running server. A stopped server is not evidence of an authentication
+   refusal. Stop and request an approved recovery if revocation or refusal
+   cannot be verified. Then stop the test server and confirm that all writers
+   are quiescent. Never stop another app or the Box under this approval.
+3. Under the separately approved inspection, inventory every active repository,
+   runtime home, config, vault and other state path, including hidden files and
+   metadata. Protect the inventory without exposing secrets. Stop if a path or
+   link escapes the app's data directory or any required state is unaccounted
+   for. Any backup needs its own separate relayed approval. Keep writers stopped
+   throughout the move, fresh setup and identity-bound deployment, except for
+   the explicitly approved checks below.
+4. After the separate approval to move the test state, create a new dated
    `set-aside-<date>/` inside this app's own data directory, then move each
    inventoried active path into it by the reviewed same-filesystem, no-replace
    renames. Never overwrite an existing folder, copy as a fallback or delete a
@@ -171,31 +199,46 @@ design must pass review first. All steps stop on an unexpected result.
    design. If any rename or comparison fails, leave both moved and unmoved parts
    in place, keep writers stopped and request an approved recovery; do not start
    either copy.
-4. After separate fresh-setup approval, use the reviewed setup with the verified
+5. After separate fresh-setup approval, use the reviewed setup with the verified
    archive still in place. Stop on an unknown entry, an active path, an
    incomplete archive or a path escaping the root. Verify that the new active
    repository has a different identity from the archived test repository and the
    archive remains unchanged. Confirm the reviewed controls are in place and the
    scratch rehearsal proved the active app cannot read archive secrets or modify
    it. If those conditions cannot be enforced, do not start the app.
-5. Put the new identity in a newly reviewed release and obtain its separate
-   deploy approval. Start only that identity-bound release under the approved
-   Box-run scope; never fall back to the archived identity. Recheck the archive
+6. Any fresh vault, login, token or other credential needs its own separate
+   approval before creation; never copy a credential from the archive. Put the
+   new repository identity in a newly reviewed release and deploy it through
+   steps 1–4 under "Only after separate approvals are relayed", including the
+   approved containment and policy checks. Start only that identity-bound
+   release under the approved Box-run scope; never fall back to the archived
+   identity. On failure, carry out the approved containment step, keep writers
+   stopped and ask the manager for an approved recovery. Recheck the archive
    against its inventory and prove the active Capture, cache and queue are empty
-   using only checks shown not to write on this pinned release. Stop on any
-   mismatch or unaccounted record. No writing test runs on the fresh hub before
-   an import. Do not point Amp, Herdr, a sender or other writer at it.
-6. Keep the dated test copy protected on the Box and in backups. Removing it
+   using the data design's pinned, rehearsed metadata queries, including all
+   statuses. Record permitted derived check outputs and logs; do not create or
+   change a person, request, cache row or job. Stop on any mismatch, incomplete
+   check or unaccounted record. Do not point Amp, Herdr, a sender or other
+   writer at it. Operational Amp login follows the Desk import and its own
+   approvals.
+7. Keep the dated test copy protected on the Box and in backups. Removing it
    needs the owner's separate decision. Record the approvals, both identities,
    archive location, inventory comparison, test evidence and reviewed release,
    without storing secrets or record contents in the evidence.
 
 ## What can be undone
 
-- **A deploy:** redeploy the previous release; the Box keeps the live release
-  and the two before it. If the deploy changed the Swamp version, first set the
-  current data aside and restore the pre-change backup, as in step 4. A first
-  deployment is contained instead, as above.
+- **A deploy:** a failed fresh-identity deployment is contained, not rolled back
+  to the test release; keep writers stopped and ask for an approved recovery.
+  Otherwise, redeploy the previous release under its own approval; the Box keeps
+  the live release and the two before it. If the deploy changed the Swamp
+  version, first set the current data aside in `rollback-<date>/` and restore
+  the pre-change backup, as in step 4 above. A first deployment is contained
+  instead, as above.
+- **The test set-aside and fresh setup:** a redeploy does not undo either.
+  Before fresh setup, an approved recovery may rename the inventoried paths back
+  without replacement, with writers stopped. After setup, keep both states and
+  ask for an approved recovery; do not start either copy without approval.
 - **Public exposure:** make the app private again and check from outside that
   the address answers only with Amp's sign-in page or not at all.
 - **A Box start:** stop the Box; its disk and data are kept, but running time

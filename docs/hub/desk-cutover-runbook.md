@@ -95,10 +95,11 @@ is not a proven recovery until its restore has been tested.
    records enter, complete the separately approved dated set-aside and fresh
    setup in the deployment runbook. Verify the active hub is the exact reviewed,
    approved fresh-identity release and target, its active Capture, cache and
-   queue are empty, and the retained test archive is unchanged. Use only checks
-   proven not to write on that release; no writing test runs on the fresh hub
-   before import. A proposed deployment is not sufficient. The setup cannot be
-   repeated after a real import to make the destination empty.
+   queue are empty, and the retained test archive is unchanged. Use the data
+   design's pinned, rehearsed metadata queries for every status; record any
+   permitted derived check outputs and logs, but create or change no person,
+   request, cache row or job. A proposed deployment is not sufficient. The setup
+   cannot be repeated after a real import to make the destination empty.
 
 ## Only after the owner approves the live cutover
 
@@ -117,12 +118,15 @@ is not a proven recovery until its restore has been tested.
    router and other processes may still write. Confirm the expected fresh
    repository identity and that active Capture holds no person or request, the
    active cache no row and the active queue no job, made-up or live, as the
-   first-app plan's live step 2 does. Use only checks proven not to write; the
-   protected dated archive is not active data and is never cleared. If a check
-   cannot be made, the identity differs or any active record exists, keep the
-   writers frozen and report it before exporting. Records already moved from a
-   first app need the owner's decision on order and merge. Never delete anything
-   or repeat the fresh setup to make room.
+   first-app plan's live step 2 does. Use the data design's pinned, rehearsed
+   metadata queries, counting drafts, gone rows and closed jobs. Record any
+   permitted derived check outputs and logs; do not create or change a person,
+   request, cache row or job. The protected dated archive is not active data and
+   is never cleared. If a check cannot be made or completed, the identity
+   differs or any active record exists, keep the writers frozen and report it
+   before exporting. Records already moved from a first app need the owner's
+   decision on order and merge. Never delete anything or repeat the fresh setup
+   to make room.
 3. Export the frozen Desk using Capture's `export_snapshot` method to a
    protected file. Record its actual counts and verification data; historical
    counts are not a target. Copy it through the approved protected path to the
@@ -135,10 +139,11 @@ is not a proven recovery until its restore has been tested.
    can write to the Desk, so run it only as an approved cutover step and stop on
    a mismatch.
 5. Switch the approved mirror and schedules in the rehearsed order. Keep the old
-   intake stopped before enabling Box intake. Perform the approved synthetic or
-   owner-directed acceptance check, confirm the expected mirror and intake
-   results, then resume the agreed writers. Do not assume a real test reply or a
-   pin change is covered by a different approval.
+   intake stopped before enabling Box intake. Perform an independently approved,
+   owner-directed acceptance check on real work, or a check proven not to create
+   or change a person, request, cache row or job. Confirm the expected mirror
+   and intake results, then resume the agreed writers. Do not assume a real test
+   reply or a pin change is covered by a different approval.
 6. Record the authority switch and retain the agreed backup. Remove temporary
    transfer copies only under the approved retention plan after verification;
    never delete the source or empty the shared hub to make a retry easier. If
