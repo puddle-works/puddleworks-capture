@@ -57,10 +57,11 @@ not an atomic lock. See
    `capture` Box, with its own data directory, and stays the one hub. First find
    out whether an app is already deployed on the Box and, if so, record it, its
    data and its release; checking needs its own approval. If such an app holds a
-   Capture record or a queue, stop: they move into Reservoir's serve only under
-   their own reviewed cutover plan (`docs/hub/first-app-cutover-plan.md`), with
-   its own backup, writer freeze and approval (Y487 (a)). Two serves never each
-   hold part of the hub.
+   Capture record or a queue, deploy Reservoir but don't make it live (no
+   sender, Herdr or Amp thread pointed at it) until they have moved into
+   Reservoir's serve under their own reviewed cutover plan
+   (`docs/hub/first-app-cutover-plan.md`), with its own backup, writer freeze
+   and approval (Y487 (a)). Two serves never each hold part of the hub.
 5. Check the current Box size, payer, schedule and projected cost with the
    owner. The last report named a `b1.tiny`; the published rate is $0.60 per
    running day, or $18 per 30 days continuously. Adding an app to an already
@@ -110,11 +111,14 @@ not an atomic lock. See
 3. Check the deployed commit, readiness and persistent data. Complete a human
    device sign-in if required. With separately approved test identities and
    synthetic data, check authorized and denied remote calls, the cache and
-   queue, and the 60-minute heartbeat. Verify that the running hub loaded the
-   approved policy, not just that the policy file was prepared. If the installed
-   policy or its loaded identity cannot be verified, stop and immediately carry
-   out the approved containment step, as for a failure. Do not claim live Desk
-   cutover from these checks.
+   queue, and the 60-minute heartbeat. These checks leave made-up records on the
+   hub that Capture and the queue can't delete. A cutover that imports into the
+   hub needs it empty, and how it gets there is an open question for the owner
+   in `docs/hub/first-app-cutover-plan.md`. Verify that the running hub loaded
+   the approved policy, not just that the policy file was prepared. If the
+   installed policy or its loaded identity cannot be verified, stop and
+   immediately carry out the approved containment step, as for a failure. Do not
+   claim live Desk cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
    manager, for a recovery deployment of the identified previous release. If the
