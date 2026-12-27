@@ -52,9 +52,10 @@ below describes assertions in source, not passing results.
   another's rows alone. They use a fake Swamp context and `mac-desk` plus
   `studio`, not the requested `mac-desk` and `amp-box` integration.
 - The [sender tests](../../tests/hub_send_test.ts) cover a first full send, a
-  later incremental send, truncation and refusal, using a stub Swamp command and
-  one `mac-desk` configuration. They do not send to the hub type or assert the
-  preserved source number across two senders.
+  later incremental send, truncation and refusal, using a stand-in command that
+  returns prepared answers instead of real Swamp and one `mac-desk`
+  configuration. They do not send to the hub type or assert the preserved source
+  number across two senders.
 
 A later synthetic combined check should use two sources with an overlapping
 number and asymmetric extra requests, independent sender state, a source update
@@ -66,33 +67,44 @@ approved safe execution route; this report does not authorize one.
 
 Earlier isolated, signed-out attempts stopped on missing `@std/testing` and
 `@std/path` cache entries. The later attempt used a fresh private Deno cache
-populated from the supplied pinned archive. Its SHA-256 was
-`8cfc24cd3076d8aecd4ebc6669d6dcbb497e7542e568052b759b3bd3ed9ba35b`; the SHA-256
-of the 99 sorted file paths and their hashes was
+populated from the supplied pinned archive. Its digital fingerprint (SHA-256)
+was `8cfc24cd3076d8aecd4ebc6669d6dcbb497e7542e568052b759b3bd3ed9ba35b`. A second
+fingerprint, of the sorted list of 99 file paths and their contents'
+fingerprints, was
 `cf87fa899c5ae19b17bb8de77554e2b9b2e743d314d565aadfee49e602fade03`. Both matched
 the supplied values. In an isolated network namespace, each of the hub, sender,
 and read-contract test commands stopped because the cache lacks `@std/assert`
 1.0.19's directly imported `mod.ts`. None ran a test; further missing
 dependencies may remain. No dependency was downloaded during these attempts.
 
+The lock file, `deno.lock`, records pinned package versions and expected hashes.
 An additional signed-out check found that the existing local standard-library
-cache's `@std/assert` 1.0.19 `mod.ts` matches its lock-pinned package manifest.
-The earlier local npm cache lacked six packages needed by the read-contract
+cache's `@std/assert` 1.0.19 `mod.ts` matches the package manifest pinned in the
+lock file. The local npm cache lacked six packages needed by the read-contract
 test: `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri`
 3.1.9, `json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. That check
-stopped without rerunning the tests or fetching dependencies. A prior cache had
-`zod` 4.6.7's package metadata and entry points, but their integrity was not
-verified. The combined run of all three test files needs zod because
-`capture_hub.ts` and `capture.ts` import it. The sender test's direct imports
-and stub Swamp do not establish that it needs zod on its own. The rest of the
-dependency graph was not verified, so this list may not be exhaustive.
+stopped without rerunning the tests or fetching dependencies. The same local npm
+cache held `zod` 4.6.7's package description and entry files, but their
+integrity was not verified. The combined run of all three test files needs zod
+because `capture_hub.ts` and `capture.ts` import it. The sender test's direct
+imports and stand-in for Swamp do not establish that it needs zod on its own.
+The rest of the dependency graph was not verified, so this list may not be
+exhaustive.
 
-Y735 (a) authorized a fetch of only those six npm packages. They were fetched
-and delivered as extracted files without their original tarballs, so the hub
-cannot yet independently verify them against the lock. A new pinned fetch that
-keeps the six tarballs awaits the owner's decision (Y747). The fetched zod and
-33 `@std/assert` and `@std/internal` files were outside Y735's scope and are
-quarantined unused pending Y742. No test has run with these fetched files.
+Y735 (a) approved one pinned, credential-free fetch of the six named npm
+packages. The actual fetch brought seven packages, including zod 4.6.7, and the
+coordinator supplied their unpacked files. Only the six named packages are
+cleared for use. They arrived without their original package archives, so the
+hub cannot yet independently verify them against the lock file. A new pinned
+fetch that keeps the six package archives awaits the owner's decision (Y747);
+nothing has been fetched for it.
+
+The zod files and 33 `@std/assert` and `@std/internal` files were outside Y735's
+approval and remain quarantined and unused while the owner decides whether to
+keep or delete them (Y742). The 33 standard-library files arrived under Y741, a
+handover approval later withdrawn. Approving Y747 alone would not make the tests
+runnable: zod and the missing standard-library files still need a cleared,
+verified source. No test has run with these fetched files.
 
 The earlier local Swamp setup required sign-in, which remains on hold. A
 complete verified offline cache or another separately authorized route is needed
