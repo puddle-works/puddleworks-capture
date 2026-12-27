@@ -1551,13 +1551,7 @@ Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
-A [backup rehearsal plan](docs/hub/backup-rehearsal-plan.md) describes how to
-prove, with made-up data in a scratch folder, that a copy of the whole hub
-(Capture, the request cache and the queue) can be restored. It has not been run.
-It is written for one Amp orb with made-up data only. It signs in with a
-short-lived Swamp credential made for it and revoked at the end, as the owner
-chose. Running it, and creating that credential, each wait for the owner's
-approval.
+The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
 
 #### Run a hub and send to it
 

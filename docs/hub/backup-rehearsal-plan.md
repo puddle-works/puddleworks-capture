@@ -112,12 +112,13 @@ portfolio manager at once, and the credential is revoked at cleanup either way.
    default, that the machine is the named orb, and that the run is not running
    as root, which ignores file permissions. Stop if any check fails.
 5. Arrange cleanup on failure as well as success: if any step fails, the run
-   still stops serve, signs out and revokes the credential, runs the leak check
-   on the evidence, keeps only evidence that passed it, gives the run's own
-   files their permissions back (`chmod -R u+rwx`, since "Lose the original" may
-   have removed them), and deletes every recorded scratch folder and nothing
-   else. Evidence that fails or misses the check is deleted with the scratch
-   folders, and only the failure is reported.
+   still stops serve, signs out, revokes the credential and checks that it no
+   longer works, runs the leak check on the evidence, keeps only evidence that
+   passed it, gives the run's own files their permissions back
+   (`chmod -R u+rwx`, since "Lose the original" may have removed them), and
+   deletes every recorded scratch folder and nothing else. Evidence that fails
+   or misses the check is deleted with the scratch folders, and only the failure
+   is reported.
 6. Use only made-up data: people with `example.com` addresses, requests written
    for the test, and synthetic machine names.
 
