@@ -77,15 +77,22 @@ dependencies may remain. No dependency was downloaded during these attempts.
 
 An additional signed-out check found that the existing local standard-library
 cache's `@std/assert` 1.0.19 `mod.ts` matches its lock-pinned package manifest.
-The authorized local npm cache lacks packages needed by the read-contract test:
-`ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri` 3.1.9,
-`json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. The check stopped
-without rerunning the tests or fetching dependencies. The cache does contain
+The earlier local npm cache lacked six packages needed by the read-contract
+test: `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri`
+3.1.9, `json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. That check
+stopped without rerunning the tests or fetching dependencies. A prior cache had
 `zod` 4.6.7's package metadata and entry points, but their integrity was not
-verified. The rest of the dependency graph was not verified, so this list may
-not be exhaustive. Under Y735 (a), the coordinator may make one pinned,
-credential-free npm fetch and provide the cache. The tests wait for that cache
-and its offline verification.
+verified. The combined run of all three test files needs zod because
+`capture_hub.ts` and `capture.ts` import it. The sender test's direct imports
+and stub Swamp do not establish that it needs zod on its own. The rest of the
+dependency graph was not verified, so this list may not be exhaustive.
+
+Y735 (a) authorized a fetch of only those six npm packages. They were fetched
+and delivered as extracted files without their original tarballs, so the hub
+cannot yet independently verify them against the lock. A new pinned fetch that
+keeps the six tarballs awaits the owner's decision (Y747). The fetched zod and
+33 `@std/assert` and `@std/internal` files were outside Y735's scope and are
+quarantined unused pending Y742. No test has run with these fetched files.
 
 The earlier local Swamp setup required sign-in, which remains on hold. A
 complete verified offline cache or another separately authorized route is needed
