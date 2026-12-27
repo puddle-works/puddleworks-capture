@@ -1539,7 +1539,8 @@ Reservoir will not run the agent-exchange work queue or use hub heartbeats. The
 two-source design, including the existing hub's handling of matching ids, still
 needs an orb test. Deploying, running Box tests, creating logins and changing
 the Desk each require the owner's separate approval. See
-[ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md).
+[ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md) and the
+[draft setup plans](docs/hub/README.md).
 
 #### Run a hub and send to it
 
