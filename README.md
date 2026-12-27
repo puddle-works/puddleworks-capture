@@ -1551,9 +1551,7 @@ Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
 
-The [combined release candidate](docs/hub/release-candidate.md) pins the
-proposed inputs and names the build and review gates. It has not been built or
-approved for deployment.
+The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
 
 #### Run a hub and send to it
 
