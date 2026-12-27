@@ -8,7 +8,8 @@ folder. It must never be pointed at live data.
 
 - **What it proves:** that a copy of the whole hub (Capture, the request cache
   and the work queue), taken with nothing writing, can be restored somewhere
-  empty and works exactly as before.
+  empty and works exactly as before. A later section does the same for a made-up
+  copy of any app already on the Box.
 - **Who runs it:** an Amp thread in an orb, after the approvals listed under
   "Gates", reporting to the portfolio manager.
 - **What a pass lets the owner decide:** whether this backup method is good
@@ -46,6 +47,8 @@ own:
 3. Any retry after a failure.
 4. Any package install or other download while signed in. Approval to run the
    rehearsal does not cover it.
+5. Running "The Box's first app" section, after the inspection it needs has been
+   approved and recorded.
 
 Downloads and bundling follow the owner's Y473 rule: none while a Swamp
 credential is in the environment; they run only under `env -i` without one.
@@ -83,11 +86,13 @@ from a file in the sign-in scratch folder, readable only by its owner, or from
 standard input, never from a command argument, which other processes on the
 machine can see. The rehearsal fails unless the check exits successfully and
 reports how many files it read, and that number is the one expected for that
-scan: right after the backup, the files in the step 3 list plus the evidence
-files so far; at cleanup, the evidence files alone. An error, a timeout, a short
-count or zero files read counts as a match. Any match fails the rehearsal; never
-edit the archive to hide one. A match or an incomplete check is reported to the
-portfolio manager at once, and the credential is revoked at cleanup either way.
+scan: right after the hub's backup, the files in the list from step 3 of "Steps"
+plus the evidence files so far; right after the first app's backup, the files in
+the list from step 2 of "The Box's first app" plus the evidence files so far; at
+cleanup, the evidence files alone. An error, a timeout, a short count or zero
+files read counts as a match. Any match fails the rehearsal; never edit the
+archive to hide one. A match or an incomplete check is reported to the portfolio
+manager at once, and the credential is revoked at cleanup either way.
 
 ## Before running
 
@@ -201,6 +206,42 @@ portfolio manager at once, and the credential is revoked at cleanup either way.
 
 Anything else that differs fails the rehearsal until explained.
 
+## The Box's first app
+
+The owner accepted the Box-thread risk only if any app already on the `capture`
+Box is backed up, and a restore of it proven on a scratch copy, before any
+Reservoir deploy or Reservoir thread on the Box (Y488 (a), ADR-0041). The live
+backup and that restore test each need their own approval. This section
+rehearses the method first, with made-up data, so the live steps follow a
+procedure that has already worked.
+
+Nobody has checked yet whether the Box has such an app; if it has none, this
+section doesn't apply. It can't run until an approved, read-only inspection has
+recorded what the first app is: its program and release, its data directory's
+layout, any state it keeps outside that directory, and how it is stopped and
+started. Until then, stop here.
+
+1. **Mirror the layout, not the data.** In a new scratch folder, build a copy of
+   the recorded layout filled with made-up content only. Copy folder and file
+   names from the inspection record, never a file's content or a record's value
+   from the live app. If the first app is a swamp serve with Capture or a queue,
+   build it as in step 1 of "Steps"; otherwise create made-up files of the same
+   kinds, sizes and permissions.
+2. **Quiesce it the way the live app would be quiesced.** Stop the mirror's
+   writer using the recorded stop method, confirm nothing writes, then take the
+   sorted file list with SHA-256, size and permissions.
+3. **Back up and restore it** with steps 4 to 6 of "Steps": the same archive,
+   encryption and three restores, compared with that file list.
+4. **Check it works.** For a swamp serve, use steps 7 and 8. For another
+   program, start it from each restored copy and check it reads its made-up data
+   back unchanged.
+5. **Check failures are caught** with step 9, and clean up with step 10.
+
+If the first app needs no Swamp sign-in, this section uses no credential. If it
+does, it uses the short-lived credential under the same gates. A pass lets the
+owner decide whether to approve the live backup and restore test of the first
+app; it approves neither.
+
 ## Evidence to keep
 
 Keep it in the orb's `.amp/in/orb-backup/backup-rehearsal-<date>/` folder, and
@@ -213,11 +254,11 @@ passphrase or credential.
 
 ## What it does not cover
 
-It does not back up the live Desk or a Box, choose where live backups are
-stored, or decide how long they are kept. Each needs the owner's separate
-approval through the portfolio manager. The draft Desk cutover runbook is under
-review on another branch; the existing cutover procedure is
-`box/docs/cutover.md` in puddleworks-desk, as
+It does not back up the live Desk, a Box or the Box's first app, inspect the
+first app, choose where live backups are stored, or decide how long they are
+kept. Each needs the owner's separate approval through the portfolio manager.
+The draft Desk cutover runbook is under review on another branch; the existing
+cutover procedure is `box/docs/cutover.md` in puddleworks-desk, as
 [ADR-0040](../adr/0040-amp-reaches-the-hub-on-the-capture-box.md) says. Amp's
 `amp boxes cp` can copy a Box app's data directory, but using it on a live Box
 is also a separate approval. A pass holds for these versions only; repeat the

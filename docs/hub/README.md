@@ -16,7 +16,9 @@ hub and send to it is in the main README.
 
 A [backup rehearsal plan](backup-rehearsal-plan.md) describes how to prove, with
 made-up data in a scratch folder, that a copy of the whole hub (Capture, the
-request cache and the queue) can be restored. It has not been run. It is written
-for one Amp orb with made-up data only. It signs in with a short-lived Swamp
-credential made for it and revoked at the end, as the owner chose. Running it,
-and creating that credential, each wait for the owner's approval.
+request cache and the queue) can be restored. It then does the same for a
+made-up copy of any app already on the Box, which must be backed up before the
+hub is deployed beside it. It has not been run. It is written for one Amp orb
+with made-up data only. It signs in with a short-lived Swamp credential made for
+it and revoked at the end, as the owner chose. Running it, and creating that
+credential, each wait for the owner's approval.
