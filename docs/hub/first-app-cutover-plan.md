@@ -3,9 +3,9 @@
 **Conditional plan for review, not a go-live procedure.** It applies only if an
 approved inspection finds that an app already on the `capture` Box holds a
 Capture record or a work queue. Nobody has checked whether there is such an app.
-Its open question for the owner is the exception: it applies to every import
-into Reservoir, whether or not the rest of this plan applies. Do not inspect,
-stop, back up, export, import or delete anything on the Box from this draft.
+The fresh-destination rule applies to every import into Reservoir, whether or
+not the rest of this plan applies. Do not inspect, stop, back up, export, import
+or delete anything on the Box from this draft.
 
 ## In short
 
@@ -57,12 +57,13 @@ so the order and the merge need the owner's decision before either move.
    recorded. The deploy runbook (`docs/hub/deploy-runbook.md`) checks the same
    controls before any deploy.
 2. Reservoir is deployed, checked with disposable data and not yet live: no Amp
-   thread, Herdr or machine sends to it. Its Capture must hold no person or
-   request, and its queue no job. The deploy's writing checks, if they run on
-   Reservoir, leave made-up records there, and neither Capture nor the queue can
-   delete a record, so how Reservoir gets back to that empty state is an open
-   question for the owner (see "Open question for the owner"). This plan can't
-   run until it is answered.
+   thread, Herdr or machine sends to it. After the full Box tests, the
+   separately approved dated set-aside and fresh setup in the deployment runbook
+   have completed under Y643 (a). The fresh identity-bound release is reviewed
+   and deployed, and no writing test has run on the fresh hub. Retain evidence
+   that its active Capture, cache and queue are empty and that the archive is
+   unchanged. Each Box run, data move, fresh setup and deploy needs its own
+   approval.
 3. Write the freeze list: every program, schedule, sender, Box thread and person
    that can write to the source, and how each is stopped and restarted. Include
    the Mac Desk's bridge sync if it writes to the first app, and each grant on
@@ -88,11 +89,14 @@ so the order and the merge need the owner's decision before either move.
 2. **Check the destination is empty,** before anything on the source changes.
    First stop every destination writer on the freeze list; they stay stopped
    until step 8, and only this plan's steps 5 and 6 write meanwhile. Then
-   confirm that the destination's Capture holds no person and no request, and
-   its queue no job, made-up or live. If it holds any, stop and report it: an
-   import would give an imported request a new number (ADR-0008). Nothing on the
-   source has been drained or frozen yet, so the only undo is to let the
-   destination writers write again. Never delete anything to make room.
+   confirm the expected fresh repository identity and that active Capture holds
+   no person or request, the active cache no row, and the active queue no job,
+   made-up or live. Check only with methods proven not to write on this release;
+   the protected dated archive is not active data and is never cleared. If the
+   check cannot be made, the identity differs, or any active record exists, keep
+   destination writers stopped and report it before draining the source: an
+   import could renumber requests (ADR-0008). Never delete anything to make room
+   or repeat the fresh setup to clear real data.
 3. **Drain claims before the freeze.** Remove the grants on the source that let
    any login open or claim a job, as recorded in the freeze list, so no new job
    can be opened or claimed; a login that holds a claim keeps the grants to
@@ -128,55 +132,20 @@ so the order and the merge need the owner's decision before either move.
 9. Delete the snapshot file once the comparison is recorded; it holds everyone's
    email and every request (ADR-0008).
 
-## Open question for the owner
+## The fresh destination (Y643 (a))
 
-**How does Reservoir's Capture and queue become empty before a cutover?** The
-deploy runbook's writing checks, if they run on Reservoir, leave made-up people,
-requests, cache rows and queue jobs there. Capture has no step that deletes a
-person or a request, and the queue keeps closed jobs, so nothing reviewed
-removes them. This cutover needs an empty destination (live step 2).
+After the full Box tests, the owner chose to keep their data unchanged in a
+dated folder inside the hub's storage, then set up fresh active storage before
+any real record goes in. The [data design](second-app-data-design.md) and the
+separately drafted deployment runbook describe the proposed set-aside, separate
+approvals, fresh identity and checks. The retained folder stays on the Box and
+in later backups; removing it needs its own decision. This choice does not
+approve a deploy, Box run, fresh setup, credential or live move.
 
-The question applies to any import into Reservoir, not only this plan's. The Mac
-Desk's cutover always imports into the same hub, and its runbook requires the
-deploy checks (prerequisite 8) and an import with zero renumbered requests,
-which made-up requests holding the low numbers would break. So it must be
-answered even when this plan doesn't apply, and before the deploy runbook's step
-3 runs any check that writes. If those checks run first, option (b) is no longer
-possible: it is ruled out by default, not by the owner. This plan does not
-choose:
-
-- (a) **Recreate Reservoir's data directory empty.** Stop the app, set its
-  current data aside unchanged, run the one-time setup on empty folders, and
-  deploy a new reviewed release that carries the new repository identity (see
-  the second-app data design). What is set aside: the `repo/`, `swamp-home/` and
-  any `swamp-config/` folders, moved into one new folder, `set-aside-<date>/`,
-  inside Reservoir's own data directory, which is the only place a Reservoir
-  thread may work (Y488 (a)). It is safe only while Reservoir holds nothing but
-  made-up records: after any live import, such as the Desk's, it would set live
-  data aside, which the Desk runbook rules out. The new directory has no writing
-  checks run on it, because they would fill it again (deploy runbook step 3).
-  Cost: one more release, review and deploy approval, and the app is down
-  meanwhile. The one-time setup needs its own relayed approval. It also needs a
-  reviewed change to the second-app data design's setup and start rules, which
-  refuse a non-empty directory and an unexpected repository, so that both accept
-  the set-aside folder by checking only the folders setup creates; (a) can't run
-  until that change is approved. The set-aside copy is also in every later
-  backup of the data directory. It is kept; removing it later is its own
-  decision and can't be undone.
-- (b) **Keep made-up data off Reservoir.** Run the checks that write (cache,
-  queue and Capture steps) only on a disposable copy of the same release in an
-  orb, and on Reservoir only checks that write nothing, such as sign-in,
-  refusals and lists. Cost: the deployed hub's writing paths aren't proven on
-  the Box before the cutover. The deploy runbook's step 3 and the Desk runbook's
-  prerequisite 8 both change. It is possible only if the owner answers before
-  the deploy's writing checks run.
-- (c) **Import into a destination that holds made-up records.** Cost: imported
-  requests whose numbers are taken get new numbers (ADR-0008), the re-export no
-  longer matches the source by number, and made-up people and requests stay
-  beside live ones. Live steps 2, 6 and 7 here stop on any record, and so do the
-  Desk cutover runbook's live step 2 (an empty hub) and live step 4 (zero
-  renumbered), so all of them would have to be rewritten to allow the recorded
-  made-up records, and reviewed again, before either cutover could run.
+The rule applies to the Mac Desk's import too. Both plans check the active
+Capture, cache and queue, not the protected test archive. A later import that
+finds records already moved from the other source stops for the owner's decision
+on order and merge; it must never reset or discard those records to make room.
 
 ## Rollback
 

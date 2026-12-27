@@ -1552,6 +1552,10 @@ Building leaves it alone. See
 deployed or moved yet.
 
 The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
+Before any real records move in, the owner chose to retain the Box test data
+unchanged in a dated folder and set up fresh hub storage. The storage change and
+runbooks remain drafts: the Box tests, fresh setup and each deploy need separate
+approval. See [ADR-0041](docs/adr/0041-reservoir-is-a-second-box-app.md).
 
 #### Run a hub and send to it
 

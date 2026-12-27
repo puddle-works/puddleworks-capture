@@ -92,6 +92,7 @@ contains. These are proposed names, not paths observed on a Box:
   repo/          Capture, cache and queue definitions and runtime data
   swamp-home/    SWAMP_HOME for this deployment
   swamp-config/  Swamp config, only if the reviewed release needs it
+  set-aside-<date>/  retained test storage, only after the approved fresh setup
 ```
 
 The release supplies the pinned binary and reviewed application files; the app
@@ -101,26 +102,71 @@ the chosen Swamp version before deployment; a folder list alone may miss a
 secret, token, datastore or outside dependency. Deployment secrets need their
 own approval and must never be committed or logged.
 
-**Starting never sets anything up.** The start script opens an existing
-repository and refuses to run if the data directory is missing, empty,
-unwritable, outside the deployment's own storage, or holds a partial,
-incompatible or unexpected repository. It never creates, resets, reinitializes
-or replaces a repository to make startup succeed.
+**Starting never sets anything up.** The start script opens the active `repo/`
+and runtime folders, never a set-aside copy. It refuses to run if the data
+directory is missing, empty, unwritable, outside the deployment's own storage,
+or holds a partial, incompatible or unexpected active repository. It never
+creates, resets, reinitializes or replaces a repository to make startup succeed.
+A retained test folder alone is not an active repository.
 
-**First setup is a separate, one-time command,** run only with the owner's
-approval relayed by the portfolio manager. It refuses a non-empty directory,
-takes a lock so two setups cannot both run, and records the new repository's
-identity (its `repoId` in `.swamp.yaml`) outside the data directory, in the
-reviewed release's configuration. The identity exists only after setup, so it
-reaches the start script through a new release that carries it, reviewed and
-approved like any other; the app is not started until that release is deployed.
-From then on the start script checks that the repository it opens has that
-identity and stops if it does not. If no identity has been recorded, the start
-script refuses to run: the first start after setup is checked like every later
-one.
+**Setup is a separate command,** run only with the owner's approval relayed by
+the portfolio manager. First setup requires an empty data directory. The one
+fresh setup after Box tests may instead leave the verified dated test folder
+inside that directory, as described below; it still requires every active path
+to be absent. Setup takes a lock so two setups cannot both run, and records the
+new repository's identity (its `repoId` in `.swamp.yaml`) outside the data
+directory, in the reviewed release's configuration. The identity exists only
+after setup, so it reaches the start script through a new release that carries
+it, reviewed and approved like any other; the app is not started until that
+release is deployed. From then on the start script checks that the active
+repository it opens has that identity and stops if it does not. If no identity
+has been recorded, the start script refuses to run: the first start after setup
+is checked like every later one.
 
 Use the Box-provided port and the reviewed server binding and access policy. The
 combined release is proposed but not yet built or tested.
+
+## Set aside the Box test storage (Y643 (a))
+
+After the separately approved full Box tests, and **only before any real record
+or live job has entered the hub**, the owner chose to keep the test storage
+unchanged in a dated folder and set up fresh active storage. This is a proposed
+change to the setup and startup contract, not an implemented reset. The
+separately drafted deployment runbook records the sequence and separate
+approvals. Stop if the test-only provenance cannot be established; a record that
+merely looks made up is not proof.
+
+Inventory the complete active repository, runtime home, config, vaults and any
+other release state before a move. The reviewed release must identify every path
+and dependency. If any required state is outside this app's data directory, or a
+path or link escapes it, stop for a reviewed design and approval; do not leave
+part behind or touch another app. With the app and every writer stopped, move
+the complete active state by same-filesystem, no-replace renames into a new,
+uniquely dated `set-aside-<date>/` under this app's data directory. If the
+reviewed implementation cannot guarantee no replacement, stop. Never overwrite a
+folder, copy as a fallback, delete anything, or treat a partly moved set as
+complete. A failed or interrupted move keeps all parts in place and stops for an
+approved recovery. Preserve file contents, permissions, ownership and links;
+verify the full inventory before and after without exposing secrets. Record
+expected location and filesystem rename metadata changes, such as change times;
+any unexplained difference stops the rollout.
+
+Fresh setup permits only the verified set-aside folder and the reviewed setup
+lock or metadata at the data root. Unknown entries, a pre-existing active path,
+an incomplete move or a link outside the root cause refusal without changes. It
+creates new active paths and a new identity, leaving the archive untouched. The
+reviewed release must keep the active app and routine writers from changing the
+archive, and protect its secrets from access by the active app. If it cannot
+enforce those limits, do not start it. A Box thread with sudo can still bypass
+them, as described under "Box apps share trust". Check the saved inventory after
+setup and start; a missing or changed archive stops the rollout. The fresh
+identity must differ from the test identity and be carried by a new reviewed,
+separately approved release before start. Starting checks the active identity as
+above and never accepts the old test identity as the new one. The set-aside copy
+and its sensitive runtime data stay protected on the Box and in later backups;
+removing it is a separate owner decision. No test that writes to the fresh hub
+is allowed before the first import. Only checks demonstrated not to write on the
+pinned release may run there.
 
 ## Backups and version changes
 
@@ -158,9 +204,9 @@ Never delete the Box, an app or its data as an undo.
 
 ## Evidence before any live use
 
-All three checks below use disposable data only. Any rehearsal on live data, and
-any inspection of a live Box, needs the owner's approval relayed by the
-portfolio manager.
+All checks below use disposable data only. Any rehearsal on live data, and any
+inspection of a live Box, needs the owner's approval relayed by the portfolio
+manager.
 
 1. With disposable data, set up the second app's own directory with the one-time
    command, then start the pinned combined release. Verify Capture, cache and
@@ -178,6 +224,16 @@ portfolio manager.
    directory with all writers stopped. Verify whole records and permissions, not
    only counts. List any data outside the directory and how it is restored
    without exposing secrets.
+4. On a scratch copy of the pinned release, rehearse the dated set-aside and
+   fresh setup. Verify test contents, permissions, ownership and links in the
+   archive, accounting for the new paths and expected rename metadata changes;
+   confirm the active identity is new and pinned. Startup must refuse an old
+   identity, a partial move, an existing active path, an unknown entry and an
+   escaping link. Check that the active app cannot read the archive's secrets or
+   change the archive, and that the archive still matches its inventory after
+   startup. Interrupt the move and verify it stops without overwriting, deleting
+   or starting either copy. Verify the proposed post-setup checks leave the
+   fresh storage unchanged. Record failures as well as successes.
 
 Then independently review the release, startup, policy, evidence and recovery
 procedure. A later live move needs its own reviewed cutover plan, backup, writer

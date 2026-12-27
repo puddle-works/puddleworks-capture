@@ -2,15 +2,18 @@
 
 ## Status
 
-Accepted (2026-12-26), not built. The owner answered two questions put to him by
-the portfolio manager (T-01a22126-5787-7209-8df9-4424707d4738), confirmed as
-registry decision Y543 (a):
+Accepted (2026-12-26), not built. The owner answered these questions in the
+portfolio manager's chat (T-01a22126-5787-7209-8df9-4424707d4738); the first two
+were confirmed as registry decision Y543 (a):
 
 - DD-Q1 (a), Y487: if the Box's first app already holds a Capture record or a
   queue, they move into Reservoir's serve under a reviewed cutover, keeping
   ADR-0040's single hub.
 - DD-Q2 (a), Y488: the risk that a Box thread with sudo could read or delete the
   first app's Capture records is accepted, with the controls below.
+- Y643 (a), 27 Dec 2026: after the full Box tests and before any real records
+  enter the hub, keep the test data unchanged in a dated folder and set up fresh
+  storage.
 
 This ADR builds on [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)
 and does not change its decisions. Its Context says how it reads ADR-0040's
@@ -60,6 +63,12 @@ and stays the one hub.**
   copy. A Reservoir thread works only inside Reservoir's own folder. The hub's
   port is restricted by its own access policy, not by app separation. No service
   without sign-in runs on the shared Box.
+- **Keep the Box test data apart (Y643 (a)).** After the full tests, before any
+  real records enter, preserve the test storage unchanged in a dated folder
+  inside Reservoir's data directory and set up fresh active storage. The
+  [data design](../hub/second-app-data-design.md) and the separately drafted
+  deployment runbook define the proposed controls. This decision does not
+  approve a Box run, deploy, fresh setup or credential.
 
 ## Consequences
 
@@ -80,6 +89,9 @@ and stays the one hub.**
   moves them, which needs its own plan and approval.
 - The backup and restore proof comes before any deploy, so it delays the first
   deploy.
+- Setting up fresh storage needs another reviewed release, a separate deploy
+  approval and downtime. The dated test copy stays on the Box and in backups;
+  removing it later needs its own decision and cannot be undone.
 
 ## Not decided yet
 
@@ -88,5 +100,7 @@ These go to the owner, each as its own question:
 - Inspecting the existing Box app and its data.
 - Backing up the first app's data and testing its restore.
 - Deploying Reservoir, and starting or paying for the Box.
+- Running Box tests, setting up fresh storage and deploying its identity-bound
+  release.
 - Creating any credential.
 - Running a cutover that moves live records.
