@@ -29,7 +29,8 @@ The hub's list groups live rows by request ID alone, picks the newest, and sets
 `movedTo` on rows from other machines. It also excludes a same-ID row from
 `likelyRepeats`. These are source-code observations, not a test result in this
 round. Independent sources can have the same ID without a handover, so the move
-label is not justified by Y662 (b).
+label is not justified by the earlier Y662 (b) decision that each request stays
+in the Capture where it was recorded.
 
 The existing [hub unit test](../../extensions/models/capture_hub_test.ts)
 explicitly expects `mac-desk #7` to point to `studio #3` when the two rows have
@@ -65,31 +66,31 @@ approved safe execution route; this report does not authorize one.
 
 ## Execution is blocked
 
-Earlier isolated, signed-out attempts stopped on missing `@std/testing` and
-`@std/path` cache entries. The later attempt used a fresh private Deno cache
+Earlier isolated attempts without signing in stopped on missing `@std/testing`
+and `@std/path` cache entries. The later attempt used a fresh private Deno cache
 populated from the supplied pinned archive. Its digital fingerprint (SHA-256)
 was `8cfc24cd3076d8aecd4ebc6669d6dcbb497e7542e568052b759b3bd3ed9ba35b`. A second
 fingerprint, of the sorted list of 99 file paths and their contents'
 fingerprints, was
 `cf87fa899c5ae19b17bb8de77554e2b9b2e743d314d565aadfee49e602fade03`. Both matched
-the supplied values. In an isolated network namespace, each of the hub, sender,
-and read-contract test commands stopped because the cache lacks `@std/assert`
-1.0.19's directly imported `mod.ts`. None ran a test; further missing
-dependencies may remain. No dependency was downloaded during these attempts.
+the supplied values. With no network access, each of the hub, sender, and
+read-contract test commands stopped because the cache lacks `@std/assert`
+1.0.19's directly imported `mod.ts`. None ran a test; further missing packages
+or files may remain. Nothing was downloaded during these attempts.
 
 The lock file, `deno.lock`, records pinned package versions and expected hashes.
-An additional signed-out check found that the existing local standard-library
-cache's `@std/assert` 1.0.19 `mod.ts` matches the package manifest pinned in the
-lock file. The local npm cache lacked six packages needed by the read-contract
-test: `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri`
-3.1.9, `json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. That check
-stopped without rerunning the tests or fetching dependencies. The same local npm
-cache held `zod` 4.6.7's package description and entry files, but their
-integrity was not verified. The combined run of all three test files needs zod
-because `capture_hub.ts` and `capture.ts` import it. The sender test's direct
-imports and stand-in for Swamp do not establish that it needs zod on its own.
-The rest of the dependency graph was not verified, so this list may not be
-exhaustive.
+An additional check without signing in found that the existing local
+standard-library cache's `@std/assert` 1.0.19 `mod.ts` matches the package
+manifest pinned in the lock file. The local npm cache lacked six packages needed
+by the read-contract test: `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal`
+3.1.3, `fast-uri` 3.1.9, `json-schema-traverse` 1.0.0, and `require-from-string`
+2.0.2. That check stopped without rerunning the tests or fetching dependencies.
+The same local npm cache held `zod` 4.6.7's package description and entry files,
+but their integrity was not verified. The combined run of all three test files
+needs zod because `capture_hub.ts` and `capture.ts` import it. The sender test's
+direct imports and stand-in for Swamp do not establish that it needs zod on its
+own. The rest of the packages and files needed by the tests were not verified,
+so this list may not be exhaustive.
 
 Y735 (a) approved one pinned, credential-free fetch of the six named npm
 packages. The actual fetch brought seven packages, including zod 4.6.7, and the
@@ -108,5 +109,6 @@ verified source. No test has run with these fetched files.
 
 The earlier local Swamp setup required sign-in, which remains on hold. A
 complete verified offline cache or another separately authorized route is needed
-before the tests can run. Passing these unit and stub tests alone would not
-prove the two-source sender-to-hub integration or its authentication path.
+before the tests can run. Passing these tests of individual parts and tests that
+use stand-ins alone would not prove the two-source sender-to-hub integration or
+its authentication path.
