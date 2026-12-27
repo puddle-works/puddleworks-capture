@@ -50,5 +50,6 @@ stored for that label.
 - A result that changes `builtAt` and adds examples together is refused. Record
   the examples first, under the stored `builtAt`.
 - Once examples are added, recording the original result again changes nothing,
-  but a rebuild of it without them (a later `builtAt`) is refused: the label now
-  stands for the build with its examples.
+  but no rebuild (a later `builtAt`) is accepted under that label, with or
+  without examples: the label now stands for the build with its examples, so a
+  rebuild needs a new label.
