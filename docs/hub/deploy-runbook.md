@@ -54,12 +54,13 @@ not an atomic lock. See
    `AMP_DEPLOYMENT_DATA_DIRECTORY`, how it backs them up, and how a restore is
    tested. The Box's persistent directory survives redeploys, not deletion. The
    owner chose the target (ADR-0041): Reservoir runs as its own app on the
-   `capture` Box, with its own data directory, and stays the one hub. Record the
-   existing app, its data and its release first; inspecting them needs its own
-   approval. If the existing app holds a Capture record or a queue, stop: they
-   move into Reservoir's serve only under their own reviewed cutover plan, with
-   its own backup, writer freeze and approval (Y487 (a)). That plan is not
-   written yet. Two serves never each hold part of the hub.
+   `capture` Box, with its own data directory, and stays the one hub. First find
+   out whether an app is already deployed on the Box and, if so, record it, its
+   data and its release; checking needs its own approval. If such an app holds a
+   Capture record or a queue, stop: they move into Reservoir's serve only under
+   their own reviewed cutover plan (`docs/hub/first-app-cutover-plan.md`), with
+   its own backup, writer freeze and approval (Y487 (a)). Two serves never each
+   hold part of the hub.
 5. Check the current Box size, payer, schedule and projected cost with the
    owner. The last report named a `b1.tiny`; the published rate is $0.60 per
    running day, or $18 per 30 days continuously. Adding an app to an already
@@ -77,12 +78,13 @@ not an atomic lock. See
    data directory, taken just before the deploy under its own approval, so a
    failed deploy can be undone without running an older Swamp on data a newer
    one has changed.
-8. A thread on the Box runs with sudo and could read or delete the existing
-   app's files. The owner accepted that risk only with these controls (Y488
-   (a)), so check each before any Reservoir deploy, and before any Reservoir
-   thread runs on the Box, and stop if one is missing:
-   - the existing app's data directory is backed up and a restore of it is
-     proven on a scratch copy, each under its own relayed approval;
+8. A thread on the Box runs with sudo and could read or delete any other app's
+   files. The owner accepted that risk only with these controls (Y488 (a)), so
+   check each before any Reservoir deploy, and before any Reservoir thread runs
+   on the Box, and stop if one is missing:
+   - if an app is already on the Box, its data directory is backed up and a
+     restore of it is proven on a scratch copy, each under its own relayed
+     approval;
    - every Reservoir thread works only inside Reservoir's own data directory, an
      instruction to the thread, not an enforced limit;
    - the hub's port is restricted by its own access policy (item 3), not by app
@@ -98,7 +100,7 @@ not an atomic lock. See
    until the manager relays the owner's separate approval for that start and its
    cost. Record the relayed approval of the containment step from item 6 above,
    of the pre-change backup from item 7 when the Swamp version changes, and of
-   the existing app's backup and restore test from item 8. Do not create another
+   any existing app's backup and restore test from item 8. Do not create another
    Box, change its schedule, publish packages, create credentials or move data
    under a deploy approval.
 2. Install only separately approved deployment secrets without printing them.
