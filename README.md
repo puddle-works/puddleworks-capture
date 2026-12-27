@@ -1516,13 +1516,15 @@ lose the source requests.
   never a draft.
 - **The hub knows which machine sent what.** It reads the machine from the run's
   login, never from what was sent, and refuses a request sent for another
-  machine. A machine may run `receive` and nothing else on the hub.
+  machine. Current cache grants let a machine run `receive`; claim pickup
+  permissions still need review.
 - **The list says where each request lives.** Requests keep their source's
   number, shown as "mac-desk #12".
 - **Everyone let into the hub sees every shared request.** The reader access
   plan still needs review.
-- **The request list on the hub is read only.** You act on a request in its own
-  Capture. Senders update the copies, but no request is changed through the hub.
+- **The request copies on the hub are read only.** A planned separate claim list
+  lets a builder ask the source to apply a claim on its next send; the claim
+  list is not built yet.
 - **Likely repeats are flagged.** When two machines have a request that shares
   most of its title or phrase words, the hub shows both. Their owners close one
   as a duplicate, or add a requester, on their own machine.
@@ -1530,16 +1532,19 @@ lose the source requests.
 Reservoir is planned as a second app on the existing `capture` Box, beside Amp's
 Capture. The Mac Desk stays on the Mac. Senders refresh the copies on a timer,
 so the list may lag, especially while the Mac is off. Building signals work
-within each source Capture; the copies cannot enforce a lock across both
-Captures. Whether to replace the earlier cross-tool rule is pending the owner's
-Y670 decision. Similar requests can be built twice, and duplicate flags are only
-hints.
+within each source Capture. Under Y685 (a), builders may claim on Reservoir; its
+source sender applies the claim on its next send. Under Y686 (a), Reservoir
+shows `Claimed`, then `Building` or `Claim refused` with a reason. The claim
+lasts while its builder reports that it is still working and lapses if those
+reports stop. This route is not built or tested. Similar requests can be built
+twice, and duplicate flags are only hints.
 
-Reservoir will not run the agent-exchange work queue or use hub heartbeats. The
-two-source design, including the existing hub's handling of matching ids, still
-needs an orb test. Deploying, running Box tests, creating logins and changing
-the Desk each require the owner's separate approval. See
-[ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md).
+Whether the claim list reuses the agent-exchange queue remains to be designed.
+The two-source design, including the existing hub's handling of matching ids,
+still needs an orb test. Deploying, running Box tests, creating logins and
+changing the Desk each require the owner's separate approval. See
+[ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md) and the
+[proposed claim-list design](docs/hub/claim-list-design.md).
 
 #### Run a hub and send to it
 

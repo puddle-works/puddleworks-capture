@@ -6,9 +6,9 @@
 queue were superseded by
 [ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec 2026.**
 The Desk stays on the Mac, Amp has its own Capture, and Reservoir holds
-read-only copies. The proposed interpretation of AXSYNC-3 is that Building is
-now a signal local to each Capture (Y662 (b)); whether its cross-tool lock is
-superseded awaits the owner's decision Y670. The remaining parts still stand.
+read-only copies. Y685 (a) and Y686 (a) replace the proposed local-only Building
+interpretation: a builder claims on Reservoir and the source applies the claim
+on its next send. The claim list is not built. The remaining parts still stand.
 This record preserves the earlier decision.
 
 Accepted (2026-12-24), partly built. The owner answered "Rec" in the portfolio

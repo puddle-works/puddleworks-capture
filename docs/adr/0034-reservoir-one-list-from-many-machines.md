@@ -3,11 +3,13 @@
 ## Status
 
 **Amended by [ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27
-Dec 2026.** Two Captures keep their own records, and Reservoir is a read-only,
-eventually consistent copy. The later queue and Desk-move changes described
-below no longer apply. The move rule under Repeats conflicts with Y662 (b); see
+Dec 2026.** Two Captures keep their own records, and Reservoir holds read-only,
+eventually consistent copies. Y685 (a) later replaced Y662 (b)'s no-handover
+rule with a claim list whose claims the source applies on its next send. The
+claim list is not built. The older queue and Desk-move plans below do not define
+it. A matching ID alone does not prove a move; see
 [Check the implementation](0042-reservoir-copies-two-independent-captures.md#check-the-implementation-before-relying-on-it).
-No write-through phase is approved.
+This record approves no live action or implementation.
 
 Accepted (2026-12-18), not built. The owner named the phase Reservoir and
 answered its nine questions (AG1 to AG9) on 18 Dec 2026, through his portfolio

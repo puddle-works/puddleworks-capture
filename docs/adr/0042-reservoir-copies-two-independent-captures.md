@@ -2,6 +2,22 @@
 
 ## Status
 
+**Partly superseded by Y685 (a) and Y686 (a), 27 Dec 2026.** The owner replaced
+Y662 (b)'s no-handover rule: requesters use their local Capture; builders can
+pull from Reservoir or their local Capture. Builders claim on Reservoir, and the
+source sender applies the claim to its Capture on its next send. The request
+copies stay read-only. Y686 is recorded as answered (a): Reservoir shows its own
+`Claimed` status with a lease, followed by `Building` or `Claim refused` with a
+reason. The claim lasts while its builder reports that it is still working and
+lapses if those reports stop. The claim list and pickup are not built or tested.
+
+The local-only Building and no-handover statements below describe the earlier
+plan, not the new claim route. The queue technology, access and recovery still
+need design and review. This note approves no implementation, Box action, login,
+deployment, publication or live-data change. Y488's Box controls and Y643's
+test-storage safeguards remain in force. The
+[claim-list design](../hub/claim-list-design.md) is a proposal for review.
+
 Accepted (2026-12-27), not deployed. The owner said, "Reservoir can be read only
 and eventually consistent." He chose Y662 (b): no handover between the two
 Captures. He chose Y663 (a): Reservoir is a second app on the existing `capture`
@@ -11,18 +27,16 @@ This decision supersedes the queue and writable-hub parts of
 [ADR-0038](0038-reservoir-hub-cache-and-queue.md), and the Desk move (AMPROUTE
 (a) / Y194), heartbeat route (AMPBEAT (a)), and shared queue in
 [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md). It also supersedes
-the unmerged ADR-0041's Y487 rule that an existing Capture moves into
-Reservoir's serve and that two serves never each hold part of the hub. Y488's
-controls and Y643's test-storage safeguards remain in force. The planned Herdr
-hub-write login in Y631 is superseded; its commit `71cb2aa` stays on its `puck/`
-branch, superseded and not reverted.
+ADR-0041's Y487 rule that an existing Capture moves into Reservoir's serve and
+that two serves never each hold part of the hub. Y488's controls and Y643's
+test-storage safeguards remain in force. The planned Herdr hub-write login in
+Y631 is superseded; its commit `71cb2aa` stays on its `puck/` branch, superseded
+and not reverted.
 
-The proposed interpretation of AXSYNC-3 is that Building is now a signal local
-to each Capture (Y662 (b)); whether that supersedes its cross-tool lock awaits
-the owner's decision Y670. This decision keeps ADR-0034's AG1 (a), AG6 (a) and
-AG7 (a): each Capture keeps its own record, Reservoir is read only for people,
-and each request is identified by its source and its number there. It does not
-authorize a later write-through phase.
+The earlier proposed local-only interpretation of AXSYNC-3 is superseded by Y685
+(a) and Y686 (a) as described above. ADR-0034's source-qualified request numbers
+remain useful. A claim is separate from a request copy, and its later
+application changes the authoritative source, not the copy.
 
 This record changes no live service. Deploying or running either Box app,
 creating logins or secrets, changing the Desk, publishing packages, and any
@@ -42,6 +56,10 @@ agent-exchange `2026.12.23.1` stays published, is marked unused and is not
 unpublished.
 
 ## Decision
+
+The following records the earlier Y662 (b) plan. The status note above
+supersedes its no-handover and local-only Building claims; the Box safeguards
+below remain.
 
 ### Each Capture owns its requests
 
@@ -64,8 +82,9 @@ the owners resolve them in the relevant source Capture.
 
 ### Building is local to each source
 
-This interpretation is proposed pending the owner's Y670 decision on the earlier
-cross-tool rule.
+This was the earlier proposed interpretation. The owner reversed Y670 in their
+own words on 27 Dec; this note records that reversal (no option letter). Y685
+(a) and Y686 (a) now replace it as described in the status note.
 
 Within a Capture, Building is the signal that work has started on a request. An
 agent checks and marks Building in the authoritative Capture for its work. This
@@ -112,6 +131,8 @@ design is treated as implemented. The old Desk cutover runbook must be retired,
 and the two app runbooks reviewed, before any deployment question.
 
 ## Consequences
+
+These consequences describe the earlier Y662 (b) plan, not the claim route.
 
 - Herdr can work on its Mac Capture while Amp works in its own Capture. An
   unavailable hub does not make either source record disappear.
