@@ -7,9 +7,11 @@ Matching request IDs are incorrectly labeled as a move between sources, which
 conflicts with the no-handover decision in
 [ADR-0042](../adr/0042-reservoir-copies-two-independent-captures.md).
 
-This report reviews Capture at `f83d695`, before any change for this check. It
-does not approve a Box action, sign-in, deployment, Desk change, download, or
-publication. It changes no implementation.
+This report reviews Capture at `f83d695`, before any change for this check. A
+later offline test attempt used the same implementation at report head
+`d859178214f55232a706b9b71b61ba32e3fc9313`. It does not approve a Box action,
+sign-in, deployment, Desk change, download, or publication. It changes no
+implementation.
 
 ## What the source shows
 
@@ -37,9 +39,9 @@ and its regression test need their own authorized work item.
 
 ## Existing tests and the missing combined check
 
-**Could not run offline:** the hub and sender test attempts stopped during
-dependency loading. The read-contract tests were not attempted in this round.
-The coverage below describes assertions in source, not passing results.
+**Could not run offline:** the hub, sender, and read-contract test attempts at
+`d859178` stopped during dependency loading, before any test ran. The coverage
+below describes assertions in source, not passing results.
 
 - [Capture read-contract tests](../../tests/request_read_contract_test.ts) cover
   a source list's numbers, the shared scope, and the `changedSince` boundary
@@ -62,11 +64,24 @@ approved safe execution route; this report does not authorize one.
 
 ## Execution is blocked
 
-Before this static-only instruction, an isolated, signed-out `--cached-only`
-attempt to start the hub tests failed because the local cache lacks
-`@std/testing` 1.0.21. A separate sender-test attempt failed because the cache
-lacks `@std/path` metadata. Neither test ran. No dependency was downloaded. The
-earlier local Swamp setup required sign-in, which remains on hold. A verified
-offline cache or another separately authorized route is needed before the test
-can run; a passing unit test alone would not prove the two-source sender-to-hub
-integration.
+Earlier isolated, signed-out attempts stopped on missing `@std/testing` and
+`@std/path` cache entries. The later attempt used a fresh private Deno cache
+populated from the supplied pinned archive, whose archive hash and 99-file
+content digest matched the supplied values. In an isolated network namespace,
+each of the hub, sender, and read-contract test commands stopped because the
+cache lacks `@std/assert` 1.0.19's directly imported `mod.ts`. None ran a test;
+further missing dependencies may remain. No dependency was downloaded during
+these attempts.
+
+An additional signed-out check found that the existing local standard-library
+cache's `@std/assert` 1.0.19 `mod.ts` matches its lock-pinned package manifest.
+The authorized local npm cache lacks packages needed by the read-contract test:
+`ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri` 3.1.9,
+`json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. The check stopped
+without rerunning the tests or fetching dependencies. The rest of the dependency
+graph was not verified, so this list may not be exhaustive.
+
+The earlier local Swamp setup required sign-in, which remains on hold. A
+complete verified offline cache or another separately authorized route is needed
+before the tests can run. Passing these unit and stub tests alone would not
+prove the two-source sender-to-hub integration or its authentication path.
