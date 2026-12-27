@@ -236,10 +236,35 @@ manager, and its undo must be ready before it runs.
   so never start the previous release on that data: stop the app, set its
   current data aside in a distinct `rollback-<date>/` folder, restore the
   quiesced backup taken before the change (see "Backups and version changes"),
-  then redeploy the previous release. The rollback data, with any writes made
-  after that backup, is kept for reconciliation, not dropped. A first deployment
-  has no previous release, so its undo is to make it private or stop it,
-  approved with the deploy.
+  then redeploy the previous release. The administrative identity must create
+  the rollback folder and restore the backup; name it in the separate recovery
+  approval. The rollback data, with any writes made after that backup, is kept
+  for reconciliation, not dropped. A first deployment has no previous release,
+  so its undo is to make it private or stop it, approved with the deploy.
+- **Rehearse on a disposable Box app.** Before the privileged ownership change
+  or fresh setup, prove on a disposable app on the shared Box that the proposed
+  ownership and archive protection survive deploys and restarts. The rehearsal
+  needs its own owner approval, relayed by the manager, for the exact Box, app,
+  privileged actions, cost and scope. Before deploying or running any thread on
+  the Box, meet all Y488 controls in deploy-runbook item 8: if a first app
+  exists, its data must be backed up and its restore proven, each separately
+  approved; the other controls apply too. Deploy through steps 1–4 under "Only
+  after separate approvals are relayed" in the deployment runbook, including a
+  containment step approved for this exact disposable app. Limit the privileged
+  rehearsal to that app's own data directory; do not touch another app. Keep it
+  private from creation: Box app addresses are public by default. If the
+  platform cannot keep it private from the outset, stop before deploying. If
+  privacy or the policy cannot be verified or a check fails, carry out its
+  approved containment and stop for a recovery decision; do not delete the app
+  or data as an undo.
+
+  Review a removal procedure for the exact disposable app and its data, and
+  obtain the owner's approval of that removal together with the rehearsal. Once
+  the rehearsal succeeds, remove only that app and its data under that approval,
+  after proving it contains only disposable data; if its identity or contents
+  cannot be verified, stop and ask for recovery. This planned cleanup is not an
+  undo for a failure and never permits deleting the Box, another app, real data
+  or the retained test archive.
 - **Move the test archive.** Before fresh setup, an approved recovery can rename
   the inventoried paths back without replacement, with writers stopped; keep the
   archive folder and do not restart either copy without separate approval. After
@@ -288,21 +313,17 @@ manager.
    only counts. List any data outside the directory and how it is restored
    without exposing secrets.
 4. On a scratch copy of the pinned release, rehearse the dated set-aside and
-   fresh setup. Separately obtain the owner's approval, relayed by the manager,
-   for a disposable Box app rehearsal of the privileged ownership change and
-   archive protection. Prove the data-root ownership and protection persist
-   across deploys and restarts, and stop before live use if they do not. Verify
-   test contents, permissions, ownership and links in the archive, accounting
-   for the new paths and expected rename metadata changes; confirm the active
-   identity is new and pinned. Startup must refuse an old identity, a partial
-   move, an existing active path, an unknown entry and an escaping link. Check
-   that the active app cannot read the archive's secrets or change the archive,
-   and that the archive still matches its inventory after startup. Interrupt the
-   move and verify it stops without overwriting, deleting or starting either
-   copy. Verify the proposed emptiness checks detect a person, a draft request,
-   a gone row and a closed job as well as an empty store. Record their derived
-   outputs and runtime logs, and verify that no person, request, row or job
-   changes. Record failures as well as successes.
+   fresh setup. Verify test contents, permissions, ownership and links in the
+   archive, accounting for the new paths and expected rename metadata changes;
+   confirm the active identity is new and pinned. Startup must refuse an old
+   identity, a partial move, an existing active path, an unknown entry and an
+   escaping link. Check that the active app cannot read the archive's secrets or
+   change the archive, and that the archive still matches its inventory after
+   startup. Interrupt the move and verify it stops without overwriting, deleting
+   or starting either copy. Verify the proposed emptiness checks detect a
+   person, a draft request, a gone row and a closed job as well as an empty
+   store. Record their derived outputs and runtime logs, and verify that no
+   person, request, row or job changes. Record failures as well as successes.
 
 Then independently review the release, startup, policy, evidence and recovery
 procedure. A later live move needs its own reviewed cutover plan, backup, writer
