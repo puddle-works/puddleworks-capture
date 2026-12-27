@@ -66,20 +66,26 @@ approved safe execution route; this report does not authorize one.
 
 Earlier isolated, signed-out attempts stopped on missing `@std/testing` and
 `@std/path` cache entries. The later attempt used a fresh private Deno cache
-populated from the supplied pinned archive, whose archive hash and 99-file
-content digest matched the supplied values. In an isolated network namespace,
-each of the hub, sender, and read-contract test commands stopped because the
-cache lacks `@std/assert` 1.0.19's directly imported `mod.ts`. None ran a test;
-further missing dependencies may remain. No dependency was downloaded during
-these attempts.
+populated from the supplied pinned archive. Its SHA-256 was
+`8cfc24cd3076d8aecd4ebc6669d6dcbb497e7542e568052b759b3bd3ed9ba35b`; the SHA-256
+of the 99 sorted file paths and their hashes was
+`cf87fa899c5ae19b17bb8de77554e2b9b2e743d314d565aadfee49e602fade03`. Both matched
+the supplied values. In an isolated network namespace, each of the hub, sender,
+and read-contract test commands stopped because the cache lacks `@std/assert`
+1.0.19's directly imported `mod.ts`. None ran a test; further missing
+dependencies may remain. No dependency was downloaded during these attempts.
 
 An additional signed-out check found that the existing local standard-library
 cache's `@std/assert` 1.0.19 `mod.ts` matches its lock-pinned package manifest.
 The authorized local npm cache lacks packages needed by the read-contract test:
 `ajv` 8.17.1, `ajv-formats` 3.0.1, `fast-deep-equal` 3.1.3, `fast-uri` 3.1.9,
 `json-schema-traverse` 1.0.0, and `require-from-string` 2.0.2. The check stopped
-without rerunning the tests or fetching dependencies. The rest of the dependency
-graph was not verified, so this list may not be exhaustive.
+without rerunning the tests or fetching dependencies. The cache does contain
+`zod` 4.6.7's package metadata and entry points, but their integrity was not
+verified. The rest of the dependency graph was not verified, so this list may
+not be exhaustive. Under Y735 (a), the coordinator may make one pinned,
+credential-free npm fetch and provide the cache. The tests wait for that cache
+and its offline verification.
 
 The earlier local Swamp setup required sign-in, which remains on hold. A
 complete verified offline cache or another separately authorized route is needed
