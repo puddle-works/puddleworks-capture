@@ -3,9 +3,10 @@
 **Static review only; AG7 is not verified.** The source code is consistent with
 preserving a request's source and number in the hub, but neither the sender nor
 the hub has been exercised together with two independent Captures in this check.
-Matching request IDs are incorrectly labeled as a move between sources, which
-conflicts with the no-handover decision in
-[ADR-0042](../adr/0042-reservoir-copies-two-independent-captures.md).
+Matching request IDs are incorrectly labeled as a move between sources. The
+version of [ADR-0042](../adr/0042-reservoir-copies-two-independent-captures.md)
+in AG7 follow-up commit `2dd5620` describes the earlier plan; a later revision
+records the claim route below.
 
 This report reviews Capture at `f83d695`, before any change for this check. A
 later offline test attempt used the same implementation at report head
@@ -28,9 +29,18 @@ implementation.
 The hub's list groups live rows by request ID alone, picks the newest, and sets
 `movedTo` on rows from other machines. It also excludes a same-ID row from
 `likelyRepeats`. These are source-code observations, not a test result in this
-round. Independent sources can have the same ID without a handover, so the move
-label is not justified by the earlier Y662 (b) decision that each request stays
-in the Capture where it was recorded.
+round. Independent sources can have the same ID, so a matching ID does not
+establish a move.
+
+The earlier Y662 (b) no-handover rule was replaced by Y685 (a). Builders claim
+on Reservoir, and the source Capture picks up each claim on its next send and
+applies or refuses it there. Request copies remain read-only, and a claim does
+not move a request to another Capture. Y686 (a) adds a Reservoir-only `Claimed`
+status while the source has not confirmed the claim. The claim's lease lasts
+while the builder reports it is alive and lapses if those reports stop. Once the
+source applies the claim, the copy shows `Building`; if the source refuses,
+Reservoir shows `Claim refused` and a reason. The claim list and pickup are not
+built or tested.
 
 The existing [hub unit test](../../extensions/models/capture_hub_test.ts)
 explicitly expects `mac-desk #7` to point to `studio #3` when the two rows have
@@ -109,6 +119,6 @@ verified source. No test has run with these fetched files.
 
 The earlier local Swamp setup required sign-in, which remains on hold. A
 complete verified offline cache or another separately authorized route is needed
-before the tests can run. Passing these tests of individual parts and tests that
-use stand-ins alone would not prove the two-source sender-to-hub integration or
-its authentication path.
+before the tests can run. Passing these tests alone, which check individual
+parts or use stand-ins, would not prove the two-source sender-to-hub integration
+or its authentication path.
