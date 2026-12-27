@@ -1,14 +1,22 @@
 # Reservoir claims: design for review
 
-**Proposed design, not built or approved to run.** The owner chose Y685 (a):
-requesters use their local Capture; builders can pull from Reservoir or their
-local Capture. A builder records a claim on Reservoir, and the source sender
-applies it in the source Capture on its next send. The request copies stay
-read-only. Y686 is recorded as answered (a): Reservoir has its own `Claimed`
-status with a lease, followed by `Building` or `Claim refused` with a reason.
-The claim lasts while its builder reports that it is still working and lapses if
-those reports stop. This document proposes how to achieve that, not a new owner
-decision.
+**Owner decisions recorded; protocol not built or approved to run.** The owner
+chose Y685 (a): requesters use their local Capture; builders can pull from
+Reservoir or their local Capture. A builder records a claim on Reservoir, and
+the source sender applies it in the source Capture on its next send. The request
+copies stay read-only. Y686 is recorded as answered (a): Reservoir has its own
+`Claimed` status with a lease, followed by `Building` or `Claim refused` with a
+reason. The claim lasts while its builder reports that it is still working and
+lapses if those reports stop. The owner has also chosen:
+
+- Y712 (a): extend agent-exchange's queue for Reservoir's work queue.
+- Y713 (a): a 60-minute claim lease, with a report every 10 minutes.
+- Y714 (a): each builder and each source sender has its own login.
+- Y715 (a): keep a stale pickup reserved with a durable record, and block
+  reassignment while its outcome is uncertain.
+
+The detailed protocol below remains a proposal for review, not a claim that
+these guarantees already exist.
 
 Nothing here approves live service, Box or Mac changes, credentials, a deploy,
 publication, or a data move. Y488's Box controls and Y643's test-storage
@@ -74,30 +82,31 @@ The claim list must serialize competing claims for the same source request and
 retain enough identity to recognize a retry and reject stale holders. It needs
 separate permissions for a builder to claim and a source sender to pick up and
 acknowledge only its own claims. Read access to request copies alone must not
-grant either capability. Lease duration, renewal, expiry, cancellation,
-recovery, the identity mapping and the exact data contract remain for review.
+grant either capability. Renewal and expiry behavior, cancellation, recovery,
+the identity mapping and the exact data contract remain for review.
 
 The existing `@puddleworks/agent-exchange/queue` has claims and leases, but its
-open-job and holder model is not automatically a source pickup protocol. Its
-use, extension or a different claim list remains undecided; the queue's own
-specification and permissions must be checked before choosing. The current
-request-cache grants only describe sending and reading copies, not claim pickup.
+open-job and holder model is not automatically a source pickup protocol. Y712
+(a) chooses to extend it; its specification and permissions must be checked
+before designing that extension. The current request-cache grants only describe
+sending and reading copies, not claim pickup.
 
-## Four choices for the claim protocol
+## Decisions and proposed protocol
 
-These are options for the owner, not decisions or implemented guarantees. The
-recommendations work together: choosing one does not by itself make the route
-safe. All options keep request copies read-only, wait for the source before a
-builder starts, and leave each source usable locally while Reservoir is offline.
-Claims cannot be made or renewed on an unreachable Reservoir. If a source is
-offline, its pending claims cannot become `Building`; show the delay rather than
-claiming the source accepted them.
+The owner chose (a) for each decision below. The detailed mechanisms and costs
+are still proposals, not implemented guarantees; the other options are retained
+as alternatives considered, not selected. The decisions work together, but do
+not by themselves make the route safe. Request copies remain read-only, the
+builder waits for the source, and each source stays usable locally while
+Reservoir is offline. Claims cannot be made or renewed on an unreachable
+Reservoir. If a source is offline, its pending claims cannot become `Building`;
+show the delay rather than claiming the source accepted them.
 
 ### 1. Which claim list should Reservoir use?
 
-- **(a) Reuse and extend agent-exchange's queue (recommended).** Keep its
-  tool-neutral job and heartbeat concepts, adding a separate, reviewed
-  source-pickup and recovery contract. One open job must represent exactly one
+- **(a) Reuse and extend agent-exchange's queue (Y712).** Keep its tool-neutral
+  job and heartbeat concepts, adding a separate, reviewed source-pickup and
+  recovery contract. One open job must represent exactly one
   `(source, request ID)` while it is eligible, even if different senders retry.
   Hide generic operations that could bypass the new contract; restrict direct
   behavior access. **Cost:** the published queue would need a new contract and
@@ -136,12 +145,12 @@ Captures and Reservoir.
 
 ### 2. How long should a lease last?
 
-- **(a) 60 minutes, report every 10 minutes (recommended).** Use Reservoir's
-  clock to decide expiry. A report of `alive` or `blocked` renews the lease;
-  blocked still needs a person to answer. The builder stops starting new work
-  when it cannot confirm renewal and waits for a safe recovery. **Cost:** a
-  stopped builder may take up to an hour to show as stale, plus any recovery
-  delay; each active builder needs reliable periodic reporting.
+- **(a) 60 minutes, report every 10 minutes (Y713).** Use Reservoir's clock to
+  decide expiry. A report of `alive` or `blocked` renews the lease; blocked
+  still needs a person to answer. The builder stops starting new work when it
+  cannot confirm renewal and waits for a safe recovery. **Cost:** a stopped
+  builder may take up to an hour to show as stale, plus any recovery delay; each
+  active builder needs reliable periodic reporting.
 - **(b) 15 minutes, report every 3 minutes.** This matches the queue's default
   duration. **Cost:** faster detection, but more reports and false expiry during
   interruptions or a slow source pickup.
@@ -149,37 +158,37 @@ Captures and Reservoir.
   **Cost:** a stopped builder occupies the claim much longer and status is less
   timely.
 
-These are proposed operating values, not owner-approved settings. A claim may
-expire while its source is offline or while pickup is in flight. Expiry ends the
-builder's lease, but it is not proof that source application or external work
-has stopped. The recovery choice below controls when another claim is safe; none
-of these durations alone grants immediate reassignment.
+The chosen lease and reporting interval do not by themselves make reassignment
+safe. A claim may expire while its source is offline or while pickup is in
+flight. Expiry ends the builder's lease, but it is not proof that source
+application or external work has stopped. The recovery decision below controls
+when another claim is safe.
 
-For all three durations, if Reservoir is unreachable longer than the lease,
-every affected claim lapses even if its builder is still working. Any request
-already Building through that claim needs explicit recovery; a long outage can
-therefore create many recovery tasks. As a proposed conservative rule, a builder
-that cannot confirm renewal pauses its current claimed work as well as starting
-no new work, including further external changes, until the lease is confirmed or
-recovery authorizes it to resume. An operation already in flight may still
-finish: pausing is an instruction to the builder, not a guarantee that an
-external system cancelled it. A local Capture can still be used independently;
-the builder whose claim lapsed must not bypass it by starting the same request
-locally. This does not add a Reservoir check to another builder's local route.
+If Reservoir is unreachable longer than the lease, every affected claim lapses
+even if its builder is still working. Any request already Building through that
+claim needs explicit recovery; a long outage can therefore create many recovery
+tasks. As a proposed conservative rule, a builder that cannot confirm renewal
+pauses its current claimed work as well as starting no new work, including
+further external changes, until the lease is confirmed or recovery authorizes it
+to resume. An operation already in flight may still finish: pausing is an
+instruction to the builder, not a guarantee that an external system cancelled
+it. A local Capture can still be used independently; the builder whose claim
+lapsed must not bypass it by starting the same request locally. This does not
+add a Reservoir check to another builder's local route.
 
 ### 3. Whose claim is it, and who can apply it?
 
-- **(a) Authenticate each builder and each source sender separately
-  (recommended).** Reservoir records the authenticated builder principal, a
-  distinct claim ID and a source-qualified request ID. The source maintains an
-  explicit, reviewed mapping from that principal to a person in its own Capture;
-  on pickup it checks the mapping, current request role, agreed version and
-  permission to start Building. A source-specific sender can pick up and
-  acknowledge only its own source's claims. A dedicated source operation records
-  both the authenticated claimant and sender, and applies the checked action
-  using the verified claimant rather than a sender-supplied `as`. It must obtain
-  or verify the claim and principal from the authenticated Reservoir; Reservoir
-  must authenticate and scope the source's acknowledgement. Only the builder may
+- **(a) Authenticate each builder and each source sender separately (Y714).**
+  Reservoir records the authenticated builder principal, a distinct claim ID and
+  a source-qualified request ID. The source maintains an explicit, reviewed
+  mapping from that principal to a person in its own Capture; on pickup it
+  checks the mapping, current request role, agreed version and permission to
+  start Building. A source-specific sender can pick up and acknowledge only its
+  own source's claims. A dedicated source operation records both the
+  authenticated claimant and sender, and applies the checked action using the
+  verified claimant rather than a sender-supplied `as`. It must obtain or verify
+  the claim and principal from the authenticated Reservoir; Reservoir must
+  authenticate and scope the source's acknowledgement. Only the builder may
   renew its claim; read access alone grants no mutation. **Cost:** identities,
   mappings, narrowly scoped grants and revocation need setup and review on each
   source; a missing or revoked mapping refuses the claim with a reason.
@@ -210,9 +219,9 @@ checked at application, not inferred from an old cache row.
 
 ### 4. What happens when expiry races with pickup?
 
-- **(a) Reserve pickup and reconcile uncertainty (recommended).** Under one
-  Reservoir claim authority, atomically reserve a live claim for pickup before
-  sending it to the source. The reservation survives lease expiry and prevents a
+- **(a) Reserve pickup and reconcile uncertainty (Y715).** Under one Reservoir
+  claim authority, atomically reserve a live claim for pickup before sending it
+  to the source. The reservation survives lease expiry and prevents a
   replacement while the source outcome is unknown. At the source, a single
   serialized operation checks the source, claim ID, mapped permission, agreed
   version and current request state, and durably records the claim ID together

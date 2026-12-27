@@ -56,13 +56,17 @@ owner's portfolio registry. Their dates are when each change was merged.
 | [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                                   |
 | [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)       | Amp reaches the hub on the capture Box, and Building is the stop-gap lock   | Accepted (2026-12-24), partly built; see note below                     |
 | [ADR-0041](0041-reservoir-is-a-second-box-app.md)                | Reservoir is a second Box app, keeping one hub                              | Accepted (2026-12-26), not built; partly superseded by ADR-0042 (Y487)  |
-| [ADR-0042](0042-reservoir-copies-two-independent-captures.md)    | Reservoir copies two independent Captures                                   | Accepted (2026-12-27), not deployed; partly superseded by Y685 and Y686 |
+| [ADR-0042](0042-reservoir-copies-two-independent-captures.md)    | Reservoir copies two independent Captures                                   | Accepted (2026-12-27), not deployed; see claims Y685–Y686 and Y712–Y715 |
 
-ADR-0042 supersedes ADR-0038's queue and writable hub, and ADR-0040's Desk move
-(AMPROUTE (a) / Y194), heartbeat route (AMPBEAT (a)), and shared queue. The
-remaining parts of each still stand. Y685 (a) and Y686 (a) later replaced the
-proposed local-only Building interpretation with a leased claim on Reservoir
-that the source applies on its next send. That claim list is not built.
+ADR-0042 initially superseded ADR-0038's queue and writable hub, and ADR-0040's
+Desk move (AMPROUTE (a) / Y194), heartbeat route (AMPBEAT (a)), and shared
+queue. The remaining parts of each still stand. Y685 (a) and Y686 (a) replaced
+the proposed local-only Building interpretation with a leased claim on Reservoir
+that the source applies on its next send. Y712–Y715 (a) chose to extend
+agent-exchange's queue, set a 60-minute lease with a report every 10 minutes,
+give each builder and sender its own login, and keep a stale pickup reserved
+with a durable record while reassignment is blocked. That claim list is not
+built.
 
 ## Not recorded here, because the owner hasn't decided
 

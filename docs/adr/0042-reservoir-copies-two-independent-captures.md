@@ -2,21 +2,28 @@
 
 ## Status
 
-**Partly superseded by Y685 (a) and Y686 (a), 27 Dec 2026.** The owner replaced
-Y662 (b)'s no-handover rule: requesters use their local Capture; builders can
-pull from Reservoir or their local Capture. Builders claim on Reservoir, and the
-source sender applies the claim to its Capture on its next send. The request
-copies stay read-only. Y686 is recorded as answered (a): Reservoir shows its own
-`Claimed` status with a lease, followed by `Building` or `Claim refused` with a
-reason. The claim lasts while its builder reports that it is still working and
-lapses if those reports stop. The claim list and pickup are not built or tested.
+**Partly superseded by Y685 (a), Y686 (a) and Y712–Y715 (a), 27 Dec 2026.** The
+owner replaced Y662 (b)'s no-handover rule: requesters use their local Capture;
+builders can pull from Reservoir or their local Capture. Builders claim on
+Reservoir, and the source sender applies the claim to its Capture on its next
+send. The request copies stay read-only. Y686 is recorded as answered (a):
+Reservoir shows its own `Claimed` status with a lease, followed by `Building` or
+`Claim refused` with a reason. The claim lasts while its builder reports that it
+is still working and lapses if those reports stop.
 
-The local-only Building and no-handover statements below describe the earlier
-plan, not the new claim route. The queue technology, access and recovery still
-need design and review. This note approves no implementation, Box action, login,
-deployment, publication or live-data change. Y488's Box controls and Y643's
-test-storage safeguards remain in force. The
-[claim-list design](../hub/claim-list-design.md) is a proposal for review.
+The owner chose to extend agent-exchange's queue (Y712), with a 60-minute lease
+and a report every 10 minutes (Y713). Each builder and source sender gets its
+own login (Y714). A stale pickup stays reserved with a durable record, and
+reassignment is blocked while its outcome is uncertain (Y715). The claim list
+and pickup are not built or tested.
+
+The local-only Building, no-handover, retired-queue and send-only sender
+statements below describe the earlier plan, not the new claim route. Detailed
+queue changes, access and recovery still need design and review. This note
+approves no implementation, Box action, login, deployment, publication or
+live-data change. Y488's Box controls and Y643's test-storage safeguards remain
+in force. The [claim-list design](../hub/claim-list-design.md) records these
+decisions and proposes a protocol for review.
 
 Accepted (2026-12-27), not deployed. The owner said, "Reservoir can be read only
 and eventually consistent." He chose Y662 (b): no handover between the two
@@ -52,14 +59,14 @@ working when the other source or the hub is unavailable.
 
 The request-cache type and sender have been built and tested in an orb. The
 two-source setup in this decision is not yet verified end to end or deployed.
-agent-exchange `2026.12.23.1` stays published, is marked unused and is not
-unpublished.
+The earlier plan marked agent-exchange `2026.12.23.1` unused, but did not
+unpublish it; Y712 now chooses to extend the queue.
 
 ## Decision
 
 The following records the earlier Y662 (b) plan. The status note above
-supersedes its no-handover, local-only Building and send-only sender claims; the
-Box safeguards below remain.
+supersedes its no-handover, local-only Building, retired-queue and send-only
+sender claims; the Box safeguards below remain.
 
 ### Each Capture owns its requests
 
