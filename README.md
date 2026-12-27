@@ -1541,11 +1541,12 @@ twice, and duplicate flags are only hints.
 
 The owner chose to extend agent-exchange's queue for claims. A claim lasts 60
 minutes, with a report every 10; each builder and source sender gets its own
-login. A stale pickup stays reserved with a durable record, and cannot be
-reassigned while its outcome is uncertain. The detailed protocol still needs
-design and review. The two-source design, including the existing hub's handling
-of matching ids, still needs an orb test. Deploying, running Box tests, creating
-logins and changing the Desk each require the owner's separate approval. See
+login. The owner chose that a stale pickup will stay reserved with a durable
+record and cannot be reassigned while its outcome is uncertain. The protocol
+needs design and review. The two-source design, including the existing hub's
+handling of matching ids, still needs an orb test. Deploying, running Box tests,
+creating logins and changing the Desk each require the owner's separate
+approval. See
 [ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md) and the
 [Reservoir plans](docs/hub/README.md), including the proposed claim-list design.
 

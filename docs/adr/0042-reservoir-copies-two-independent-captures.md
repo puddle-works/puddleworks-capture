@@ -2,35 +2,36 @@
 
 ## Status
 
-**Partly superseded by Y685 (a), Y686 (a) and Y712–Y715 (a), 27 Dec 2026.** The
-owner replaced Y662 (b)'s no-handover rule: requesters use their local Capture;
-builders can pull from Reservoir or their local Capture. Builders claim on
-Reservoir, and the source sender applies the claim to its Capture on its next
-send. The request copies stay read-only. Y686 is recorded as answered (a):
-Reservoir shows its own `Claimed` status with a lease, followed by `Building` or
-`Claim refused` with a reason. The claim lasts while its builder reports that it
-is still working and lapses if those reports stop.
+**Partly superseded by Y685 (a), Y686 (a), Y712 (a) and Y714 (a), 27 Dec 2026.**
+Y713 and Y715 add detail. The owner replaced Y662 (b)'s no-handover rule:
+requesters use their local Capture; builders can pull from Reservoir or their
+local Capture. Builders claim on Reservoir, and the source sender applies the
+claim to its Capture on its next send. The request copies stay read-only. Y686
+is recorded as answered (a): Reservoir shows its own `Claimed` status with a
+lease, followed by `Building` or `Claim refused` with a reason. The claim lasts
+while its builder reports that it is still working and lapses if those reports
+stop.
 
 The owner chose to extend agent-exchange's queue (Y712), with a 60-minute lease
 and a report every 10 minutes (Y713). Each builder and source sender gets its
-own login (Y714). A stale pickup stays reserved with a durable record, and
-reassignment is blocked while its outcome is uncertain (Y715). The claim list
-and pickup are not built or tested.
+own login (Y714). The owner chose that a stale pickup will stay reserved with a
+durable record, with reassignment blocked while its outcome is uncertain (Y715).
+The claim list and pickup are not built or tested.
 
-The local-only Building, no-handover, retired-queue and send-only sender
-statements below describe the earlier plan, not the new claim route. Detailed
-queue changes, access and recovery still need design and review. This note
-approves no implementation, Box action, login, deployment, publication or
-live-data change. Y488's Box controls and Y643's test-storage safeguards remain
-in force. The [claim-list design](../hub/claim-list-design.md) records these
-decisions and proposes a protocol for review.
+The local-only Building, no-handover, retired-queue, no builder hub-write login
+and send-only sender statements below describe the earlier plan, not the new
+claim route. Detailed queue changes, access and recovery still need design and
+review. This note approves no implementation, Box action, login, deployment,
+publication or live-data change. Y488's Box controls and Y643's test-storage
+safeguards remain in force. The [claim-list design](../hub/claim-list-design.md)
+records these decisions and proposes a protocol for review.
 
 Accepted (2026-12-27), not deployed. The owner said, "Reservoir can be read only
 and eventually consistent." He chose Y662 (b): no handover between the two
 Captures. He chose Y663 (a): Reservoir is a second app on the existing `capture`
 Box, beside Amp's Capture. The portfolio manager relayed both answers.
 
-This decision supersedes the queue and writable-hub parts of
+This decision initially superseded the queue and writable-hub parts of
 [ADR-0038](0038-reservoir-hub-cache-and-queue.md), and the Desk move (AMPROUTE
 (a) / Y194), heartbeat route (AMPBEAT (a)), and shared queue in
 [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md). It also supersedes
@@ -38,7 +39,8 @@ ADR-0041's Y487 rule that an existing Capture moves into Reservoir's serve and
 that two serves never each hold part of the hub. Y488's controls and Y643's
 test-storage safeguards remain in force. The planned Herdr hub-write login in
 Y631 is superseded; its commit `71cb2aa` stays on its `puck/` branch, superseded
-and not reverted.
+and not reverted. Y714 (a) now gives each builder a separate Reservoir login for
+claims, distinct from each source sender's login.
 
 The earlier proposed local-only interpretation of AXSYNC-3 is superseded by Y685
 (a) and Y686 (a) as described above. ADR-0034's source-qualified request numbers
@@ -65,8 +67,8 @@ unpublish it; Y712 now chooses to extend the queue.
 ## Decision
 
 The following records the earlier Y662 (b) plan. The status note above
-supersedes its no-handover, local-only Building, retired-queue and send-only
-sender claims; the Box safeguards below remain.
+supersedes its no-handover, local-only Building, retired-queue, no builder
+hub-write login and send-only sender claims; the Box safeguards below remain.
 
 ### Each Capture owns its requests
 

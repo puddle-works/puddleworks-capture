@@ -2,13 +2,13 @@
 
 ## Status
 
-**The queue and writable-hub decisions were superseded by
+**The queue and writable-hub decisions were initially superseded by
 [ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec 2026.**
 The existing request-cache type copies requests and does not run the
 agent-exchange queue. Y685 (a) and Y686 (a) replace the proposed local-only
 Building interpretation with a leased claim on Reservoir that the source applies
-on its next send. The claim list is not built; whether it reuses the existing
-queue is not decided here. This record preserves the earlier plan.
+on its next send. The claim list is not built; Y712 (a) later chose to extend
+the agent-exchange queue for claims. This record preserves the earlier plan.
 
 Accepted (2026-12-23), partly built. The owner answered three questions on 23
 Dec 2026, in his Puck thread (T-01a2a24b-f0a9-7684-808b-7cd991c77ed8), one at a

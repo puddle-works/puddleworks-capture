@@ -9,7 +9,7 @@ copies stay read-only. Y686 is recorded as answered (a): Reservoir has its own
 reason. The claim lasts while its builder reports that it is still working and
 lapses if those reports stop. The owner has also chosen:
 
-- Y712 (a): extend agent-exchange's queue for Reservoir's work queue.
+- Y712 (a): extend agent-exchange's queue for Reservoir's claim list.
 - Y713 (a): a 60-minute claim lease, with a report every 10 minutes.
 - Y714 (a): each builder and each source sender has its own login.
 - Y715 (a): keep a stale pickup reserved with a durable record, and block
