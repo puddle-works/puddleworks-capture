@@ -58,8 +58,8 @@ unpublished.
 ## Decision
 
 The following records the earlier Y662 (b) plan. The status note above
-supersedes its no-handover and local-only Building claims; the Box safeguards
-below remain.
+supersedes its no-handover, local-only Building and send-only sender claims; the
+Box safeguards below remain.
 
 ### Each Capture owns its requests
 
