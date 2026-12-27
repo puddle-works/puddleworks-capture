@@ -109,14 +109,17 @@ not an atomic lock. See
    using its reviewed Box configuration. If the target differs from any
    approval, stop and ask rather than proceeding.
 3. Check the deployed commit, readiness and persistent data. Complete a human
-   device sign-in if required. With separately approved test identities and
-   synthetic data, check authorized and denied remote calls, the cache and
-   queue, and the 60-minute heartbeat. These checks leave made-up records on the
-   hub that Capture and the queue can't delete. A cutover that imports into the
-   hub needs it empty, and how it gets there is an open question for the owner
-   in `docs/hub/first-app-cutover-plan.md`. Verify that the running hub loaded
-   the approved policy, not just that the policy file was prepared. If the
-   installed policy or its loaded identity cannot be verified, stop and
+   device sign-in if required. Before any check that writes, record the
+   manager's relay of the owner's answer to the open question in
+   `docs/hub/first-app-cutover-plan.md`, on how the hub becomes empty before an
+   import. The writing checks leave made-up records on the hub that Capture and
+   the queue can't delete, so running them first would rule out option (b) by
+   default. If the answer is (b), run here only the checks that write nothing,
+   such as sign-in, refusals and lists. Otherwise, with separately approved test
+   identities and synthetic data, check authorized and denied remote calls, the
+   cache and queue, and the 60-minute heartbeat. Verify that the running hub
+   loaded the approved policy, not just that the policy file was prepared. If
+   the installed policy or its loaded identity cannot be verified, stop and
    immediately carry out the approved containment step, as for a failure. Do not
    claim live Desk cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an

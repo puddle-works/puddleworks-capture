@@ -92,7 +92,14 @@ is not a proven recovery until its restore has been tested.
    authorized and denied synthetic checks in the deployment runbook. Record
    their evidence, including the installed policy identity and proof the hub
    loaded it, and verify that the running hub is the exact approved, tested
-   release and target. A proposed deployment is not sufficient.
+   release and target. A proposed deployment is not sufficient. Checks that
+   write leave made-up records on the hub that would take request numbers the
+   import needs, so the owner's answer to the open question in
+   `docs/hub/first-app-cutover-plan.md`, on how the hub becomes empty before an
+   import, comes before them; under its option (b), only checks that write
+   nothing run on the hub. Its option (a), recreating the hub's data empty, is
+   possible only before any live import; item 5's warning against emptying the
+   destination applies after one.
 
 ## Only after the owner approves the live cutover
 
