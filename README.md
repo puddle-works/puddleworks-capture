@@ -1540,15 +1540,6 @@ smallest Box size. See
 [ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
 decisions and what has been tested.
 
-The hub is to run as its own app on that Box, beside the app already there, and
-stay the one hub: if that app already holds Capture records or a queue, they
-move into the hub under a reviewed cutover. The owner accepted that a thread on
-the Box could still reach the other app's files, provided that app is backed up
-and its restore proven first. See
-[ADR-0041](docs/adr/0041-reservoir-is-a-second-box-app.md) and the
-[second-app data design](docs/hub/second-app-data-design.md), which describes
-how the hub keeps its own data. None of this is built, deployed or moved yet.
-
 The main Capture Desk is planned to move into the same swamp serve on that Box,
 so Amp threads in orbs can reach it at one `wss://` address, signed in as
 `user:amp`. That login can claim work, start building and record results, but
@@ -1559,6 +1550,8 @@ live, a request marked Building is the lock:** a tool that finds a request
 Building leaves it alone. See
 [ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
 deployed or moved yet.
+
+The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
 
 #### Run a hub and send to it
 

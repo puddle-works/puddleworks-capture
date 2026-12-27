@@ -3,8 +3,9 @@
 **Design for review, not a deployment or a data-move plan.** The owner chose
 this route ([ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md)), but
 nothing is built, deployed or moved. Running Reservoir as a second app on the
-existing Box needs its own persistent data directory. The existing Box
-deployment and where its data actually lives have not been inspected.
+existing Box needs its own persistent data directory. Nobody has checked whether
+an app is already deployed on the Box, what it holds or where its data lives.
+"The first app" below means that app, if there is one.
 
 ## In short
 

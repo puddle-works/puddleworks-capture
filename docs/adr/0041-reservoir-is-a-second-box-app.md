@@ -13,8 +13,9 @@ registry decision Y543 (a):
   first app's Capture records is accepted, with the controls below.
 
 This ADR builds on [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)
-and does not change its decisions. It deploys nothing, starts or pays for no
-Box, creates no credential and moves no data. Each of those still waits for the
+and does not change its decisions. Its Context says how it reads ADR-0040's
+"already running and empty". It deploys nothing, starts or pays for no Box,
+creates no credential and moves no data. Each of those still waits for the
 owner's own yes, asked as its own question.
 
 ## Context
@@ -22,14 +23,22 @@ owner's own yes, asked as its own question.
 ADR-0040 puts one swamp serve on the owner's `capture` Box, holding Capture, the
 request cache and the work queue. The
 [second-app data design](../hub/second-app-data-design.md) proposes running
-Reservoir as its own app on that Box, with its own data folder, beside the app
-already there. Nobody has inspected the existing app or its data.
+Reservoir as its own app on that Box, with its own data folder, beside any app
+already there.
 
-That route left two questions. First, if the existing app already holds a
-Capture record or a queue, two serves would each hold part of what ADR-0040 puts
-in one, and a claim and Building could then disagree about which Capture they
-mean. Second, Amp's Box documentation says each app runs as its own Linux user,
-but that this is not a security boundary: a thread on the Box runs with sudo and
+ADR-0040 describes the Box as "already running and empty" (line 47), as it was
+understood on 24 Dec. Nobody has checked the Box since, and nobody has inspected
+whether an app is deployed on it or what that app holds. This ADR doesn't
+replace ADR-0040's description with a new observation. It plans for both cases.
+Here the "first app" means whatever app, if any, is already deployed on the Box.
+If the Box is still empty, Reservoir is its only app: there is nothing to move,
+and the first app's backup in the controls below isn't needed.
+
+That route left two questions. First, if an existing app already holds a Capture
+record or a queue, two serves would each hold part of what ADR-0040 puts in one,
+and a claim and Building could then disagree about which Capture they mean.
+Second, Amp's Box documentation says each app runs as its own Linux user, but
+that this is not a security boundary: a thread on the Box runs with sudo and
 could read or delete any app's files.
 
 The other choices were to keep two serves and amend ADR-0040, to give Reservoir
