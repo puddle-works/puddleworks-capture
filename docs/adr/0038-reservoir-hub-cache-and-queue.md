@@ -3,9 +3,12 @@
 ## Status
 
 **The queue and writable-hub decisions were superseded by
-[ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec
-2026.** Reservoir copies requests from two independent Captures and does not
-run the agent-exchange queue. This record preserves the earlier decision.
+[ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec 2026.**
+Reservoir copies requests from two independent Captures and does not run the
+agent-exchange queue. The proposed interpretation of AXSYNC-3 is that Building
+is now a signal local to each Capture (Y662 (b)); whether its cross-tool lock is
+superseded awaits the owner's decision Y670. This record preserves the earlier
+decision.
 
 Accepted (2026-12-23), partly built. The owner answered three questions on 23
 Dec 2026, in his Puck thread (T-01a2a24b-f0a9-7684-808b-7cd991c77ed8), one at a
