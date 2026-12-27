@@ -39,6 +39,7 @@ there, the hub deploys only after that app is backed up and its restore proven,
 and any Capture records or queue it holds move into the hub under their own
 reviewed cutover.
 
-After full Box tests, the owner chose to retain their data in a dated folder and
-set up fresh active storage before real records enter (Y643 (a)); the Box run,
-archive move, fresh setup and deploy each need separate approval.
+After full Box tests, the owner chose to retain the Box test data in a dated
+folder and set up fresh active storage before real records enter (Y643 (a)); the
+Box run, disposable Box rehearsal, ownership change, archive move, fresh setup,
+deploy and any credential each need separate approval.
