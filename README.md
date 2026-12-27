@@ -605,6 +605,17 @@ request, such as one a router test or acceptance test tried, is refused unless
 it is the same build again, perhaps built later. So a revised spec's build can't
 borrow the label the version before was tested under.
 
+A build result recorded without `examples`, the builder's report of each agreed
+phrase, can be recorded again under its own label with them added. Everything
+else must be exactly as recorded, `builtAt` included, and each example already
+reported must stay as it was: the new result may only add phrases it didn't
+report. Capture keeps both records, the request's history says "Examples added
+to the build of" its label, and release is worked out again on the router tests
+already stored for that label, so no new test is needed. Any other change under
+a used label is still refused.
+[ADR-0041](docs/adr/0041-a-build-can-gain-examples-under-its-label.md) says why
+this keeps the rule above.
+
 An https URL gets 30 seconds to answer in full, and at most 1 MB. Capture
 follows up to 5 redirects itself and refuses one that leaves https before asking
 anything of it. An answer that isn't JSON is refused without quoting it. The

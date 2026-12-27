@@ -974,3 +974,155 @@ describe("released only once the recipe matches and the owner's router test answ
     expect(problems(old as Request)).toHaveLength(1);
   });
 });
+
+describe("a recorded build gains examples under its own label (#166)", () => {
+  const A = "what should I order this week";
+  const B = "what should I order next week";
+  const T4 = "2026-10-23T14:00:00.000Z";
+  const refused = "was already used on this request for something else";
+  /** releasingResult for twoExamples, recorded without examples. */
+  const bare = (() => {
+    const { examples: _, ...rest } = releasingResult();
+    return rest as BuildResult;
+  })();
+  const withExamples = (examples: { phrase: string; passed: boolean }[]) =>
+    ({ ...bare, examples }) as BuildResult;
+  const both = [{ phrase: A, passed: true }, { phrase: B, passed: true }];
+  /** Built without examples, then router-tested: everything but the report. */
+  const tested = () =>
+    routerTested(recordBuildResult(agreedWith(), builder, bare, T3));
+
+  it("records the same build plus examples and releases on the stored test", () => {
+    const before = tested();
+    expect(before.status).toBe("building");
+    expect(releaseProblems(before, currentBuild(before)!)).toEqual([
+      `The example "${A}" wasn't reported.`,
+      `The example "${B}" wasn't reported.`,
+    ]);
+    const r = recordBuildResult(before, builder, withExamples(both), T4);
+    expect(r.status).toBe("released");
+    expect(r.routerTests).toEqual(before.routerTests);
+    expect(r.buildResults).toHaveLength(2);
+    expect(r.buildResults[0]).toEqual(before.buildResults[0]);
+    expect(r.buildResults[1]).toEqual({
+      specVersion: 1,
+      recordedBy: builder.userId,
+      recordedAt: T4,
+      result: withExamples(both),
+      addsExamples: true,
+    });
+    expect(currentBuild(r)).toBe(r.buildResults[1]);
+    // Recording it again changes nothing.
+    expect(recordBuildResult(r, builder, withExamples(both), T4)).toBe(r);
+  });
+
+  it("lets the outcome owner add them as well as a builder", () => {
+    const r = recordBuildResult(tested(), owner, withExamples(both), T4);
+    expect(r.status).toBe("released");
+  });
+
+  it("refuses anyone else", () => {
+    expect(() => recordBuildResult(tested(), reviewer, withExamples(both), T4))
+      .toThrowError(expect.objectContaining({ code: "not_allowed" }));
+  });
+
+  it("adds phrases to examples already reported", () => {
+    let r = recordBuildResult(
+      agreedWith(),
+      builder,
+      withExamples([both[0]]),
+      T3,
+    );
+    r = routerTested(r);
+    expect(r.status).toBe("building");
+    r = recordBuildResult(r, builder, withExamples([both[1], both[0]]), T4);
+    expect(r.status).toBe("released");
+    expect(r.buildResults.at(-1)!.addsExamples).toBe(true);
+  });
+
+  it("refuses any other change under the label, even only builtAt", () => {
+    const before = tested();
+    const changed: [string, BuildResult][] = [
+      ["builtAt", {
+        ...withExamples(both),
+        builtAt: "2026-10-23T12:00:01.000Z",
+      }],
+      ["pullRequest", {
+        ...withExamples(both),
+        pullRequest: "https://github.com/example/stock-counts/pull/2",
+      } as BuildResult],
+      ["visibility", {
+        ...withExamples(both),
+        published: { version: "2026.10.23.1", visibility: "private" },
+      } as BuildResult],
+    ];
+    for (const [, result] of changed) {
+      expect(() => recordBuildResult(before, builder, result, T4))
+        .toThrowError(expect.objectContaining({
+          code: "invalid_input",
+          message: expect.stringContaining(refused),
+        }));
+    }
+  });
+
+  it("refuses changing or removing an example already stored", () => {
+    const stored = routerTested(
+      recordBuildResult(agreedWith(), builder, withExamples([both[0]]), T3),
+    );
+    const rows: [string, { phrase: string; passed: boolean }[]][] = [
+      ["changed", [{ phrase: A, passed: false }, both[1]]],
+      ["removed", [both[1]]],
+      ["emptied", []],
+      ["an old phrase twice", [both[0], { phrase: A, passed: true }, both[1]]],
+      ["added twice", [both[0], both[1], { phrase: B, passed: false }]],
+    ];
+    for (const [, examples] of rows) {
+      expect(
+        () => recordBuildResult(stored, builder, withExamples(examples), T4),
+      ).toThrowError(expect.objectContaining({
+        code: "invalid_input",
+        message: expect.stringContaining(refused),
+      }));
+    }
+  });
+
+  it("refuses the same examples in another order, as nothing is added", () => {
+    const stored = routerTested(
+      recordBuildResult(agreedWith(), builder, withExamples(both), T3),
+    );
+    expect(() =>
+      recordBuildResult(stored, builder, withExamples([both[1], both[0]]), T4)
+    ).toThrowError(expect.objectContaining({
+      code: "invalid_input",
+      message: expect.stringContaining(refused),
+    }));
+  });
+
+  it("compares with the last rebuild recorded under the label", () => {
+    const rebuilt = { ...bare, builtAt: "2026-10-23T12:30:00.000Z" };
+    const r = recordBuildResult(tested(), builder, rebuilt, T4);
+    expect(r.buildResults).toHaveLength(2);
+    const added = recordBuildResult(r, builder, {
+      ...rebuilt,
+      examples: both,
+    } as BuildResult, T4);
+    expect(added.status).toBe("released");
+    expect(added.buildResults.at(-1)!.addsExamples).toBe(true);
+    expect(() => recordBuildResult(r, builder, withExamples(both), T4))
+      .toThrowError(expect.objectContaining({ code: "invalid_input" }));
+  });
+
+  it("leaves a newer build current when an older one gains examples", () => {
+    const r = recordBuildResult(tested(), builder, {
+      ...bare,
+      published: { version: "2026.10.23.2", visibility: "public" },
+      builtAt: "2026-10-23T12:30:00.000Z",
+    } as BuildResult, T4);
+    const added = recordBuildResult(r, builder, withExamples(both), T4);
+    expect(added.buildResults.at(-1)!.addsExamples).toBe(true);
+    expect(currentBuild(added)!.result.published!.version).toBe(
+      "2026.10.23.2",
+    );
+    expect(added.status).toBe("building");
+  });
+});

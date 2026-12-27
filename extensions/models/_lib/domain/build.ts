@@ -376,10 +376,14 @@ export function recordBuildResult(
   ) {
     return request;
   }
+  // A build recorded without its report of each phrase may gain one later,
+  // under its own label: it is the same build, so a test of that label
+  // still tested it (#166).
+  const addsExamples = addsExamplesTo(request, version, result);
   // A spec is released on a test of a version label: the owner's acceptance
   // test for an app, as for a delivery, or the router test for a recipe. So
   // a build can't reuse a label used or tested for something else (#145).
-  if (result.published) {
+  if (result.published && !addsExamples) {
     const mine = withoutBuiltAt(result);
     refuseUsedLabel(
       request,
@@ -395,9 +399,38 @@ export function recordBuildResult(
       recordedBy: actor.userId,
       recordedAt: at,
       result,
+      ...(addsExamples && { addsExamples: true as const }),
     }],
   };
   return settle(request, recorded, actor, at);
+}
+
+/**
+ * Whether `result` is the last build recorded under its label with examples
+ * added and nothing else changed, `builtAt` included: each example already
+ * reported is kept as it was, and each new one is a phrase not reported
+ * before, given once (#166).
+ */
+function addsExamplesTo(
+  request: Request,
+  version: number,
+  result: BuildResult,
+): boolean {
+  const label = result.published?.version;
+  if (label === undefined) return false;
+  const last = request.buildResults.findLast((b) =>
+    b.specVersion === version && b.result.published?.version === label
+  )?.result;
+  if (!last || last.apiVersion === DELIVERY) return false;
+  const { examples: before = [], ...rest } = last;
+  const { examples: after = [], ...mine } = result;
+  if (canonicalJson(rest) !== canonicalJson(mine)) return false;
+  const had = new Set(before.map((e) => e.phrase));
+  const kept = after.filter((e) => had.has(e.phrase));
+  const added = after.filter((e) => !had.has(e.phrase)).map((e) => e.phrase);
+  const sorted = (list: unknown[]) => list.map(canonicalJson).sort().join();
+  return added.length > 0 && new Set(added).size === added.length &&
+    sorted(kept) === sorted(before);
 }
 
 /**

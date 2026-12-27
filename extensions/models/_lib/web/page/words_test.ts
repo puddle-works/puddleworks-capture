@@ -436,3 +436,44 @@ describe("specChanges", () => {
     ]);
   });
 });
+
+describe("historyEntries for a build that gained examples (#166)", () => {
+  it("says examples were added to that build, before the release they made", () => {
+    const { examples, ...bare } = releasingResult();
+    let request = recordBuildResult(
+      agreedRequest(),
+      builder,
+      bare,
+      "2026-10-23T13:00:00.000Z",
+    );
+    request = routerTested(request);
+    request = recordBuildResult(
+      request,
+      owner,
+      { ...bare, examples },
+      "2026-10-23T14:00:00.000Z",
+    );
+    const entries = historyEntries(toWebRequest({
+      request,
+      version: 2,
+      idempotencyKeys: [],
+      before: null,
+      legacy: null,
+      number: 1,
+    }));
+    expect(entries.slice(-2)).toEqual([
+      {
+        label: "Examples added to the build of 2026.10.23.1",
+        by: "Olive Owner",
+        at: "2026-10-23T14:00:00.000Z",
+        note: null,
+      },
+      {
+        label: "Released @example/stock-counts 2026.10.23.1",
+        by: "Olive Owner",
+        at: "2026-10-23T14:00:00.000Z",
+        note: null,
+      },
+    ]);
+  });
+});

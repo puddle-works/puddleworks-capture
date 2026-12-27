@@ -2145,7 +2145,7 @@ export const model = {
 
     record_build_result: {
       description:
-        "Record a build-result/v1 or /v2 against the request its source.url names. The first moves an agreed request to building, unless start_building already did. It is released once the latest build is a published v2 whose recipe has every agreed phrase as written and the agreed answer when there is nothing to show, every example passed, and the outcome owner has sent each phrase through puddlerouter with the published version (record_router_test). The same result twice changes nothing.",
+        "Record a build-result/v1 or /v2 against the request its source.url names. The first moves an agreed request to building, unless start_building already did. It is released once the latest build is a published v2 whose recipe has every agreed phrase as written and the agreed answer when there is nothing to show, every example passed, and the outcome owner has sent each phrase through puddlerouter with the published version (record_router_test). The same result twice changes nothing. A result already recorded under its published version may be recorded again with examples added and nothing else changed, builtAt included.",
       arguments: z.object({
         as,
         result: z.union([

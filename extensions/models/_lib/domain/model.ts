@@ -257,6 +257,11 @@ export interface BuildResultRecord {
   recordedAt: string;
   /** A build result from a factory, or a delivery a builder recorded by hand. */
   result: BuildResult | Delivery;
+  /**
+   * Set when this only added examples to the build recorded before it under
+   * the same label (#166). Absent on every other record.
+   */
+  addsExamples?: true;
 }
 
 /** What came back when a phrase was sent through puddlerouter. */

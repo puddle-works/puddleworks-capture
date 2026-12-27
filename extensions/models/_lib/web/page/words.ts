@@ -352,8 +352,20 @@ export function historyEntries(request: WebRequest): HistoryEntry[] {
       at: e.exportedAt,
       note: null,
     }));
+  // A build that gained examples under its own label changed no status, so
+  // it has no transition; it comes before a release it made (#166).
+  const examplesAdded = request.buildResults
+    .filter((b) => b.addsExamples && b.result.published)
+    .map((b) => ({
+      label: `Examples added to the build of ${b.result.published!.version}`,
+      by: b.recordedByName,
+      at: b.recordedAt,
+      note: null,
+    }));
   return [
     raised,
-    ...[...changes, ...exports].sort((a, b) => a.at.localeCompare(b.at)),
+    ...[...examplesAdded, ...changes, ...exports].sort((a, b) =>
+      a.at.localeCompare(b.at)
+    ),
   ];
 }
