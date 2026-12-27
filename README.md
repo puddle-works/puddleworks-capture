@@ -1564,10 +1564,12 @@ swamp access token mint mac-desk --principal user:mac-desk --duration 30d
 swamp serve --auth-mode token --admins user:you
 ```
 
-Each machine's login may run only `@puddleworks/capture-hub-receive`, which
-takes the machine's name from the login itself, so `user:mac-desk` can only send
-mac-desk's requests. People, or Amp's login, run `@puddleworks/capture-hub-list`
-to see every machine's requests.
+In this example, each machine's login may run only
+`@puddleworks/capture-hub-receive`, which takes the machine's name from the
+login itself, so `user:mac-desk` can only send mac-desk's requests. People, or
+Amp's login, run `@puddleworks/capture-hub-list` to see every machine's
+requests. A hub that also runs the work queue gives some logins more: the
+[port access policy](docs/hub/port-access-policy.md) lists what each may run.
 
 The sender script is not part of the installed package, because swamp packages
 no shell scripts. On each machine, copy `docs/hub/send.sh` from the Capture
