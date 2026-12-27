@@ -190,9 +190,10 @@ locally. This does not add a Reservoir check to another builder's local route.
   restriction is only an instruction. The sender's current local `list_requests`
   read must also move behind a served workflow that binds `run.initiatedBy` to
   an authorized Capture person and has the appropriate read permissions. The
-  existing served list workflows accept a caller-supplied `as` and do not
-  enforce that binding. Building and operating this boundary has a cost,
-  particularly on the Mac. These workflows and their grants do not exist yet.
+  existing served Capture `list_requests` workflows accept a caller-supplied
+  `as` and do not enforce that binding. Building and operating this boundary has
+  a cost, particularly on the Mac. These workflows and their grants do not exist
+  yet.
 - **(b) Use a shared builder principal per tool.** Map each tool's principal to
   a source person and record a thread or worker label for visibility. Apply the
   same source permission and sender restrictions as in (a). **Cost:** setup is
