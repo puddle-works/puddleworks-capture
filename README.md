@@ -1501,11 +1501,11 @@ records nothing there and the run still succeeds. Usage isn't carried in a
 **The hub's request cache and the sender are built, but no hub is running yet.**
 They have only been tested in an orb. Deploying a hub waits for the owner.
 
-Each machine that runs Capture has its own requests, people and numbers.
-Reservoir puts every machine's shared requests in one list, on a hub: a swamp
-serve that shows them in the Capture app. Each machine keeps its own record and
-still works alone. The hub's request list only holds a copy, so losing it loses
-no request.
+Each Capture has its own requests, people and numbers. The Mac Desk's Capture
+holds Herdr's requests; Amp is to have its own Capture. Reservoir is planned to
+put their shared requests in one read-only list. Each Capture keeps its own
+record, and its requests stay there. The hub holds copies, so losing it does not
+lose the source requests.
 
 - **Each machine sends what changed.** Every few minutes, a sender on the
   machine reads its request list and runs the hub's `receive` workflow on the
@@ -1517,41 +1517,32 @@ no request.
 - **The hub knows which machine sent what.** It reads the machine from the run's
   login, never from what was sent, and refuses a request sent for another
   machine. A machine may run `receive` and nothing else on the hub.
-- **The list says where each request lives.** Requests keep their machine's
-  number, shown as "mac-desk #12". People are matched across machines by email.
-- **Everyone let into the hub sees every shared request**, as everyone who can
-  open the Capture app does today. They sign in with swamp-club.
-- **The request list on the hub is read only.** You act on a request on its own
-  machine, as today. A later phase will let the hub queue a step for that
-  machine's next send.
+- **The list says where each request lives.** Requests keep their source's
+  number, shown as "mac-desk #12".
+- **Everyone let into the hub sees every shared request.** The reader access
+  plan still needs review.
+- **The request list on the hub is read only.** You act on a request in its own
+  Capture. Senders update the copies, but no request is changed through the hub.
 - **Likely repeats are flagged.** When two machines have a request that shares
   most of its title or phrase words, the hub shows both. Their owners close one
   as a duplicate, or add a requester, on their own machine.
 
-The same hub will also run a work queue for agents, from
-`@puddleworks/agent-exchange`, as a separate piece that knows nothing about
-Capture. Herdr on the Mac and Amp threads, on the Mac or in an orb, claim jobs
-from it, so two of them never build the same request. Capture's list on the hub
-stays read only. See [ADR-0038](docs/adr/0038-reservoir-hub-cache-and-queue.md).
+Reservoir is planned as a second app on the existing `capture` Box, beside Amp's
+Capture. The Mac Desk stays on the Mac. Senders refresh the copies on a timer,
+so the list may lag, especially while the Mac is off. Building signals work
+within each source Capture; it is **not a lock across both Captures**. Similar
+requests can be built twice, and duplicate flags are only hints.
 
-The hub is planned to run on the owner's `capture` Box, as a public app whose
-access is swamp serve's own sign-in. A test Box showed this works on the
-smallest Box size. See
-[ADR-0034](docs/adr/0034-reservoir-one-list-from-many-machines.md) for the
-decisions and what has been tested.
-
-The main Capture Desk is planned to move into the same swamp serve on that Box,
-so Amp threads in orbs can reach it at one `wss://` address, signed in as
-`user:amp`. That login can claim work, start building and record results, but
-can't agree a request. Each Amp thread sends an "alive" heartbeat between its
-steps, on a 60-minute lease. Herdr on the Mac runs the hub's workflows remotely,
-and the Mac's Desk keeps a read-only copy for its recipes. **Until the hub is
-live, a request marked Building is the lock:** a tool that finds a request
-Building leaves it alone. See
-[ADR-0040](docs/adr/0040-amp-reaches-the-hub-on-the-capture-box.md). Nothing is
-deployed or moved yet.
+Reservoir will not run the agent-exchange work queue or use hub heartbeats.
+The two-source design, including the existing hub's handling of matching ids,
+still needs an orb test. Deploying, running Box tests, creating logins and
+changing the Desk each require the owner's separate approval. See
+[ADR-0042](docs/adr/0042-reservoir-copies-two-independent-captures.md).
 
 #### Run a hub and send to it
+
+These are local setup examples, not an approved Box deployment or login plan.
+The two-app runbooks and access rules must be reviewed before Box use.
 
 On the hub, a swamp repository with this extension installed:
 

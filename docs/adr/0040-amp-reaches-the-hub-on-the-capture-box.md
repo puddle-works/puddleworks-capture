@@ -2,6 +2,11 @@
 
 ## Status
 
+**The Desk move, shared queue and heartbeat route were superseded by
+[ADR-0042](0042-reservoir-copies-two-independent-captures.md) on 27 Dec
+2026.** The Desk stays on the Mac, Amp has its own Capture, and Reservoir holds
+read-only copies. This record preserves the earlier decision.
+
 Accepted (2026-12-24), partly built. The owner answered "Rec" in the portfolio
 manager's chat (T-01a22126-5787-7209-8df9-4424707d4738) on 24 Dec 2026, which
 took the recommended option of two questions:

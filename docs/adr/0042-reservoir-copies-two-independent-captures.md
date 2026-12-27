@@ -1,0 +1,111 @@
+# ADR-0042: Reservoir copies two independent Captures
+
+## Status
+
+Accepted (2026-12-27), not deployed. The owner said, "Reservoir can be read only
+and eventually consistent." He chose Y662 (b): no handover between the two
+Captures. He chose Y663 (a): Reservoir is a second app on the existing `capture`
+Box, beside Amp's Capture. The portfolio manager relayed both answers.
+
+This decision supersedes the queue and writable-hub parts of
+[ADR-0038](0038-reservoir-hub-cache-and-queue.md), the Desk move and heartbeat
+route in [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md), and the
+planned Herdr hub-write login in Y631. It keeps ADR-0034's AG1 (a), AG6 (a) and
+AG7 (a): each Capture keeps its own record, Reservoir is read only for people,
+and each request is identified by its source and its number there. It does not
+authorize a later write-through phase.
+
+This record changes no live service. Deploying or running either Box app,
+creating logins or secrets, changing the Desk, publishing packages, and any
+other Box action each wait for the owner's separate approval.
+
+## Context
+
+The owner works with Herdr on the Mac and Amp on the Mac and in orbs. He wants a
+central Reservoir that copies requests from Capture on the Mac and Capture for
+Amp on a Box. Moving the Desk into the hub would make the Mac depend on the Box;
+a shared queue would add another dependency. Two independent Captures can keep
+working when the other source or the hub is unavailable.
+
+The request-cache type and sender have been built and tested in an orb. The
+two-source setup in this decision is not yet verified end to end or deployed.
+The published agent-exchange queue remains available for other uses, but is not
+part of Reservoir.
+
+## Decision
+
+### Each Capture owns its requests
+
+The Mac Desk's Capture is authoritative for Herdr's requests. Amp's Capture is a
+separate app on the existing `capture` Box and is authoritative for Amp's
+requests. A request stays with the Capture where it was recorded; it is not
+handed over to the other Capture. People make changes in that source, never
+through Reservoir.
+
+Reservoir runs as a second app on the same Box, with its own storage. It holds
+copies from both Captures, not a third authoritative request record. Each
+source's sender reads Capture's `capture-request-list/v1` contract and sends
+updates to Reservoir on a timer. The sender may update the cache; readers cannot
+use the cache to change a source request. Drafts stay at their source.
+
+The copy can lag. If a source is offline, Reservoir shows the last copy it
+received until the sender catches up. A request keeps its source's number, such
+as `mac-desk #12` or `amp-box #5`. The combined list flags likely duplicates;
+the owners resolve them in the relevant source Capture.
+
+### Building is local to each source
+
+Within a Capture, Building is the signal that work has started on a request. An
+agent checks and marks Building in the authoritative Capture for its work. This
+is not a global lock across both Captures: the same need can be recorded twice,
+the duplicate signal is advisory, and Reservoir may be stale.
+
+Reservoir does not run the agent-exchange queue or claim jobs. The
+`loop-exchange` and `herdr-agent` hub roles and Amp's `hub-beat` heartbeats are
+unused for this design. Herdr needs no hub-write login. A separate Mac-local
+exchange is outside this decision. The released queue is not withdrawn.
+
+Each source needs its own send-only Reservoir login, subject to approval.
+`user:amp` is planned for Amp's Capture, not as a Reservoir write login. Reader
+access and the exact deployment steps still need their own reviewed plan.
+
+### A shared Box is not an isolation boundary
+
+A Box thread can use sudo to read or change another app's files. The owner
+accepted this risk with controls (Y488 (a)), which still apply before any
+Reservoir deployment or Reservoir thread on the Box:
+
+- If an app is already there, back up its data and prove a restore on a scratch
+  copy first; both actions need separate approval.
+- A Reservoir thread works only inside Reservoir's own data directory. This is
+  an instruction, not an enforced limit on a thread with sudo.
+- Restrict the hub's port through its own access policy, not app separation.
+- Run no service without sign-in on the shared Box.
+
+### Start real storage empty
+
+The owner chose Y643 (a) for Box tests: after the full tests and before real
+records enter, keep the test storage unchanged in a dated folder inside the
+app's storage, and set up fresh active storage. The two-app plan applies this
+separately to Amp's Capture and Reservoir. The tests, preservation and fresh
+setup each need the owner's approval; this ADR does not carry them out.
+
+### Check the implementation before relying on it
+
+The existing hub treats the same request id on two sources as a move to the
+newer copy. That behavior predates Y662 (b) and does not establish a handover
+under this decision. The two-source orb check must test and resolve that
+mismatch, source numbering, duplicate flags and sender behavior before this
+design is treated as implemented. The old Desk cutover runbook must be retired,
+and the two app runbooks reviewed, before any deployment question.
+
+## Consequences
+
+- Herdr can work on its Mac Capture while Amp works in its own Capture. An
+  unavailable hub does not make either source record disappear.
+- One combined view can lag and cannot prevent duplicate work across sources. A
+  source's Building state is not a cross-source claim.
+- Running two apps on the existing Box avoids a second Box, but their storage
+  and access still need reviewed separation, backups and recovery.
+- Each source needs a sender, a schedule and a separately approved login. There
+  is no approved write-through operation or hub queue to hand work over.
