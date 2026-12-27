@@ -5,10 +5,11 @@ secret from this document yet.** Each is a live access change and needs the
 owner's separate approval. The hub's production policy and a safe way to give
 the secret to Amp threads as a token file have not been demonstrated.
 
-Create the operational Amp login only after the Desk import and its separately
-approved checks in the [Desk cutover runbook](desk-cutover-runbook.md). A person
-created beforehand would make the fresh destination nonempty. The login and
-every credential still need their own approvals.
+Create the operational Amp login only after every planned import and its
+separately approved checks: the Desk import in the
+[Desk cutover runbook](desk-cutover-runbook.md) and, if it applies, the first
+app's import. A person created beforehand would make the fresh destination
+nonempty. The login and every credential still need their own approvals.
 
 ## Approval in plain language
 
@@ -53,10 +54,11 @@ and agent-exchange's `docs/hub/grants-queue.yaml`.
    enforce these grants: Amp can perform the approved builder actions and cannot
    agree as the owner, invoke unrelated workflows or impersonate a different
    person. The current local test minted no server token and did not test these
-   permissions. After the Desk import, verify on the approved hub only through
-   separately approved owner-directed real work or checks proven not to create
-   or change a person, request, cache row or job. Record permitted derived check
-   outputs and logs. Do not create synthetic records alongside real data.
+   permissions. After every planned import, verify on the approved hub only
+   through separately approved owner-directed real work or checks proven not to
+   create or change a person, request, cache row or job. Record permitted
+   derived check outputs and logs. Do not create synthetic records alongside
+   real data.
 5. Decide and review how the workspace secret reaches `hub-beat` as the
    owner-only `HUB_TOKEN_FILE` it expects in each orb and on the Mac, how that
    file is removed, and how rotation reaches existing threads. An Amp workspace
@@ -80,12 +82,13 @@ and agent-exchange's `docs/hub/grants-queue.yaml`.
 
 1. Record the manager's relay of the owner's approvals for the exact hub,
    Capture person, grants, token, workspace-secret scope and emergency plan.
-   Confirm the Desk import and its checks have completed. Stop if the approved
-   scope or target is unclear or has changed, or if the named responders cannot
-   perform the approved containment promptly. Check that the approved hub and
-   exact principal are in use. Create the Capture person and link its login
-   using the reviewed procedure. Apply the reviewed least-privilege grants; do
-   not use a broader temporary grant.
+   Confirm every planned import, including the Desk and any applicable first
+   app, and its checks have completed. Stop if the approved scope or target is
+   unclear or has changed, or if the named responders cannot perform the
+   approved containment promptly. Check that the approved hub and exact
+   principal are in use. Create the Capture person and link its login using the
+   reviewed procedure. Apply the reviewed least-privilege grants; do not use a
+   broader temporary grant.
 2. An authorized hub administrator mints a server access token for `user:amp`.
    This is a server token, not a Swamp collective API key or the owner's
    personal login. Reveal it only into an owner-only temporary file, with shell

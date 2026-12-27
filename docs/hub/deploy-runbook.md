@@ -150,13 +150,14 @@ not an atomic lock. See
    deployment of the identified previous release. If the failed release changed
    the Swamp version, never start the previous release on the data the newer
    Swamp has touched: stop the app, set its current data aside in a distinct
-   `rollback-<date>/`, restore the quiesced backup taken before the deploy, then
-   redeploy the previous release. Keep the rollback data for reconciliation; do
-   not drop writes made after the backup. For a first deployment there is no
-   previous release: immediately carry out the containment step approved with
-   the deploy, check from outside that the address answers only with Amp's
-   sign-in page or not at all, and ask the manager for an approved recovery
-   plan. Never delete the Box or its data as a shortcut.
+   `rollback-<date>/` at the data root, restore the quiesced backup taken before
+   the deploy, then redeploy the previous release. Keep the rollback data for
+   reconciliation; do not drop writes made after the backup. For a first
+   deployment there is no previous release: immediately carry out the
+   containment step approved with the deploy, check from outside that the
+   address answers only with Amp's sign-in page or not at all, and ask the
+   manager for an approved recovery plan. Never delete the Box or its data as a
+   shortcut.
 
 ## Set aside tests and set up fresh storage
 
@@ -190,22 +191,31 @@ design must pass review first. All steps stop on an unexpected result.
    for. Any backup needs its own separate relayed approval. Keep writers stopped
    throughout the move, fresh setup and identity-bound deployment, except for
    the explicitly approved checks below.
-4. After the separate approval to move the test state, create a new dated
-   `set-aside-<date>/` inside this app's own data directory, then move each
-   inventoried active path into it by the reviewed same-filesystem, no-replace
-   renames. Never overwrite an existing folder, copy as a fallback or delete a
-   path. Compare the complete protected inventory after the move, accounting
-   only for the expected location and rename metadata changes in the data
-   design. If any rename or comparison fails, leave both moved and unmoved parts
-   in place, keep writers stopped and request an approved recovery; do not start
-   either copy.
-5. After separate fresh-setup approval, use the reviewed setup with the verified
-   archive still in place. Stop on an unknown entry, an active path, an
-   incomplete archive or a path escaping the root. Verify that the new active
-   repository has a different identity from the archived test repository and the
-   archive remains unchanged. Confirm the reviewed controls are in place and the
-   scratch rehearsal proved the active app cannot read archive secrets or modify
-   it. If those conditions cannot be enforced, do not start the app.
+4. Before the privileged Box change or the move, confirm the separately approved
+   disposable Box app rehearsal has proved the data-root ownership and archive
+   protection survive deploys and restarts. Stop if it has not. Obtain the
+   owner's separate approval, relayed by the manager, to create the
+   administrative OS identity and use sudo to change the data-root owner; record
+   the original owner and mode and the reviewed undo as specified in the data
+   design. Under that approval, make those changes. After the separate approval
+   to move the test state, create a new dated `set-aside-<date>/` inside this
+   app's own data directory, owned by that administrative identity with mode
+   `0700`, then move each inventoried active path into it by the reviewed
+   same-filesystem, no-replace renames. Never overwrite an existing folder, copy
+   as a fallback or delete a path. Compare the complete protected inventory
+   after the move, accounting only for the expected location and rename metadata
+   changes in the data design. If any rename or comparison fails, leave both
+   moved and unmoved parts in place, keep writers stopped and request an
+   approved recovery; do not start either copy.
+5. Before fresh setup, confirm the separately approved disposable Box app
+   rehearsal passed; otherwise stop. After separate fresh-setup approval, use
+   the reviewed setup with the verified archive still in place. Stop on an
+   unknown entry, an active path, an incomplete archive or a path escaping the
+   root. Verify that the new active repository has a different identity from the
+   archived test repository and the archive remains unchanged. Confirm the
+   reviewed controls are in place and the scratch rehearsal proved the active
+   app cannot read archive secrets or modify it. If those conditions cannot be
+   enforced, do not start the app.
 6. Any fresh vault, login, token or other credential needs its own separate
    approval before creation; never copy a credential from the archive. Put the
    new repository identity in a newly reviewed release and deploy it through
@@ -219,8 +229,8 @@ design must pass review first. All steps stop on an unexpected result.
    statuses. Record permitted derived check outputs and logs; do not create or
    change a person, request, cache row or job. Stop on any mismatch, incomplete
    check or unaccounted record. Do not point Amp, Herdr, a sender or other
-   writer at it. Operational Amp login follows the Desk import and its own
-   approvals.
+   writer at it. Operational Amp login follows every planned import, including
+   the Desk and any applicable first app, and its own approvals.
 7. Keep the dated test copy protected on the Box and in backups. Removing it
    needs the owner's separate decision. Record the approvals, both identities,
    archive location, inventory comparison, test evidence and reviewed release,
@@ -239,6 +249,11 @@ design must pass review first. All steps stop on an unexpected result.
   Before fresh setup, an approved recovery may rename the inventoried paths back
   without replacement, with writers stopped. After setup, keep both states and
   ask for an approved recovery; do not start either copy without approval.
+- **The privileged ownership change:** with writers stopped, restore the
+  recorded root owner and mode only under separate recovery approval and only if
+  retained data stays protected. If the archive contains state, stop and ask for
+  an approved recovery. Removing the administrative identity later needs its own
+  approval and confirmation that nothing depends on it.
 - **Public exposure:** make the app private again and check from outside that
   the address answers only with Amp's sign-in page or not at all.
 - **A Box start:** stop the Box; its disk and data are kept, but running time
