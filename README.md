@@ -1555,7 +1555,10 @@ The [hub documents](docs/hub/README.md) plan how the hub would run on the Box.
 Before any real records move in, the owner chose to retain the Box test data
 unchanged in a dated folder and set up fresh hub storage. The storage change and
 runbooks remain drafts: the Box tests, fresh setup and each deploy need separate
-approval. See [ADR-0041](docs/adr/0041-reservoir-is-a-second-box-app.md).
+approval. See [ADR-0041](docs/adr/0041-reservoir-is-a-second-box-app.md). The
+test copy stays on the Box, beside the real records' storage and in every later
+backup, until the owner separately decides to remove it. That removal cannot be
+undone.
 
 #### Run a hub and send to it
 

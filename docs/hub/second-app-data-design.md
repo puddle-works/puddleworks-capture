@@ -10,9 +10,9 @@ an app is already deployed on the Box, what it holds or where its data lives.
 ## In short
 
 Reservoir runs as its own app on the `capture` Box, keeping all its data in its
-own folder, under the conditions below. The owner answered the route's two
-questions (see "Owner decisions"). Every live step needs the owner's approval
-relayed by the portfolio manager.
+own folder, under the conditions below. The owner's three decisions are under
+"Owner decisions". Every live step needs the owner's approval relayed by the
+portfolio manager.
 
 ## Words used here
 
@@ -110,18 +110,24 @@ creates, resets, reinitializes or replaces a repository to make startup succeed.
 A retained test folder alone is not an active repository.
 
 **Setup is a separate command,** run only with the owner's approval relayed by
-the portfolio manager. First setup requires an empty data directory. The one
-fresh setup after Box tests may instead leave the verified dated test folder
-inside that directory, as described below; it still requires every active path
-to be absent. Setup takes a lock so two setups cannot both run, and records the
-new repository's identity (its `repoId` in `.swamp.yaml`) outside the data
-directory, in the reviewed release's configuration. The identity exists only
-after setup, so it reaches the start script through a new release that carries
-it, reviewed and approved like any other; the app is not started until that
-release is deployed. From then on the start script checks that the active
-repository it opens has that identity and stops if it does not. If no identity
-has been recorded, the start script refuses to run: the first start after setup
-is checked like every later one.
+the portfolio manager. Before first setup the data root may contain only the
+setup lock `.setup.lock`. Before the one fresh setup after Box tests it may
+contain only that lock and the single verified `set-aside-<date>/` archive; all
+active paths must be absent. The lock prevents concurrent setups. After setup,
+the only allowed root entries are that lock, that archive, `repo/`,
+`swamp-home/` and, only if the reviewed release needs it, `swamp-config/`. There
+is no identity file at the data root. Any other entry blocks setup and requires
+an approved recovery; in particular, a `rollback-<date>/` folder is not a test
+archive and blocks fresh setup.
+
+Setup records the new repository's identity (its `repoId` in `.swamp.yaml`)
+outside the data directory, in the reviewed release's configuration. The
+identity exists only after setup, so it reaches the start script through a new
+release that carries it, reviewed and approved like any other; the app is not
+started until that release is deployed. From then on the start script checks
+that the active repository it opens has that identity and stops if it does not.
+If no identity has been recorded, the start script refuses to run: the first
+start after setup is checked like every later one.
 
 Use the Box-provided port and the reviewed server binding and access policy. The
 combined release is proposed but not yet built or tested.
@@ -151,22 +157,53 @@ verify the full inventory before and after without exposing secrets. Record
 expected location and filesystem rename metadata changes, such as change times;
 any unexplained difference stops the rollout.
 
-Fresh setup permits only the verified set-aside folder and the reviewed setup
-lock or metadata at the data root. Unknown entries, a pre-existing active path,
-an incomplete move or a link outside the root cause refusal without changes. It
-creates new active paths and a new identity, leaving the archive untouched. The
-reviewed release must keep the active app and routine writers from changing the
-archive, and protect its secrets from access by the active app. If it cannot
-enforce those limits, do not start it. A Box thread with sudo can still bypass
-them, as described under "Box apps share trust". Check the saved inventory after
-setup and start; a missing or changed archive stops the rollout. The fresh
-identity must differ from the test identity and be carried by a new reviewed,
-separately approved release before start. Starting checks the active identity as
-above and never accepts the old test identity as the new one. The set-aside copy
-and its sensitive runtime data stay protected on the Box and in later backups;
-removing it is a separate owner decision. No test that writes to the fresh hub
-is allowed before the first import. Only checks demonstrated not to write on the
-pinned release may run there.
+Fresh setup accepts only the entries named above. A pre-existing active path, an
+incomplete move or a link outside the root causes refusal without changes. It
+creates new active paths and a new identity, leaving the archive untouched.
+
+The proposed protection uses a data-root directory owned by a separate
+administrative OS identity and not writable by the app, and a new archive folder
+owned by that identity with mode `0700`. A reviewed administrative setup process
+creates the active directories so the app can use them without being able to
+rename or remove the archive. The new folder's owner and mode, and any reviewed
+data-root metadata change, are expected and recorded; the moved contents keep
+their own permissions, ownership and links. This mechanism is not built or
+proven on the Box. Rehearse it first, and stop if the reviewed implementation
+cannot enforce both archive protection and active-directory access. A Box thread
+with sudo can still bypass it, as described under "Box apps share trust".
+
+Check the saved inventory after setup and start; a missing or changed archive
+stops the rollout. The fresh identity must differ from the test identity and be
+carried by a new reviewed, separately approved release before start. Starting
+checks the active identity as above and never accepts the old test identity as
+the new one. The set-aside copy and its sensitive runtime data stay protected on
+the Box and in later backups; removing it is a separate owner decision. No test
+may create or change a person, request, cache row or job before the first
+import. The checks below may save only their reviewed, recorded outputs and
+runtime logs.
+
+## Check the fresh destination
+
+With every other writer stopped and the separately approved Box access in place,
+use the pinned Swamp's `data query` to inspect the metadata for the reviewed
+Capture, cache and queue behavior instances. Query all `person` and `request`
+resources in Capture, all `row` resources in the cache, and all `job` resources
+in the queue. For each reviewed instance and spec, query metadata using
+`model("<instance>") && specName == "<spec>"` with JSON output. Count every
+status, including drafts, gone rows and closed jobs; do not use a filtered list
+as evidence of emptiness. Each complete query must return zero, with no
+truncated page, permission failure, unknown behavior or unreadable data. Stop if
+its completeness or the repository identity cannot be established. Use no
+personal content in the retained evidence.
+
+The list methods are not write-free: Capture saves its list, and the cache and
+queue each save `result-list`. These derived results and reviewed run or audit
+logs are expected output, not people, requests, cache rows or jobs. If a
+separately approved check uses them, record their expected writes and verify
+that it creates or changes no such records. Before live use, prove the exact
+queries and allowed outputs on the pinned release with disposable positive and
+empty cases, including a draft, a gone row and a closed job. If the pinned
+version cannot provide a complete check, stop rather than assuming emptiness.
 
 ## Backups and version changes
 
@@ -182,15 +219,24 @@ pinned release may run there.
 Each step below needs its own approval from the owner, relayed by the portfolio
 manager, and its undo must be ready before it runs.
 
-- **Deploy the app.** Undo: redeploy the previous release; the Box keeps the
-  live release and the two before it. If the deploy changed the Swamp version,
-  the newer Swamp may already have changed the stored data, so never start the
-  previous release on that data: stop the app, set its current data aside,
-  restore the quiesced backup taken before the change (see "Backups and version
-  changes"), then redeploy the previous release. The set-aside data, with any
-  writes made after that backup, is kept for reconciliation, not dropped. A
-  first deployment has no previous release, so its undo is to make it private or
-  stop it, approved with the deploy.
+- **Deploy the app.** For a failed fresh-identity deployment, never redeploy the
+  test release: contain this app and ask for an approved recovery while keeping
+  writers stopped. Otherwise, undo a deploy by redeploying the previous release;
+  the Box keeps the live release and the two before it. If the deploy changed
+  the Swamp version, the newer Swamp may already have changed the stored data,
+  so never start the previous release on that data: stop the app, set its
+  current data aside in a distinct `rollback-<date>/` folder, restore the
+  quiesced backup taken before the change (see "Backups and version changes"),
+  then redeploy the previous release. The set-aside data, with any writes made
+  after that backup, is kept for reconciliation, not dropped. A first deployment
+  has no previous release, so its undo is to make it private or stop it,
+  approved with the deploy.
+- **Move the test archive.** Before fresh setup, an approved recovery can rename
+  the inventoried paths back without replacement, with writers stopped; keep the
+  archive folder and do not restart either copy without separate approval. After
+  fresh setup, keep both states and ask the owner for a recovery decision.
+- **Set up fresh storage.** A redeploy does not undo setup. Keep both the fresh
+  state and archive, stop writers and ask the owner for an approved recovery.
 - **Start the Box.** Undo: stop the Box. Its disk and data are kept; running
   time is charged until it stops. Stopping the Box also stops the first app and
   anything else on it, so that undo needs its own approval and a plan for the
@@ -232,8 +278,10 @@ manager.
    escaping link. Check that the active app cannot read the archive's secrets or
    change the archive, and that the archive still matches its inventory after
    startup. Interrupt the move and verify it stops without overwriting, deleting
-   or starting either copy. Verify the proposed post-setup checks leave the
-   fresh storage unchanged. Record failures as well as successes.
+   or starting either copy. Verify the proposed emptiness checks detect a
+   person, a draft request, a gone row and a closed job as well as an empty
+   store. Record their derived outputs and runtime logs, and verify that no
+   person, request, row or job changes. Record failures as well as successes.
 
 Then independently review the release, startup, policy, evidence and recovery
 procedure. A later live move needs its own reviewed cutover plan, backup, writer
@@ -242,8 +290,9 @@ reconcile them before any rollback.
 
 ## Owner decisions
 
-The owner answered both questions on 26 Dec 2026, confirmed as Y543 (a) and
-recorded in [ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md):
+The first two answers were given on 26 Dec 2026 and confirmed as Y543 (a); the
+third was given on 27 Dec. All are recorded in
+[ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md):
 
 1. **If the first app already holds a Capture record or a queue** (Y487): (a)
    move them into Reservoir's serve under a reviewed cutover, keeping ADR-0040's
@@ -256,7 +305,11 @@ recorded in [ADR-0041](../adr/0041-reservoir-is-a-second-box-app.md):
    apps share trust". This needs no new Box and leaves the remaining risk
    described there. Not chosen: (b) Reservoir on its own Box, at about $18 per
    30 days more, or (c) no Reservoir on a Box yet.
+3. **The Box test data** (Y643): (a) retain it unchanged in a dated folder in
+   the hub's storage after full tests, then prepare fresh active storage before
+   real records enter. The copy stays on the Box and in backups until a separate
+   owner decision to remove it.
 
-Neither answer approves a live step. Inspecting the existing app, backing it up,
-deploying, starting or paying for the Box, creating a credential and any cutover
-each still need the owner's own approval.
+None of these answers approves a live step. Inspecting the existing app, backing
+it up, deploying, starting or paying for the Box, creating a credential and any
+cutover each still need the owner's own approval.

@@ -7,6 +7,9 @@ The fresh-destination rule applies to every import into Reservoir, whether or
 not the rest of this plan applies. Do not inspect, stop, back up, export, import
 or delete anything on the Box from this draft.
 
+The Y643 changes in this plan and the matching deployment and Desk runbooks must
+be reviewed and landed together; neither draft is complete alone.
+
 ## In short
 
 - **Why it exists:** the owner chose to keep one hub (Y487 (a),
@@ -72,12 +75,13 @@ so the order and the merge need the owner's decision before either move.
    destination, such as the deploy's test identities, Box threads, the queue
    opener (loop-exchange) and any schedule, people using the Capture app and the
    Mac Desk's own cutover, with how each is kept from writing from live step 2
-   until step 8. This plan's own writes are the only ones allowed in that time:
-   step 5's opens and step 6's import. Record which writers restart after step
-   8; the deploy's test identities don't. Keeping them all stopped, not only
-   checking the queue again before step 5, means nothing can write to Capture or
-   the queue between the emptiness check and the import, so a job opened in that
-   time can't be mistaken for a moved one.
+   until step 8. This plan's step 5 opens and step 6 import are the only changes
+   to people, requests, cache rows or jobs allowed in that time; reviewed check
+   outputs and logs are allowed as described below. Record which writers restart
+   after step 8; the deploy's test identities don't. Keeping them all stopped,
+   not only checking the queue again before step 5, means nothing can write to
+   Capture or the queue between the emptiness check and the import, so a job
+   opened in that time can't be mistaken for a moved one.
 4. Rehearse the whole move with made-up data on scratch copies: export, import,
    re-export, compare, and the queue steps below. Record what differs and why.
 5. Agree the rollback rule below with the owner before the move, together with
@@ -88,15 +92,17 @@ so the order and the merge need the owner's decision before either move.
 1. Record the relayed approval, its target and scope.
 2. **Check the destination is empty,** before anything on the source changes.
    First stop every destination writer on the freeze list; they stay stopped
-   until step 8, and only this plan's steps 5 and 6 write meanwhile. Then
-   confirm the expected fresh repository identity and that active Capture holds
-   no person or request, the active cache no row, and the active queue no job,
-   made-up or live. Check only with methods proven not to write on this release;
-   the protected dated archive is not active data and is never cleared. If the
-   check cannot be made, the identity differs, or any active record exists, keep
-   destination writers stopped and report it before draining the source: an
-   import could renumber requests (ADR-0008). Never delete anything to make room
-   or repeat the fresh setup to clear real data.
+   until step 8, apart from this plan's steps 5 and 6 and the permitted check
+   outputs and logs. Then confirm the expected fresh repository identity and
+   that active Capture holds no person or request, the active cache no row, and
+   the active queue no job, made-up or live. Use the data design's pinned,
+   rehearsed metadata queries, counting drafts, gone rows and closed jobs.
+   Record any permitted derived check outputs and logs; they are not people,
+   requests, rows or jobs. The protected dated archive is not active data and is
+   never cleared. If the check cannot be made, the identity differs, or any
+   active record exists, keep destination writers stopped and report it before
+   draining the source: an import could renumber requests (ADR-0008). Never
+   delete anything to make room or repeat the fresh setup to clear real data.
 3. **Drain claims before the freeze.** Remove the grants on the source that let
    any login open or claim a job, as recorded in the freeze list, so no new job
    can be opened or claimed; a login that holds a claim keeps the grants to

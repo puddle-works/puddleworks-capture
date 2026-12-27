@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted (2026-12-26), not built. The owner answered these questions in the
-portfolio manager's chat (T-01a22126-5787-7209-8df9-4424707d4738); the first two
-were confirmed as registry decision Y543 (a):
+Accepted (2026-12-26), amended 2026-12-27 by Y643 (a), not built. The owner
+answered these questions in the portfolio manager's chat
+(T-01a22126-5787-7209-8df9-4424707d4738); the first two were confirmed as
+registry decision Y543 (a):
 
 - DD-Q1 (a), Y487: if the Box's first app already holds a Capture record or a
   queue, they move into Reservoir's serve under a reviewed cutover, keeping
@@ -47,6 +48,11 @@ could read or delete any app's files.
 The other choices were to keep two serves and amend ADR-0040, to give Reservoir
 its own Box at about $18 per 30 days more, or not to run Reservoir on a Box yet,
 which leaves Amp threads in orbs with no hub to reach.
+
+The full Box tests leave made-up records that Capture and the queue cannot
+delete, and importing beside them can renumber requests. Instead of keeping
+writing tests off the Box or importing beside test records, the owner chose to
+retain the tested storage separately and prepare a fresh destination (Y643 (a)).
 
 ## Decision
 
