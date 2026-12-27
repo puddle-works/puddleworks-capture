@@ -65,7 +65,13 @@ so the order and the merge need the owner's decision before either move.
    that can write to the source, and how each is stopped and restarted. Include
    the Mac Desk's bridge sync if it writes to the first app, and each grant on
    the source that lets a login open or claim a job, with how it is removed and
-   put back.
+   put back. Also list every login and process that can write to the
+   destination, such as the deploy's test identities, Box threads, people using
+   the Capture app and the Mac Desk's own cutover, with how each is kept from
+   writing from live step 2 until step 8. Keeping them all stopped, not only
+   checking the queue again before step 5, means nothing can write to Capture or
+   the queue between the emptiness check and the import, so a job opened in that
+   time can't be mistaken for a moved one.
 4. Rehearse the whole move with made-up data on scratch copies: export, import,
    re-export, compare, and the queue steps below. Record what differs and why.
 5. Agree the rollback rule below with the owner before the move, together with
@@ -75,11 +81,12 @@ so the order and the merge need the owner's decision before either move.
 
 1. Record the relayed approval, its target and scope.
 2. **Check the destination is empty,** before anything on the source changes.
-   Confirm that the destination's Capture holds no person and no request, and
-   its queue no job, made-up or live. If it holds any, stop and report it: an
-   import would give an imported request a new number (ADR-0008). Nothing has
-   been drained or frozen yet, so there is nothing to undo. Never delete
-   anything to make room.
+   First stop every destination writer on the freeze list; they stay stopped
+   until step 8. Then confirm that the destination's Capture holds no person and
+   no request, and its queue no job, made-up or live. If it holds any, stop and
+   report it: an import would give an imported request a new number (ADR-0008).
+   Nothing on the source has been drained or frozen yet, so the only undo is to
+   let the destination writers write again. Never delete anything to make room.
 3. **Drain claims before the freeze.** Remove the grants on the source that let
    any login open or claim a job, as recorded in the freeze list, so no new job
    can be opened or claimed; a login that holds a claim keeps the grants to
@@ -117,31 +124,53 @@ so the order and the merge need the owner's decision before either move.
 **How does Reservoir's Capture and queue become empty before a cutover?** The
 deploy runbook's checks write made-up people, requests, cache rows and queue
 jobs to Reservoir. Capture has no step that deletes a person or a request, and
-the queue keeps closed jobs, so nothing reviewed removes them. The cutover needs
-an empty destination (step 2), and the Mac Desk's own cutover may also import
-into the same hub. This plan does not choose:
+the queue keeps closed jobs, so nothing reviewed removes them. This cutover
+needs an empty destination (live step 2).
+
+The question applies to any import into Reservoir, not only this plan's. The Mac
+Desk's cutover always imports into the same hub, and its runbook requires the
+deploy checks (prerequisite 8) and an import with zero renumbered requests,
+which made-up requests holding the low numbers would break. So it must be
+answered even when this plan doesn't apply, and before the deploy runbook's step
+3 runs any check that writes. If those checks run first, option (b) is no longer
+possible: it is ruled out by default, not by the owner. This plan does not
+choose:
 
 - (a) **Recreate Reservoir's data directory empty.** Stop the app, set its
-  current data directory aside unchanged, run the one-time setup on an empty
-  directory, and deploy a new reviewed release that carries the new repository
-  identity (see the second-app data design). Cost: one more release, review and
-  deploy approval, and the app is down meanwhile. The set-aside copy is kept;
-  removing it later is its own decision and can't be undone.
+  current data aside unchanged, run the one-time setup on empty folders, and
+  deploy a new reviewed release that carries the new repository identity (see
+  the second-app data design). What is set aside: the `repo/`, `swamp-home/` and
+  any `swamp-config/` folders, moved into one new folder, `set-aside-<date>/`,
+  inside Reservoir's own data directory, which is the only place a Reservoir
+  thread may work (Y488 (a)). The one-time setup refuses a non-empty directory,
+  so its check must apply to the folders it creates, not to the whole data
+  directory; the setup command must be reviewed for that. Cost: one more
+  release, review and deploy approval, and the app is down meanwhile. The
+  one-time setup needs its own relayed approval. It is safe only while Reservoir
+  holds nothing but made-up records: after any live import, such as the Desk's,
+  it would set live data aside, which the Desk runbook rules out. The new
+  directory has no writing checks run on it, because they would fill it again.
+  The set-aside copy is kept; removing it later is its own decision and can't be
+  undone.
 - (b) **Keep made-up data off Reservoir.** Run the checks that write (cache,
   queue and Capture steps) only on a disposable copy of the same release in an
   orb, and on Reservoir only checks that write nothing, such as sign-in,
   refusals and lists. Cost: the deployed hub's writing paths aren't proven on
-  the Box before the cutover, and the deploy runbook's step 3 changes.
+  the Box before the cutover. The deploy runbook's step 3 and the Desk runbook's
+  prerequisite 8 both change. It is possible only if the owner answers before
+  the deploy's writing checks run.
 - (c) **Import into a destination that holds made-up records.** Cost: imported
   requests whose numbers are taken get new numbers (ADR-0008), the re-export no
   longer matches the source by number, and made-up people and requests stay
-  beside live ones.
+  beside live ones. Live steps 2, 6 and 7 stop on any record, so they would have
+  to be rewritten to allow the recorded made-up records, and reviewed again,
+  before this plan could run.
 
 ## Rollback
 
 Before authority switches (step 8), the source's records never moved: lift the
-freeze on it and put back the grants removed in step 3, as the freeze list
-records. Keep anything already copied to the destination set aside, unused,
+freeze on both sides and put back the grants removed in step 3, as the freeze
+list records. Keep anything already copied to the destination set aside, unused,
 until the owner decides what happens to it. After authority switches, the
 destination may accept writes the source doesn't have. Never discard them:
 freeze the destination, export it, and reconcile its new requests and steps into
