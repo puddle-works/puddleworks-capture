@@ -96,10 +96,10 @@ is not a proven recovery until its restore has been tested.
    write leave made-up records on the hub that would take request numbers the
    import needs, so the owner's answer to the open question in
    `docs/hub/first-app-cutover-plan.md`, on how the hub becomes empty before an
-   import, comes before them; under its option (b), only checks that write
-   nothing run on the hub. Its option (a), recreating the hub's data empty, is
-   possible only before any live import; item 5's warning against emptying the
-   destination applies after one.
+   import, comes before them; under its option (b), and after its option (a)
+   recreates the data, only checks that write nothing run on the hub. Its option
+   (a), recreating the hub's data empty, is possible only before any live
+   import; item 5's warning against emptying the destination applies after one.
 
 ## Only after the owner approves the live cutover
 
@@ -115,7 +115,12 @@ is not a proven recovery until its restore has been tested.
 2. Pause **all** identified writers on the Mac and hub, wait for in-flight
    operations to finish, and record the freeze time. A viewer may remain open
    only if confirmed read-only. Do not rely on stopping Desk serve alone: the
-   router and other processes may still write.
+   router and other processes may still write. Then confirm that the hub's
+   Capture holds no person and no request, made-up or live, as the first-app
+   cutover plan's live step 2 does. If it holds any, stop and report it before
+   exporting: an import would give an imported request a new number, and records
+   already moved from a first app need the owner's decision on order and merge.
+   Never delete anything on the hub to make room.
 3. Export the frozen Desk using Capture's `export_snapshot` method to a
    protected file. Record its actual counts and verification data; historical
    counts are not a target. Copy it through the approved protected path to the

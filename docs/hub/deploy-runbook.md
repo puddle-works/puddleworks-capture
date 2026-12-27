@@ -115,13 +115,14 @@ not an atomic lock. See
    import. The writing checks leave made-up records on the hub that Capture and
    the queue can't delete, so running them first would rule out option (b) by
    default. If the answer is (b), run here only the checks that write nothing,
-   such as sign-in, refusals and lists. Otherwise, with separately approved test
-   identities and synthetic data, check authorized and denied remote calls, the
-   cache and queue, and the 60-minute heartbeat. Verify that the running hub
-   loaded the approved policy, not just that the policy file was prepared. If
-   the installed policy or its loaded identity cannot be verified, stop and
-   immediately carry out the approved containment step, as for a failure. Do not
-   claim live Desk cutover from these checks.
+   such as sign-in, refusals and lists. Under (a), the deploy of the release
+   made for the recreated data runs only checks that write nothing. Otherwise,
+   with separately approved test identities and synthetic data, check authorized
+   and denied remote calls, the cache and queue, and the 60-minute heartbeat.
+   Verify that the running hub loaded the approved policy, not just that the
+   policy file was prepared. If the installed policy or its loaded identity
+   cannot be verified, stop and immediately carry out the approved containment
+   step, as for a failure. Do not claim live Desk cutover from these checks.
 4. On failure, stop further rollout and preserve logs without secrets. For an
    existing app, first obtain the owner's separate approval, relayed by the
    manager, for a recovery deployment of the identified previous release. If the
