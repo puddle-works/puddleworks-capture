@@ -164,7 +164,8 @@ no new work, including further external changes, until the lease is confirmed or
 recovery authorizes it to resume. An operation already in flight may still
 finish: pausing is an instruction to the builder, not a guarantee that an
 external system cancelled it. A local Capture can still be used independently;
-that is not permission to bypass a lapsed claim on the same request.
+the builder whose claim lapsed must not bypass it by starting the same request
+locally. This does not add a Reservoir check to another builder's local route.
 
 ### 3. Whose claim is it, and who can apply it?
 
@@ -186,8 +187,10 @@ that is not permission to bypass a lapsed claim on the same request.
   `run.initiatedBy`, plus isolation that denies the sender direct access to the
   source's methods and data. A local sender with direct repository access can
   still call existing methods under another `as`; without that isolation, the
-  restriction is only an instruction. Building and operating the boundary has a
-  cost, particularly on the Mac. This operation and its grants do not exist yet.
+  restriction is only an instruction. The sender's current local `list_requests`
+  read must also move behind a served workflow with the appropriate read
+  permissions. Building and operating this boundary has a cost, particularly on
+  the Mac. These workflows and their grants do not exist yet.
 - **(b) Use a shared builder principal per tool.** Map each tool's principal to
   a source person and record a thread or worker label for visibility. Apply the
   same source permission and sender restrictions as in (a). **Cost:** setup is
@@ -215,10 +218,14 @@ checked at application, not inferred from an old cache row.
   request with a reason. Local changes compete at that same source authority:
   application must serialize with every way into Building, including
   `start_building`, `record_build_result`, `record_delivery`, router tests and
-  acceptance tests. Whichever applicable transition is accepted first decides
-  the result; an already Building request is not attributed to an unrelated
-  claim. **Cost:** both sides need durable protocol state and recovery tooling;
-  a disconnected source can hold a request in an uncertain state indefinitely.
+  acceptance tests, including through the `app_step` wrapper. It must also
+  account for competing state changes through `run_batch` and `act_for`, and
+  snapshot import, which can add a request already in Building. The current
+  batch and `act_for` do not themselves start Building; import skips existing
+  requests. Whichever applicable transition is accepted first decides the
+  result; an already Building request is not attributed to an unrelated claim.
+  **Cost:** both sides need durable protocol state and recovery tooling; a
+  disconnected source can hold a request in an uncertain state indefinitely.
   Storing claim outcomes on requests requires a model field, an upgrade path for
   old records, a Capture type version change, snapshot export and import
   handling, and tests. Another storage design must provide equivalent durable,
