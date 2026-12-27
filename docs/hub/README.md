@@ -27,3 +27,18 @@ keeps its own data. Nobody has checked yet whether the Box already has an app.
 
 A conditional [first-app cutover plan](first-app-cutover-plan.md) says how that
 app's records would move into the hub, if an approved inspection finds any.
+
+## Runbooks
+
+Draft runbooks cover [hub deployment](deploy-runbook.md), the
+[Amp hub login](amp-login-runbook.md), and the
+[Desk cutover](desk-cutover-runbook.md). They identify missing tests and
+separate approvals; none is permission to make a live change. As the owner
+chose, the hub deploys as its own app on the `capture` Box. If an app is already
+there, the hub deploys only after that app is backed up and its restore proven,
+and any Capture records or queue it holds move into the hub under their own
+reviewed cutover.
+
+After full Box tests, the owner chose to retain their data in a dated folder and
+set up fresh active storage before real records enter (Y643 (a)); the Box run,
+archive move, fresh setup and deploy each need separate approval.
