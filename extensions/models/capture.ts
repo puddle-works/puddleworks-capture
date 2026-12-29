@@ -52,6 +52,8 @@ import {
   type BatchAnswer,
   batchAnswer,
   type BatchRun,
+  type Change,
+  ChangeSchema,
   currentBuild,
   DISCUSSION_POINTS,
   type DiscussionPoint,
@@ -1118,6 +1120,9 @@ export const model = {
         ).default([]).describe(
           "Extensions a router's search found that may do most of the work, as a list or JSON text. They start the draft spec's recipe, ahead of what Capture's own registry search finds.",
         ),
+        change: jsonOr(ChangeSchema).optional().describe(
+          "Whether building it makes a new extension or updates a published one: {kind: new} or {kind: update, extension: @puddleworks/<name>}, as an object or JSON text. It starts the draft spec's change. Leave it out when it isn't known; that is never taken as new.",
+        ),
         idempotencyKey: z.string().min(1).max(200).optional().describe(
           "The same key from the same person always gives the same request, so a retry never makes a second one.",
         ),
@@ -1133,6 +1138,7 @@ export const model = {
           currentProcess: string;
           phrase: string;
           candidateExtensions: string[];
+          change?: Change;
           idempotencyKey?: string;
           requester: string;
         },
@@ -1147,6 +1153,7 @@ export const model = {
               currentProcess: args.currentProcess,
               phrase: args.phrase,
               candidateExtensions: args.candidateExtensions,
+              ...(args.change && { change: args.change }),
             },
             args.idempotencyKey,
             args.requester || undefined,
@@ -1886,14 +1893,15 @@ export const model = {
             "assumptions, acceptanceCriteria [{id, text}] and recipe {examples " +
             "[{phrase, answer}], pieces [{name, shape: int, repo or word}], " +
             "whenEmpty, candidateExtensions} and effects {kind: read or write, " +
-            "changes: what it changes, needed for write}, kind: recipe (the " +
-            "default) or app, and risk (low, medium or high) with complexity " +
-            "(small or large); medium or high risk also needs security [..], " +
-            "approvers [..], environment and operationalExpectations [..]. As an " +
-            "object or JSON text. An app spec needs no recipe and is released on " +
-            "the outcome owner's acceptance test (record_acceptance_test) instead " +
-            "of a router test. Leave kind, recipe, effects, risk, complexity or " +
-            "those four out to keep the ones there; a spec with no effects counts " +
+            "changes: what it changes, needed for write}, change {kind: new, or " +
+            "update with extension: the @puddleworks/<name> it updates}, kind: " +
+            "recipe (the default) or app, and risk (low, medium or high) with " +
+            "complexity (small or large); medium or high risk also needs security " +
+            "[..], approvers [..], environment and operationalExpectations [..]. " +
+            "As an object or JSON text. An app spec needs no recipe and is released " +
+            "on the outcome owner's acceptance test (record_acceptance_test) instead " +
+            "of a router test. Leave kind, recipe, effects, change, risk, complexity " +
+            "or those four out to keep the ones there; a spec with no effects counts " +
             "as write. A requested phrase must stay a recipe spec's first example.",
         ),
         basedOnMessageIds: z.array(z.string()).default([]).describe(

@@ -4,6 +4,11 @@ import { describe, expect, it } from "./_lib/domain/test_bdd.ts";
 import { goodSpec, releasingResult } from "./_lib/domain/test_fixtures.ts";
 import { FakeSwamp } from "./_lib/capture/fake_swamp.ts";
 import { searchCli } from "./_lib/capture/search_client.ts";
+import { sha256 } from "./_lib/capture/services.ts";
+import {
+  specHashInput,
+  SpecificationContentSchema,
+} from "./_lib/domain/index.ts";
 import { model } from "./capture.ts";
 
 type MethodName = keyof typeof model.methods;
@@ -1733,6 +1738,82 @@ describe("@puddleworks/capture/requests", () => {
     }
   });
 
+  it("records whether a build is new or updates a published extension, from create to export", async () => {
+    const { swamp, run } = setup({ defaultAs: "olive@example.com" });
+    await people(run);
+    // A spec can't say update without naming the extension, or name one for new.
+    for (
+      const [change, says] of [
+        [{ kind: "update" }, "Name the extension it updates"],
+        [{ kind: "update", extension: "capture" }, "@puddleworks/<name>"],
+        [
+          { kind: "update", extension: "@puddleworks/capture/requests" },
+          "@puddleworks/<name>",
+        ],
+        [{ kind: "new", extension: "@puddleworks/capture" }, "leave extension"],
+        [{ kind: "replace" }, 'expected one of \\"new\\"|\\"update\\"'],
+      ] as const
+    ) {
+      await expect.rejects(
+        run("edit_specification", {
+          id: "1",
+          specification: { ...goodSpec, change },
+        }),
+        expect.objectContaining({
+          message: expect.stringContaining(says),
+        }),
+      );
+    }
+    const created = await run("create_request", {
+      title: "Count stock in two rooms",
+      description: "",
+      change: '{"kind":"update","extension":" @puddleworks/stock-counts "}',
+    });
+    const id = String(swamp.data(created.dataHandles[0].name)!.id);
+    const update = { kind: "update", extension: "@puddleworks/stock-counts" };
+    const specs = () =>
+      (swamp.data(`request-${id}`)! as {
+        specifications: { content: Record<string, unknown> }[];
+      }).specifications;
+    expect(specs()[0].content.change).toEqual(update);
+
+    // An edit that leaves it out, as Slack's form does, keeps it.
+    await run("submit", { id });
+    await run("join_request", { as: "bea@example.com", id });
+    await run("edit_specification", { id, specification: goodSpec });
+    expect(specs()[0].content.change).toEqual(update);
+    await run("propose", { id });
+    await run("agree", { id, version: "1" });
+
+    // The export carries it, and the agreed hash covers it.
+    const exported = swamp.data(`outcome-spec-${id}`)! as {
+      specification: Record<string, unknown>;
+      agreement: { specHash: string };
+    };
+    expect(exported.specification.change).toEqual(update);
+    const content = SpecificationContentSchema.parse(exported.specification);
+    expect(exported.agreement.specHash).toBe(
+      await sha256(specHashInput(content)),
+    );
+    const { change: _, ...without } = content;
+    expect(
+      exported.agreement.specHash === await sha256(specHashInput(without)),
+    ).toBe(false);
+
+    // revise_specification takes a new one, which needs agreeing again.
+    await run("revise_specification", {
+      as: "bea@example.com",
+      id,
+      reason: "It is a new extension after all.",
+      basedOnVersion: "1",
+      specification: { ...goodSpec, change: { kind: "new" } },
+    });
+    expect(specs().map((s) => s.content.change)).toEqual([
+      update,
+      { kind: "new" },
+    ]);
+  });
+
   it("marks an agreed request building before any result, and only once", async () => {
     const { swamp, run } = setup({ defaultAs: "olive@example.com" });
     await people(run);
@@ -1985,6 +2066,10 @@ describe("arguments given as JSON text", () => {
       title: "t",
       description: "",
     }],
+    ["create_request", "change", { kind: "new" }, {
+      title: "t",
+      description: "",
+    }],
     ["edit_specification", "specification", goodSpec, { id: "1" }],
     ["revise_specification", "specification", goodSpec, {
       id: "1",
@@ -2051,14 +2136,15 @@ describe("arguments given as JSON text", () => {
         "assumptions, acceptanceCriteria [{id, text}] and recipe {examples " +
         "[{phrase, answer}], pieces [{name, shape: int, repo or word}], " +
         "whenEmpty, candidateExtensions} and effects {kind: read or write, " +
-        "changes: what it changes, needed for write}, kind: recipe (the " +
-        "default) or app, and risk (low, medium or high) with complexity " +
-        "(small or large); medium or high risk also needs security [..], " +
-        "approvers [..], environment and operationalExpectations [..]. As an " +
-        "object or JSON text. An app spec needs no recipe and is released on " +
-        "the outcome owner's acceptance test (record_acceptance_test) instead " +
-        "of a router test. Leave kind, recipe, effects, risk, complexity or " +
-        "those four out to keep the ones there; a spec with no effects counts " +
+        "changes: what it changes, needed for write}, change {kind: new, or " +
+        "update with extension: the @puddleworks/<name> it updates}, kind: " +
+        "recipe (the default) or app, and risk (low, medium or high) with " +
+        "complexity (small or large); medium or high risk also needs security " +
+        "[..], approvers [..], environment and operationalExpectations [..]. " +
+        "As an object or JSON text. An app spec needs no recipe and is released " +
+        "on the outcome owner's acceptance test (record_acceptance_test) instead " +
+        "of a router test. Leave kind, recipe, effects, change, risk, complexity " +
+        "or those four out to keep the ones there; a spec with no effects counts " +
         "as write. A requested phrase must stay a recipe spec's first example.",
     );
   });

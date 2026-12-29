@@ -99,6 +99,7 @@ const KEPT_WHEN_LEFT_OUT = [
   "kind",
   "recipe",
   "effects",
+  "change",
   "risk",
   "complexity",
   "security",
@@ -109,8 +110,8 @@ const KEPT_WHEN_LEFT_OUT = [
 
 /**
  * Saves the draft: edits the latest draft version, or starts the next one.
- * Content with no kind, recipe, effects, risk, size or what higher risk
- * needs keeps the one the latest version has.
+ * Content with no kind, recipe, effects, change, risk, size or what higher
+ * risk needs keeps the one the latest version has.
  */
 export function editSpecification(
   request: Request,

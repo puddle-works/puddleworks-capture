@@ -6,6 +6,7 @@ import type { OldHistory, WebRequest } from "../../capture/view_types.ts";
 import { RequestLinks } from "./list.ts";
 import {
   badgeClass,
+  changeWords,
   FORMAT,
   formatCount,
   formatTime,
@@ -448,6 +449,13 @@ function Version({ spec, versions }: {
       ),
     h(RecipeView, { recipe: content.recipe }),
     h(EffectsView, { effects: content.effects }),
+    content.change &&
+      h(
+        Fragment,
+        null,
+        h("h3", null, "New or an update"),
+        h("p", null, changeWords(content)),
+      ),
     h(DefineView, { content }),
     spec.basedOnMessageIds.length > 0 &&
       h(
