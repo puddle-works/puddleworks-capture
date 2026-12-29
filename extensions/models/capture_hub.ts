@@ -430,7 +430,7 @@ async function save(
 /** The `@puddleworks/capture/hub` model. */
 export const model = {
   type: "@puddleworks/capture/hub",
-  version: "2026.12.27.1",
+  version: "2026.12.29.1",
   globalArguments: z.object({}),
   upgrades: [
     {
@@ -440,6 +440,11 @@ export const model = {
     },
     {
       toVersion: "2026.12.27.1",
+      description: "Only the version changed; the hub has no settings.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.29.1",
       description: "Only the version changed; the hub has no settings.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },

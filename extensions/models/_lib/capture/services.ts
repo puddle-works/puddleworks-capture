@@ -7,6 +7,7 @@ import {
   agree,
   canRead,
   closeAsDuplicate,
+  countByStage,
   createRequest,
   currentPoint,
   decline,
@@ -50,6 +51,7 @@ import {
   reopen,
   type Request,
   requestChanges,
+  type RequestCount,
   type RequestDetails,
   requestIdOf,
   type RequestStatus,
@@ -654,6 +656,18 @@ export function createServices(
         items: found.slice(0, query.max),
         truncated: found.length > query.max,
       };
+    },
+
+    /**
+     * How many requests the person acting is on are in `stage`, or in each
+     * stage (#925). Reads every request, with no limit, and saves nothing.
+     */
+    async count(as: string, stage?: RequestStatus): Promise<RequestCount> {
+      const person = await actor(as);
+      const statuses = (await store.allRequests())
+        .filter(({ request }) => roleOf(request, person.userId) !== undefined)
+        .map(({ request }) => request.status);
+      return countByStage(statuses, stage);
     },
 
     editDetails: (as: string, id: string, details: RequestDetails) =>

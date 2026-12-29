@@ -1192,6 +1192,58 @@ describe("@puddleworks/capture/requests", () => {
     );
   });
 
+  it("counts the requests you are on by stage, writing only its own count (#925)", async () => {
+    const { swamp, run } = setup({ defaultAs: "olive@example.com" });
+    await people(run);
+    await run("create_request", {
+      title: "Weekly stock counts",
+      description: "",
+    });
+    await run("create_request", {
+      as: "bea@example.com",
+      title: "Bea's own rota",
+      description: "",
+    });
+    const before = swamp.written.length;
+    await run("count_requests", { stage: "draft" });
+    await run("count_requests", {});
+    const after = swamp.written.slice(before);
+    // Only the two counts are written: no request, list or view.
+    expect(after.map((r) => [r.specName, r.name])).toEqual([
+      ["requestCount", "request-count-draft"],
+      ["requestCount", "request-count-all"],
+    ]);
+    const one = swamp.data("request-count-draft")!;
+    expect(model.resources.requestCount.schema.safeParse(one).success).toBe(
+      true,
+    );
+    expect(one).toMatchObject({
+      format: "puddleworks.dev/capture-request-count/v1",
+      scope: "mine",
+      stage: "draft",
+      total: 1,
+      stages: [{ stage: "draft", name: "Draft", requests: 1 }],
+      nonEmpty: [{ stage: "draft", name: "Draft", requests: 1 }],
+    });
+    const all = swamp.data("request-count-all")!;
+    expect(model.resources.requestCount.schema.safeParse(all).success).toBe(
+      true,
+    );
+    expect(all).toMatchObject({ stage: null, total: 1 });
+    expect((all.stages as unknown[]).length).toBe(9);
+    // The log names stages and numbers, never a title or an email.
+    for (const line of swamp.logs.slice(-2)) {
+      expect(/stock|rota|@/i.test(line)).toBe(false);
+    }
+    expect(swamp.logs.at(-2)).toBe("Counted 1 request in Draft");
+    expect(swamp.logs.at(-1)).toBe("Counted 1 request in every stage");
+    // A stage that isn't one of Capture's is refused before anything runs.
+    expect(
+      model.methods.count_requests.arguments.safeParse({ stage: "limbo" })
+        .success,
+    ).toBe(false);
+  });
+
   it("finds a similar request, adds and removes a requester, and says when nothing changed (#151)", async () => {
     const { swamp, run } = setup({ defaultAs: "bea@example.com" });
     await people(run);

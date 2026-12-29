@@ -1,0 +1,34 @@
+id: 6215fced-9f8d-404e-a9a1-1a927f95f94c
+name: "@puddleworks/capture-count-discussing-requests"
+description: >-
+  Count the requests you are on in Capture that are in Discussing, exactly and
+  with no limit. The puddlerouterRecipe tag is the recipe puddlerouter reads
+  (through @puddleworks/recipes), so "how many requests are in discussing" is
+  answered without calling a model. It runs the same method as this workflow's
+  one step, with the stage fixed to discussing, as the requester set in the
+  desk's puddlerouter.yaml. Needs a @puddleworks/capture/requests behavior
+  named capture.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"capture-count-discussing-requests","extension":"@puddleworks/capture/requests","pattern":"how many (?:requests )?are (?:in )?discussing(?: in capture)?\\??","dataName":"request-count-discussing","inputs":{},"requester":"as","each":{"path":"nonEmpty","line":"{name} in Capture: {requests}"},"template":"{lines}","empty":"No requests are in that stage.","source":{"url":"http://127.0.0.1:3002/requests/be7cdbb1-5929-45ba-8ec4-62651323b56d","version":1}}'
+inputs:
+  type: object
+  properties:
+    as:
+      type: string
+      description: The email of the person whose requests are counted.
+  required:
+    - as
+jobs:
+  - name: main
+    steps:
+      - name: count
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: count_requests
+          inputs:
+            stage: discussing
+            as: ${{ inputs.as }}

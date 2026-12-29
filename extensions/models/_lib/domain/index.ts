@@ -5,6 +5,7 @@ export * from "./batch.ts";
 export * from "./build.ts";
 export * from "./build_result.ts";
 export * from "./canonical.ts";
+export * from "./count.ts";
 export * from "./define.ts";
 export * from "./discussion.ts";
 export * from "./errors.ts";

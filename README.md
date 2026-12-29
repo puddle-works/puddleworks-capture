@@ -751,10 +751,11 @@ swamp behavior run capture create_request --input title="Weekly stock counts" \
 ```
 
 The same `idempotencyKey` from the same person always gives back the same
-request. Reads (`get_request`, `list_requests`) write what they found as `view`
-and `requestList` data; `agree` writes `outcomeSpec`, and `export_outcome_spec`
-writes it again, or `outcomeSpecMarkdown`, recording the export without moving
-the request on. A request an older Capture saved as Exported reads as Agreed.
+request. Reads (`get_request`, `list_requests`, `count_requests`) write what
+they found as `view`, `requestList` and `requestCount` data; `agree` writes
+`outcomeSpec`, and `export_outcome_spec` writes it again, or
+`outcomeSpecMarkdown`, recording the export without moving the request on. A
+request an older Capture saved as Exported reads as Agreed.
 
 Programs now have a versioned read contract:
 [a request list](docs/contracts/capture-request-list-v1.md) and
@@ -865,6 +866,67 @@ never changes its answer. A `list_requests` run with `changedSince` does save
 its list under that same stored name, so anything that reads the stored list
 afterwards gets the filtered one. A later version will name filtered lists
 apart.
+
+#### How many requests are in a stage
+
+Ten more recipes count, so "how many requests are in draft" gets:
+
+```text
+Draft in Capture: 12
+```
+
+and "how many requests are in each stage" gets every stage, with 0 for one with
+none:
+
+```text
+Requests in Capture by stage:
+Draft: 12
+Discussing: 3
+Ready for agreement: 0
+Agreed: 2
+Building: 4
+Released: 9
+Withdrawn: 1
+Declined: 0
+Duplicate: 5
+```
+
+They count the requests you are on, the ones "last 5 things in capture" lists,
+exactly: there is no limit, so a stage with more than `list_requests`' 500 or
+1000 still gives its whole number. A stage with none answers "No requests are in
+that stage." The answer shows stage names and numbers only. Counting changes no
+request.
+
+Any of the nine stages works: Draft, Discussing, Ready for agreement, Agreed,
+Building, Released, Withdrawn, Declined and Duplicate, in any case, with or
+without "requests", "in" before the stage, "in capture" after it and a question
+mark: "how many are in draft?", "How many requests are in Draft in Capture?" and
+"how many requests are withdrawn" all work. Any other stage, such as "how many
+requests are in limbo", matches none of them, so the turn goes to the model as
+usual.
+
+They are `@puddleworks/capture-count-draft-requests`,
+`@puddleworks/capture-count-discussing-requests`,
+`@puddleworks/capture-count-ready-for-agreement-requests`,
+`@puddleworks/capture-count-agreed-requests`,
+`@puddleworks/capture-count-building-requests`,
+`@puddleworks/capture-count-released-requests`,
+`@puddleworks/capture-count-withdrawn-requests`,
+`@puddleworks/capture-count-declined-requests`,
+`@puddleworks/capture-count-duplicate-requests` and
+`@puddleworks/capture-count-requests-by-stage`. Each runs `count_requests`, with
+the stage fixed in its step for the nine: a recipe passes what it captures
+unchanged, and can't capture "ready for agreement" at all, so the stage can't be
+a captured word. `count_requests` writes nothing but its own stored count
+(`request-count-<stage>`, or `request-count-all`). They need what the recipes
+above need: the requester in `puddlerouter.yaml` and a `capture` behavior. To
+answer without asking first, add `count_requests` under `reads`:
+
+```yaml
+reads:
+  - "@puddleworks/capture/requests list_requests"
+  - "@puddleworks/capture/requests count_requests"
+```
 
 ### Capture asks Search about every new request
 

@@ -56,6 +56,7 @@ owner's portfolio registry. Their dates are when each change was merged.
 | [ADR-0039](0039-captures-reads-stay-unmarked.md)                 | Capture's reads stay unmarked, since each one saves output                  | Accepted (2026-12-24)                                              |
 | [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)       | Amp reaches the hub on the capture Box, and Building is the stop-gap lock   | Accepted (2026-12-24), partly built                                |
 | [ADR-0041](0041-a-build-can-gain-examples-under-its-label.md)    | A recorded build can gain examples under its own label                      | Accepted (2026-12-27)                                              |
+| [ADR-0042](0042-count-requests-by-stage.md)                      | Count requests by stage with a method of its own                            | Accepted (2026-12-29)                                              |
 
 ## Not recorded here, because the owner hasn't decided
 

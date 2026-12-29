@@ -1548,3 +1548,94 @@ describe("Quick Agree through the services", () => {
     );
   });
 });
+
+describe("counting requests by stage (#925)", () => {
+  // Copies of one request the person is on, each in `status`: a fixture
+  // shortcut, as only the status is counted.
+  async function fill(
+    store: MemoryStore,
+    template: string,
+    status: "duplicate" | "agreed",
+    n: number,
+  ) {
+    const base = store.requests.get(template)!;
+    for (let i = 0; i < n; i++) {
+      const copy = structuredClone(base);
+      copy.request.id = `${template}-${status}-${i}`;
+      copy.request.status = status;
+      copy.number = 1000 + store.requests.size;
+      store.requests.set(copy.request.id, copy);
+    }
+    await Promise.resolve();
+  }
+
+  it("counts 1,200 requests in one stage exactly, past list_requests' limit (R3)", async () => {
+    const { store, services } = await setup();
+    const { stored } = await services.create(OLIVE, draft);
+    await fill(store, stored.request.id, "duplicate", 1200);
+    const one = await services.count(OLIVE, "duplicate");
+    expect(one.total).toBe(1200);
+    expect(one.nonEmpty).toEqual([
+      { stage: "duplicate", name: "Duplicate", requests: 1200 },
+    ]);
+    const listed = await services.list(OLIVE, {
+      scope: "mine",
+      status: "duplicate",
+      max: 500,
+    });
+    expect(listed.items).toHaveLength(500);
+    expect(listed.truncated).toBe(true);
+    const all = await services.count(OLIVE);
+    expect(all.total).toBe(1201);
+    expect(
+      all.stages.filter((s) => s.requests > 0).map((
+        s,
+      ) => [s.stage, s.requests]),
+    ).toEqual([["draft", 1], ["duplicate", 1200]]);
+  });
+
+  it("gives 0 for a stage with none, and 0 for it among every stage (R4)", async () => {
+    const { services } = await setup();
+    await services.create(OLIVE, draft);
+    const none = await services.count(OLIVE, "declined");
+    expect(none.total).toBe(0);
+    expect(none.nonEmpty).toEqual([]);
+    const all = await services.count(OLIVE);
+    expect(all.stages).toHaveLength(9);
+    expect(all.stages.find((s) => s.stage === "declined")?.requests).toBe(0);
+  });
+
+  it("counts only the requests the person acting is on (R5)", async () => {
+    const { store, services } = await setup();
+    const { stored: mine } = await services.create(OLIVE, draft);
+    const { stored: theirs } = await services.create(CAL, {
+      ...draft,
+      title: "Cal's own",
+    });
+    await fill(store, theirs.request.id, "agreed", 3);
+    await services.submit(OLIVE, mine.request.id);
+    await services.join(BEA, mine.request.id);
+    expect((await services.count(OLIVE)).total).toBe(1);
+    expect((await services.count(OLIVE, "agreed")).total).toBe(0);
+    expect((await services.count(CAL, "agreed")).total).toBe(3);
+    // A builder counts what they joined, and not what they could join.
+    expect((await services.count(BEA)).total).toBe(1);
+    await expect.rejects(
+      services.count("nobody@example.com"),
+      expect.objectContaining({ code: "not_found" }),
+    );
+  });
+
+  it("changes no request and saves nothing (R6)", async () => {
+    const { store, services } = await setup();
+    const { stored } = await services.create(OLIVE, draft);
+    await services.submit(OLIVE, stored.request.id);
+    await fill(store, stored.request.id, "agreed", 5);
+    const before = structuredClone([...store.requests.entries()]);
+    const saves = store.saves;
+    await services.count(OLIVE);
+    await services.count(OLIVE, "agreed");
+    expect(store.saves).toBe(saves);
+    expect([...store.requests.entries()]).toEqual(before);
+  });
+});

@@ -28,6 +28,8 @@
  *   reported them (`usage-<id>-<key>`, one for each source and ref).
  * - `view`: one request as the person asking sees it (`view-<id>`).
  * - `requestList`: the requests in one scope and status (`requests-<scope>-<status>`).
+ * - `requestCount`: how many requests the person asking is on are in one stage,
+ *   or in each (`request-count-<stage>`, `request-count-all`).
  * - `batchRun`: the last batch run_batch ran: each action's outcome, and each
  *   request's expected and actual state (`batch-latest`).
  * - `batchAnswer`: the lines batch_latest answers about it (`batch-answer-<show>`).
@@ -67,6 +69,7 @@ import {
   ROUTER_TEST_OUTCOMES,
   SPEC_KINDS,
   SpecificationContentSchema,
+  STAGE_NAMES,
   STAND_IN_ROLES,
   StandInTurnSchema,
   triageMessage,
@@ -182,6 +185,13 @@ const point = z.preprocess(
 );
 const reason = (what: string) =>
   z.string().max(2_000).default("").describe(what);
+
+/** One stage's count, as count_requests writes it. */
+const StageCountSchema = z.object({
+  stage: z.enum(REQUEST_STATUSES),
+  name: z.string(),
+  requests: z.number().int().min(0),
+}).strict();
 
 const SummarySchema = z.object({
   id: z.string(),
@@ -370,7 +380,7 @@ function change<A extends { as?: string; id: string }>(
 /** The behavior type: Capture's people and requests, and every use case on them. */
 export const model = {
   type: "@puddleworks/capture/requests",
-  version: "2026.12.27.1",
+  version: "2026.12.29.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -637,6 +647,13 @@ export const model = {
         "No setting is added, removed or renamed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
+    {
+      toVersion: "2026.12.29.1",
+      description:
+        'count_requests counts the requests the person acting is on, in one stage or in each, exactly and with no limit, and changes no request; ten puddlerouter recipes answer "how many requests are in draft" for each stage and "how many requests are in each stage" (#925). ' +
+        "No setting is added, removed or renamed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
   ],
   resources: {
     request: {
@@ -780,6 +797,22 @@ export const model = {
         allowedActions: z.array(z.string()),
         specificationEtag: z.string(),
       }),
+      lifetime: "infinite" as const,
+      garbageCollection: 10,
+    },
+    requestCount: {
+      description:
+        "How many requests the person who asked is on are in one stage, or in each, counted exactly with no limit.",
+      schema: z.object({
+        format: z.literal("puddleworks.dev/capture-request-count/v1"),
+        viewer: z.string(),
+        scope: z.literal("mine"),
+        stage: z.enum(REQUEST_STATUSES).nullable(),
+        total: z.number().int().min(0),
+        stages: z.array(StageCountSchema),
+        nonEmpty: z.array(StageCountSchema),
+        countedAt: z.string(),
+      }).strict(),
       lifetime: "infinite" as const,
       garbageCollection: 10,
     },
@@ -1239,6 +1272,45 @@ export const model = {
             count: items.length,
             scope: args.scope,
             more: truncated ? " (more were left out; raise max)" : "",
+          });
+        }),
+    },
+    count_requests: {
+      description:
+        "Count the requests the person acting is on, in one stage or in each, exactly and with no limit. Changes no request; writes request-count-<stage>, or request-count-all.",
+      arguments: z.object({
+        as,
+        stage: z.enum(REQUEST_STATUSES).optional().describe(
+          "Only this stage. Omitted: every stage, with 0 for a stage with none.",
+        ),
+      }),
+      execute: (
+        args: { as?: string; stage?: (typeof REQUEST_STATUSES)[number] },
+        context: CaptureContext,
+      ) =>
+        run(context, async (services, store) => {
+          const who = actingAs(args, context);
+          const person = await services.actor(who);
+          const count = await services.count(who, args.stage);
+          store.add(
+            await context.writeResource(
+              "requestCount",
+              `request-count-${args.stage ?? "all"}`,
+              {
+                format: "puddleworks.dev/capture-request-count/v1",
+                viewer: person.email,
+                scope: "mine",
+                ...count,
+                countedAt: new Date().toISOString(),
+              },
+            ),
+          );
+          context.logger.info("Counted {total} {noun} in {where}", {
+            total: count.total,
+            noun: count.total === 1 ? "request" : "requests",
+            where: args.stage === undefined
+              ? "every stage"
+              : STAGE_NAMES[args.stage],
           });
         }),
     },

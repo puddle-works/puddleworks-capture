@@ -1,0 +1,33 @@
+id: e1c0fd46-bfef-46a0-aa3d-a3f3f55513f4
+name: "@puddleworks/capture-count-requests-by-stage"
+description: >-
+  Count the requests you are on in Capture in each of its nine stages, exactly
+  and with no limit, with 0 for a stage with none. The puddlerouterRecipe tag
+  is the recipe puddlerouter reads (through @puddleworks/recipes), so "how
+  many requests are in each stage" is answered without calling a model. It
+  runs the same method as this workflow's one step, as the requester set in
+  the desk's puddlerouter.yaml. Needs a @puddleworks/capture/requests behavior
+  named capture.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"capture-count-requests-by-stage","extension":"@puddleworks/capture/requests","pattern":"how many (?:requests )?are (?:in )?each stage(?: in capture)?\\??","dataName":"request-count-all","inputs":{},"requester":"as","each":{"path":"stages","line":"{name}: {requests}"},"template":"Requests in Capture by stage:\n{lines}","empty":"No requests are in that stage.","source":{"url":"http://127.0.0.1:3002/requests/be7cdbb1-5929-45ba-8ec4-62651323b56d","version":1}}'
+inputs:
+  type: object
+  properties:
+    as:
+      type: string
+      description: The email of the person whose requests are counted.
+  required:
+    - as
+jobs:
+  - name: main
+    steps:
+      - name: count
+        task:
+          type: model_method
+          modelIdOrName: capture
+          methodName: count_requests
+          inputs:
+            as: ${{ inputs.as }}
