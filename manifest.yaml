@@ -21,6 +21,8 @@ description: |
   acceptance criteria. A spec can say its risk and size: a low-risk, small one
   needs only acceptance criteria and effects, and a medium or high risk one
   also needs security, approvers, environment and operational expectations.
+  A spec can say whether it builds a new extension or updates a published
+  one, and which; a spec that doesn't say is unknown, not new.
   An agreed spec can be revised and proposed again in one step, with a reason.
   Everything is kept in swamp data.
 

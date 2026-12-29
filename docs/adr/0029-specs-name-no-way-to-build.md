@@ -3,7 +3,9 @@
 ## Status
 
 Accepted (2026-12-09), for issue #81. This applies the existing rule that a spec
-says what, not how. It adds no field and changes no contract.
+says what, not how. It adds no field and changes no contract. Narrowed by
+[ADR-0043](0043-specs-say-new-or-update.md): `change.extension` names the
+published extension an update changes.
 
 ## Context
 

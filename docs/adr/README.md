@@ -43,7 +43,7 @@ owner's portfolio registry. Their dates are when each change was merged.
 | [ADR-0026](0026-stand-in-turn-timeout.md)                        | Each stand-in turn has its own timeout                                      | Accepted (2026-12-03)                                              |
 | [ADR-0027](0027-one-capture-teams-grow-into.md)                  | One Capture that a team grows into                                          | Accepted (2026-12-07)                                              |
 | [ADR-0028](0028-request-usage.md)                                | Each request records the model tokens spent on it                           | Accepted (2026-12-11)                                              |
-| [ADR-0029](0029-specs-name-no-way-to-build.md)                   | Specs name no way to build it                                               | Accepted (2026-12-09)                                              |
+| [ADR-0029](0029-specs-name-no-way-to-build.md)                   | Specs name no way to build it                                               | Accepted (2026-12-09), narrowed by ADR-0043                        |
 | [ADR-0030](0030-a-standalone-requirements-tracker-first.md)      | Capture is presented first as a standalone requirements tracker             | Accepted (2026-12-11)                                              |
 | [ADR-0031](0031-two-trusts-capture-keeps.md)                     | Two trusts kept: a build result's address, and where exports go             | Accepted (2026-12-14)                                              |
 | [ADR-0032](0032-app-checks-with-deno.md)                         | The app builds with Bun, and checks and tests with Deno                     | Accepted (2026-12-14)                                              |
@@ -57,6 +57,7 @@ owner's portfolio registry. Their dates are when each change was merged.
 | [ADR-0040](0040-amp-reaches-the-hub-on-the-capture-box.md)       | Amp reaches the hub on the capture Box, and Building is the stop-gap lock   | Accepted (2026-12-24), partly built                                |
 | [ADR-0041](0041-a-build-can-gain-examples-under-its-label.md)    | A recorded build can gain examples under its own label                      | Accepted (2026-12-27)                                              |
 | [ADR-0042](0042-count-requests-by-stage.md)                      | Count requests by stage with a method of its own                            | Accepted (2026-12-29)                                              |
+| [ADR-0043](0043-specs-say-new-or-update.md)                      | A spec says whether it builds a new extension or updates one                | Accepted (2026-12-29)                                              |
 
 ## Not recorded here, because the owner hasn't decided
 

@@ -7,14 +7,18 @@ import { describe, expect, it } from "../../domain/test_bdd.ts";
 import {
   agreedRequest,
   builder,
+  discussingRequest,
   draftRequest,
+  goodSpec,
   releasingResult,
 } from "../../domain/test_fixtures.ts";
 import {
   type BuildResult,
+  editSpecification,
   recordBuildResult,
   type RegistrySearch,
   type Request,
+  type SpecificationContent,
 } from "../../domain/index.ts";
 import { toWebRequest } from "../../capture/views.ts";
 import { RequestPage } from "./request.ts";
@@ -202,5 +206,34 @@ describe("the request page's asked count (#151)", () => {
     });
     expect(html).toContain("Asked 3 times: also by Payments, Data");
     expect(pageOf(draftRequest())).not.toContain("Asked ");
+  });
+});
+
+describe("the request page's spec", () => {
+  const withChange = (change?: SpecificationContent["change"]) => {
+    const request = discussingRequest();
+    const spec = { ...goodSpec, ...(change && { change }) };
+    return pageOf(editSpecification(request, builder, spec, [], AT));
+  };
+
+  it("says when it updates a published extension, and which", () => {
+    const html = withChange({
+      kind: "update",
+      extension: "@puddleworks/stock",
+    });
+    expect(html).toContain("<h3>New or an update</h3>");
+    expect(html).toContain("It updates the published @puddleworks/stock.");
+  });
+
+  it("says when it builds a new extension", () => {
+    expect(withChange({ kind: "new" })).toContain(
+      "It builds a new extension.",
+    );
+  });
+
+  it("says nothing when the spec doesn't, rather than calling it new", () => {
+    const html = withChange();
+    expect(html).not.toContain("New or an update");
+    expect(html).not.toContain("new extension");
   });
 });

@@ -194,6 +194,14 @@ export interface SpecChange {
   added: string[];
 }
 
+/** Whether it builds a new extension or updates one, or null when the spec doesn't say. */
+export function changeWords(c: SpecificationContent): string | null {
+  if (!c.change) return null;
+  return c.change.kind === "update"
+    ? `It updates the published ${c.change.extension}.`
+    : "It builds a new extension.";
+}
+
 /** "Low risk, small", or null when the spec doesn't say. */
 export function riskWords(c: SpecificationContent): string | null {
   if (!c.risk || !c.complexity) return null;
@@ -230,6 +238,7 @@ function specLines(c: SpecificationContent): [string, string[]][] {
         ? ["Only reads"]
         : c.effects.changes.map((x) => `Changes: ${x}`),
     ],
+    ["New or an update", changeWords(c) ? [changeWords(c)!] : []],
     ["Risk and size", riskWords(c) ? [riskWords(c)!] : []],
     ["Security", c.security ?? []],
     ["Approvers", c.approvers ?? []],

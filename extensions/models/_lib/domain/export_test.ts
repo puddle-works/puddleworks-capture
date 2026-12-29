@@ -303,4 +303,18 @@ Extensions to start from: @example/stock.
       "## Reads or writes\n\nIt changes things:\n\n- deletes merged branches\n- pulls main\n",
     );
   });
+
+  it("says whether it builds a new extension or updates which one", () => {
+    const doc = toOutcomeSpecV1(agreedRequest(), T2, PAGE);
+    const withChange = (change: typeof doc.specification.change) =>
+      toMarkdown({ ...doc, specification: { ...doc.specification, change } });
+    expect(
+      withChange({ kind: "update", extension: "@puddleworks/stock" }),
+    ).toContain(
+      "## Reads or writes\n\nNot said, so treat it as changing things: ask before running it.\n\n## New or an update\n\nIt updates the published @puddleworks/stock.\n\n## Open questions",
+    );
+    expect(withChange({ kind: "new" })).toContain(
+      "## New or an update\n\nIt builds a new extension.\n",
+    );
+  });
 });

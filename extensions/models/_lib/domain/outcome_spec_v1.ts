@@ -2,6 +2,7 @@ import { z } from "npm:zod@4.6.7";
 import { openQuestions } from "./discussion.ts";
 import { DomainError } from "./errors.ts";
 import {
+  type Change,
   type Request,
   ROLES,
   SpecificationContentSchema,
@@ -17,7 +18,9 @@ import { latestAgreed } from "./specification.ts";
  * don't know; anything else needs a new version. Never change the meaning of
  * a field here. `specification.kind` was added this way: none means
  * `recipe`, as every spec was before. So were `risk`, `complexity`,
- * `security`, `approvers`, `environment` and `operationalExpectations`.
+ * `security`, `approvers`, `environment` and `operationalExpectations`, and
+ * `change`, which says whether it builds a new extension or updates one: none
+ * means not said, never new.
  */
 export const OUTCOME_SPEC_V1 = "puddleworks.dev/outcome-spec/v1";
 
@@ -154,6 +157,13 @@ export function effectsWords(
   return `It changes things:\n\n${bullets(effects.changes)}`;
 }
 
+/** Whether it builds a new extension or updates a published one, in words. */
+function changeWords(change: Change): string {
+  return change.kind === "update"
+    ? `It updates the published ${change.extension}.`
+    : "It builds a new extension.";
+}
+
 /** How risky and big it is, and so how much was asked of the spec, in words. */
 function riskSection(s: OutcomeSpecV1["specification"]): string | false {
   if (!s.risk || !s.complexity) return false;
@@ -198,6 +208,7 @@ export function toMarkdown(doc: OutcomeSpecV1): string {
       ? "## Kind\n\nGeneral requirements (kind app), not a recipe: it is released when the outcome owner has tried the delivered version and every acceptance criterion passed."
       : `## Recipe\n\n${recipeSection(doc)}`,
     `## Reads or writes\n\n${effectsWords(s.effects)}`,
+    s.change !== undefined && `## New or an update\n\n${changeWords(s.change)}`,
     riskSection(s),
     s.security !== undefined && `## Security\n\n${bullets(s.security)}`,
     s.approvers !== undefined && `## Approvers\n\n${bullets(s.approvers)}`,

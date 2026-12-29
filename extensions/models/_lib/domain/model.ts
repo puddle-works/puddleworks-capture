@@ -150,6 +150,43 @@ export const EffectsSchema = z.object({
 });
 export type Effects = z.infer<typeof EffectsSchema>;
 
+export const CHANGE_KINDS = ["new", "update"] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
+
+/** A published extension's name in the puddleworks collective, such as `@puddleworks/capture`. */
+export const PUDDLEWORKS_EXTENSION = /^@puddleworks(\/[a-z0-9][a-z0-9._-]*)+$/;
+
+/**
+ * Whether building it makes a new extension or updates a published one, and
+ * which, so a factory can send an update to that extension's own factory.
+ * A spec with none hasn't said: it is unknown, never taken as new.
+ */
+export const ChangeSchema = z.object({
+  kind: z.enum(CHANGE_KINDS),
+  extension: z.string().trim().max(200).optional(),
+}).superRefine(({ kind, extension }, ctx) => {
+  if (
+    kind === "update" &&
+    !(extension !== undefined && PUDDLEWORKS_EXTENSION.test(extension))
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["extension"],
+      message:
+        "Name the extension it updates, as @puddleworks/<name>: an update needs one.",
+    });
+  }
+  if (kind === "new" && extension !== undefined) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["extension"],
+      message:
+        "A new extension has no published name to update: leave extension out.",
+    });
+  }
+});
+export type Change = z.infer<typeof ChangeSchema>;
+
 /**
  * What the spec describes: a `recipe`, the phrases a router must answer, or
  * an `app` that isn't answered through a router, released on the outcome
@@ -188,6 +225,11 @@ export const SpecificationContentSchema = z.object({
   recipe: RecipeSchema.optional(),
   /** Whether it reads or writes. Optional: none counts as write. */
   effects: EffectsSchema.optional(),
+  /**
+   * Whether it builds a new extension or updates a published one. Optional:
+   * none means not said, so a spec from before it reads and hashes as it did.
+   */
+  change: ChangeSchema.optional(),
   /**
    * How risky and how big it is, said together, so Define is in proportion:
    * low and small needs only acceptance criteria and effects; medium or high
@@ -476,5 +518,7 @@ export const NewRequestSchema = z.object({
   phrase: z.string().trim().max(500).optional(),
   candidateExtensions: z.array(z.string().trim().min(1).max(200)).max(50)
     .default([]),
+  /** Starts the draft spec saying whether it builds new or updates one. */
+  change: ChangeSchema.optional(),
 });
 export type NewRequest = z.input<typeof NewRequestSchema>;

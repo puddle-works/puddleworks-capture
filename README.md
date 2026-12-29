@@ -527,6 +527,39 @@ fields. The Markdown has a "Risk and size" section and one for each of the four
 that is set, and the page shows them with the spec. See
 [ADR-0023](docs/adr/0023-proportionate-define.md).
 
+### New extension, or an update to one
+
+A spec can say whether building it makes a new extension or updates one that is
+already published, and which. A factory can then send an update to that
+extension's own factory instead of starting a new one.
+
+```json
+"change": { "kind": "update", "extension": "@puddleworks/stock-counts" }
+```
+
+`kind` is `new` or `update`. An update names the extension it updates, as
+`@puddleworks/<name>`, and a new one names none: `"change": {"kind": "new"}`.
+Anything else is refused. It is optional, and a spec without it hasn't said: it
+is unknown, never taken as new.
+
+Give it when logging the request, and it starts the draft spec:
+
+```bash
+swamp behavior run capture create_request --input as=olive@example.com \
+  --input title="Count stock in two rooms" --input description="…" \
+  --input 'change={"kind":"update","extension":"@puddleworks/stock-counts"}'
+```
+
+Or set it in the spec with `edit_specification` or `revise_specification`. An
+edit that leaves it out keeps the one already there. It is part of what is
+agreed, so the spec hash covers it and changing it after agreement takes a new
+version. A spec without it hashes as it did before. The exported
+`outcome-spec/v1` carries it as the optional `specification.change`, the
+Markdown has a "New or an update" section when it is set, and the page shows it
+with the spec. It is not a hint like `candidateExtensions`, which also lists
+extensions that are only reused. See
+[ADR-0043](docs/adr/0043-specs-say-new-or-update.md).
+
 ## Add-ons in detail
 
 Each of these is optional. A Capture without them works as the tracker described
@@ -716,13 +749,16 @@ its recipe has at least one example and every example has an answer.
 
 `candidateExtensions` is the only place a spec names an extension, package or
 library to build on, and it is a hint for the builder's reuse check, not a
-requirement. The problem, outcome, scope, constraints and acceptance criteria
-don't name one, and nothing names what will be built: those are the builder's
-calls. When a request says "should build on @x/y", the draft keeps the need
-behind it and lists `@x/y` as an extension to start from. Only something the
-requester truly must have, such as a platform rule, goes in `constraints`, with
-the reason: "Must use @x/y because the platform team only supports it". The
-builder stand-in drafts this way, and the spec review flags anything else (see
+requirement. The one other extension a spec can name is the published one it
+updates, in `change` (see
+[New extension, or an update to one](#new-extension-or-an-update-to-one)). The
+problem, outcome, scope, constraints and acceptance criteria don't name one, and
+nothing else names what will be built: those are the builder's calls. When a
+request says "should build on @x/y", the draft keeps the need behind it and
+lists `@x/y` as an extension to start from. Only something the requester truly
+must have, such as a platform rule, goes in `constraints`, with the reason:
+"Must use @x/y because the platform team only supports it". The builder stand-in
+drafts this way, and the spec review flags anything else (see
 [ADR-0029](docs/adr/0029-specs-name-no-way-to-build.md)).
 
 `whenEmpty` is the words the recipe shows, written exactly as they will appear:
