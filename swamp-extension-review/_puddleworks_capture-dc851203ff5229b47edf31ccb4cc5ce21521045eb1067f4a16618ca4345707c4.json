@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/capture",
+  "version": "2026.12.29.1",
+  "reviewedAt": "2026-12-29T12:03:54Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Head 6d5d54bf723566214e165aafe6054e836ea311d8 (the squash of 859fc121 and 9ec552b1, tree equal to 9ec552b1 but for two made-up test figures), content hash dc851203ff5229b47edf31ccb4cc5ce21521045eb1067f4a16618ca4345707c4. Scope: the delta from published 2026.12.27.1 (e6a0ac5): count_requests, its requestCount data, ten recipe workflows, ADR-0042, README. Fresh Opus reviewers: round 1 PASS on 859fc121 (C1-C3 low, fixed), round 2 PASS on 9ec552b1 (D1, D2 low, fixed by this squash). No setting, credential or outside call added or read."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "One structured line on completion with the stage name and number only; no title, name or email (tested)."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "An unknown person or stage fails before anything is written, as the other reads."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Domain, service, model and recipe tests for R1-R8, written failing first; round 1 caught 9 of 9 mutants (a 1000 cap, no person filter, saving requests, zeros dropped or in nonEmpty, email in the log, wrong data name, stage or requester), round 2 8 of 8. Real runs on 1,218 seeded requests: Duplicate in Capture: 1200, no request record changed, the six old recipe answers identical to 2026.12.27.1's."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "A rerun only writes a new version of its own count; it changes no request."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "na",
+      "note": "No external HTTP calls."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Opens nothing that needs closing."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Made-up people at example.com and made-up figures; the recipes' source is the request's local page, as the existing recipes."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "requestCount is a strict object: enum stages, non-negative integers; the 8 fields written equal the 8 in the schema."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "infinite, 10 versions kept, as requestList."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "A count, not a managed resource."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "Changes no request."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "request-count-<stage> or request-count-all, written only by count_requests; no clash with request-<id> or requests-<scope>-<status>. Shared across viewers and kept under the behavior lock, as ADR-0039 and ADR-0042 say."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Reads every request through the store's readModelData, as list_requests, with no limit."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "2026.12.29.1 upgrade entries on all four behaviors keep settings as they are."
+    }
+  ]
+}
